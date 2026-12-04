@@ -55,6 +55,8 @@ try {
       (Date.now() - started) +
       ' ms',
   );
+  // The tab offers the hybrid group alone (ADR 0040); this says what the handshake agreed on.
+  line('key exchange ' + module.key_exchange());
   document.title = 'done';
 } catch (e) {
   out.textContent = 'ERROR ' + String(e);

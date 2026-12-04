@@ -155,7 +155,9 @@ That is the whole fix, and it is the difference between a browser that can fetch
 - Receiving writes nothing yet: the 2 MiB sat in the tab's memory. Streaming to disk through the
   File System Access API or OPFS, resume, and the manifest limits are the next part.
 - Sending from a tab is not started.
-- Nothing is tested by Vitest or Playwright in CI; the run above was driven by hand.
+- The run above is now a CI check: the `browsers` workflow runs `web/proof/ci.mjs` in Chromium and
+  Firefox against a native send and fails unless the bytes match and the key exchange is
+  `X25519MLKEM768`.
 
 ## Two harness notes
 

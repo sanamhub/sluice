@@ -1,0 +1,144 @@
+// The browser proof as a CI check (ADR 0040 point 5): a relay on this machine, a native
+// `sluice send` through it, and the proof page in Chromium and Firefox. It fails unless each browser
+// receives the sender's exact bytes over `X25519MLKEM768`.
+//
+//   SLUICE=<sluice binary> RELAY=<sluice-relay binary> node web/proof/ci.mjs
+//
+// The module has to be built into `web/` first, as the README's recipe says. Everything a run makes
+// lives in a temporary folder, and every process it starts is stopped on the way out.
+
+import { spawn, spawnSync } from 'node:child_process'
+import { createHash, randomBytes } from 'node:crypto'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { createServer } from 'node:http'
+import { tmpdir } from 'node:os'
+import { extname, join, normalize, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { chromium, firefox } from 'playwright'
+
+const RELAY_URL = 'http://127.0.0.1:3340/'
+const SIZE = 2 * 1024 * 1024
+const WEB = resolve(fileURLToPath(new URL('..', import.meta.url)))
+const children = []
+const scratch = mkdtempSync(join(tmpdir(), 'sluice-proof-'))
+
+function need(name) {
+  const value = process.env[name]
+  if (!value) throw new Error(`${name} names the binary to run`)
+  return value
+}
+
+function start(command, args, env = {}) {
+  const child = spawn(command, args, { env: { ...process.env, ...env }, stdio: ['ignore', 'pipe', 'pipe'] })
+  children.push(child)
+  child.stderr.on('data', (chunk) => process.stderr.write(`[${command.split(/[\/]/).pop()}] ${chunk}`))
+  return child
+}
+
+/** Waits until `check` answers true, or fails after `seconds`. */
+async function until(what, seconds, check) {
+  const end = Date.now() + seconds * 1000
+  while (Date.now() < end) {
+    if (await check()) return
+    await new Promise((r) => setTimeout(r, 200))
+  }
+  throw new Error(`${what} did not happen in ${seconds} s`)
+}
+
+/** Serves `web/` alone, so nothing else in the tree is reachable from the page. */
+function serve() {
+  const types = { '.html': 'text/html', '.js': 'text/javascript', '.wasm': 'application/wasm' }
+  const server = createServer((req, res) => {
+    const path = normalize(join(WEB, decodeURIComponent(new URL(req.url, 'http://x').pathname)))
+    if (!path.startsWith(WEB)) return res.writeHead(403).end()
+    try {
+      const body = readFileSync(path)
+      res.writeHead(200, { 'content-type': types[extname(path)] ?? 'application/octet-stream' }).end(body)
+    } catch {
+      res.writeHead(404).end()
+    }
+  })
+  return new Promise((ok) => server.listen(0, '127.0.0.1', () => ok(server)))
+}
+
+async function main() {
+  const sluice = need('SLUICE')
+  const relayBin = need('RELAY')
+
+  const config = join(scratch, 'relay.toml')
+  writeFileSync(config, 'enable_relay = true\nenable_metrics = false\nhttp_bind_addr = "127.0.0.1:3340"\n')
+  // `RELAY=external` uses a relay already listening on the address above, to compare one with another.
+  if (relayBin !== 'external') start(relayBin, ['--config-path', config])
+  await until('the relay answering', 30, () =>
+    fetch(RELAY_URL).then(() => true, () => false),
+  )
+
+  // Bytes of no pattern, so a read from the wrong offset cannot pass for the right one.
+  const payload = join(scratch, 'payload.bin')
+  const bytes = randomBytes(SIZE)
+  writeFileSync(payload, bytes)
+  const digest = createHash('sha256').update(bytes).digest('hex')
+
+  const sender = start(sluice, ['send', payload, '--relay', RELAY_URL, '--keep'], {
+    SLUICE_HOME: join(scratch, 'home'),
+  })
+  let ticket = null
+  let printed = ''
+  sender.stdout.on('data', (chunk) => {
+    printed += chunk
+    ticket ??= printed.match(/sluice1[0-9a-z]{20,}/i)?.[0] ?? null
+  })
+  await until('the sender printing a ticket', 60, () => ticket !== null)
+
+  // The parts are the ticket by another spelling, so they go through a pipe and not a command line.
+  const parts = spawnSync('cargo', ['xtask', 'ticket-parts'], { input: ticket, encoding: 'utf8' })
+  if (parts.status !== 0) throw new Error(`ticket-parts failed: ${parts.stderr}`)
+  const fields = Object.fromEntries(
+    parts.stdout.trim().split('\n').map((line) => line.trim().split(' ')),
+  )
+  const fragment = new URLSearchParams({
+    relay: fields.relay,
+    sender: fields.sender,
+    root: fields.root,
+    size: String(SIZE),
+  })
+
+  const server = await serve()
+  const page = `http://127.0.0.1:${server.address().port}/proof/index.html#${fragment}`
+  let failed = false
+  const browsers = { chromium, firefox }
+  const names = (process.env.BROWSERS ?? 'chromium,firefox').split(',')
+  for (const browser of names.map((name) => browsers[name])) {
+    const launched = await browser.launch()
+    try {
+      const tab = await launched.newPage()
+      // What the tab says is in the log, so a failure in CI says why.
+      tab.on('console', (message) => console.log(`  [${browser.name()} console] ${message.text()}`))
+      tab.on('requestfailed', (request) =>
+        console.log(`  [${browser.name()} request failed] ${request.url()} ${request.failure()?.errorText}`),
+      )
+      await tab.goto(page)
+      await tab.waitForFunction(() => document.title === 'done' || document.title === 'failed', null, {
+        timeout: 120_000,
+      })
+      const out = await tab.locator('#out').innerText()
+      const ok = out.includes(`sha256 ${digest}`) && out.includes('key exchange X25519MLKEM768')
+      console.log(`${browser.name()}: ${ok ? 'ok' : 'FAILED'}\n${out}\n`)
+      failed ||= !ok
+    } finally {
+      await launched.close()
+    }
+  }
+  server.close()
+  if (failed) throw new Error('a browser did not receive the file over X25519MLKEM768')
+}
+
+try {
+  await main()
+} catch (error) {
+  console.error(String(error))
+  process.exitCode = 1
+} finally {
+  for (const child of children) child.kill()
+  rmSync(scratch, { recursive: true, force: true })
+}
