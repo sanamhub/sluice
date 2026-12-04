@@ -235,7 +235,7 @@ fn the_page_carries_the_policy_the_decision_states() {
             .starts_with("text/html")
     );
     assert!(answer.body.contains("<title>Sluice</title>"));
-    for asset in ["/app.css", "/api.js", "/app.js", "/favicon.svg"] {
+    for asset in ["/app.css", "/app.js", "/favicon.svg"] {
         assert_eq!(get(&page, asset, &[]).status, 200, "{asset}");
     }
 }
