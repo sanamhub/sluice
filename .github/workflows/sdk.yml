@@ -93,7 +93,7 @@ jobs:
             Windows) lib=sluice_node.dll ;;
           esac
           cp "target/release/$lib" sdk/node/sluice.node
-          node --test sdk/node/__test__/
+          node --test sdk/node/__test__/*.test.js
 
   kotlin-swift:
     runs-on: macos-latest

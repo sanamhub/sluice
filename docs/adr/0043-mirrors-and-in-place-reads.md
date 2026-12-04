@@ -27,10 +27,10 @@ same file produce the same body: same root, size and format. Only the endpoint d
 2. **In-place reads.** `engine::Remote` opens a ticket, fetches and checks its manifest once, and
    reads any range of any file. It fetches only the blocks it does not already hold, into a private
    temporary store that `close` removes, and reconnects once if the connection drops.
-3. **Mount.** `sluice mount TICKET DIR` shows the ticket as a read-only folder through FUSE on Linux
-   and macOS, built on `Remote`. Folders the manifest only implies are made, nothing is writable,
-   and the kernel may cache what it read, because the content cannot change. A Windows mount
-   through WinFsp follows; until then the command says so on Windows.
+3. **Mount.** `sluice mount TICKET DIR` shows the ticket as a read-only folder through FUSE on Linux,
+   built on `Remote`. Folders the manifest only implies are made, nothing is writable,
+   and the kernel may cache what it read, because the content cannot change. Windows (WinFsp) and
+   macOS (FSKit or macFUSE) follow; until then the command says so there.
 
 Nothing in this changes the wire or the ticket.
 

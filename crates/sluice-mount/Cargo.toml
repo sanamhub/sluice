@@ -13,7 +13,8 @@ publish = false
 sluice-core = { path = "../sluice-core" }
 tokio.workspace = true
 
-[target.'cfg(any(target_os = "linux", target_os = "macos"))'.dependencies]
+# macOS needs macFUSE's headers at build time, so FUSE is Linux only until the macOS mount lands.
+[target.'cfg(target_os = "linux")'.dependencies]
 fuser = { version = "0.19", default-features = false }
 
 [dev-dependencies]

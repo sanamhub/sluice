@@ -3,11 +3,11 @@
 //! keeps it for the rest of the mount, so a program can open a 50 GB archive and read its index
 //! without the rest of it crossing the network.
 //!
-//! The mount runs on FUSE: Linux, and macOS with macFUSE. Windows mounts through WinFsp are planned.
+//! The mount runs on FUSE on Linux. macOS (FSKit or macFUSE) and Windows (WinFsp) are planned.
 
 pub mod tree;
 
-#[cfg(any(target_os = "linux", target_os = "macos"))]
+#[cfg(target_os = "linux")]
 mod fuse;
 
 use std::path::Path;
@@ -31,7 +31,7 @@ pub async fn mount(
     closed
 }
 
-#[cfg(any(target_os = "linux", target_os = "macos"))]
+#[cfg(target_os = "linux")]
 async fn serve(
     remote: &std::sync::Arc<engine::Remote>,
     mountpoint: &Path,
@@ -50,15 +50,15 @@ async fn serve(
         .map_err(|e| Error::Bug(format!("the mount did not stop: {e}")))
 }
 
-#[cfg(not(any(target_os = "linux", target_os = "macos")))]
+#[cfg(not(target_os = "linux"))]
 async fn serve(
     _remote: &std::sync::Arc<engine::Remote>,
     _mountpoint: &Path,
     _stop: impl std::future::Future<Output = ()>,
 ) -> Result<(), Error> {
     Err(Error::Policy(
-        "mount needs FUSE, on Linux or on macOS with macFUSE; a Windows mount through WinFsp is \
-         planned. `sluice recv --range` reads part of a file on every system"
+        "mount runs on Linux with FUSE today; macOS and Windows mounts are planned. \
+         `sluice recv --range` reads part of a file on every system"
             .to_string(),
     ))
 }

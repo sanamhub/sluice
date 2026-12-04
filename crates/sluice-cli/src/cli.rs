@@ -109,7 +109,7 @@ pub enum Command {
     /// read
     ///
     /// Every block a program reads is verified against the ticket's root before it is returned, and
-    /// kept until the folder is unmounted. Needs FUSE: Linux, or macOS with macFUSE.
+    /// kept until the folder is unmounted. Needs FUSE on Linux; macOS and Windows are planned.
     Mount(mount::MountArgs),
     /// Check a receipt: the sender's signed statement that it offered some content
     Receipt(receipt::ReceiptArgs),
