@@ -25,10 +25,10 @@ use sluice_core::{
     paired::{Paired, PairedDaemon, hex, id_from_hex},
     ticket::{Body, Ticket},
 };
-use tauri::{AppHandle, Emitter, Manager};
+use tauri::{AppHandle, Emitter, Manager, State};
 use tokio::sync::Mutex;
 
-use crate::{App, Report, settings::Settings};
+use crate::{App, Failure, Report, settings::Settings};
 
 /// The app's listener, and how many deliveries are running into the inbox now.
 #[derive(Default)]
@@ -280,7 +280,7 @@ pub async fn invite(app: &AppHandle, label: Option<String>) -> Result<Invitation
         .filter(|l| !l.is_empty());
     let made = listener.pair(Grant::Deliver, None, label.as_deref())?;
     Ok(Invitation {
-        qr: crate::qr_svg(&made.text),
+        qr: crate::qr::svg(&made.text),
         ticket: made.text,
         expires_ms: made.expires_ms,
     })
@@ -326,7 +326,7 @@ pub async fn join(text: &str, name: Option<String>) -> Result<String, Error> {
 }
 
 /// Stops trusting a device: it can no longer deliver here, and a delivery it has open is closed.
-pub async fn forget_trusted(app: &AppHandle, id: &str) -> Result<(), Error> {
+pub async fn untrust(app: &AppHandle, id: &str) -> Result<(), Error> {
     let id = parse_id(id)?;
     let state = app.state::<Devices>();
     let listener = state.listener.lock().await.clone();
@@ -342,17 +342,52 @@ pub async fn forget_trusted(app: &AppHandle, id: &str) -> Result<(), Error> {
 }
 
 /// Renames a device that may deliver here.
-pub fn rename_trusted(id: &str, label: &str) -> Result<(), Error> {
+pub fn relabel(id: &str, label: &str) -> Result<(), Error> {
     Granted::open(&home_dir()?).rename(&parse_id(id)?, label.trim())?;
     Ok(())
 }
 
 /// Takes a computer off the list this app delivers to.
-pub fn forget_target(id: &str) -> Result<(), Error> {
+pub fn drop_target(id: &str) -> Result<(), Error> {
     Paired::open(&home_dir()?).remove(&parse_id(id)?)?;
     Ok(())
 }
 
 fn parse_id(text: &str) -> Result<[u8; 32], Error> {
     id_from_hex(text).ok_or_else(|| Error::Bug(format!("not an endpoint id: {text}")))
+}
+
+// The window's commands. Each is registered under the name the window calls.
+
+/// Both device lists.
+#[tauri::command]
+pub async fn devices(state: State<'_, Devices>) -> Result<Overview, Failure> {
+    Ok(overview(&state).await?)
+}
+
+/// A pairing code for another device, so it can deliver here.
+#[tauri::command]
+pub async fn invite_device(app: AppHandle, label: Option<String>) -> Result<Invitation, Failure> {
+    Ok(invite(&app, label).await?)
+}
+
+/// Pairs with another computer from the code it showed. Returns the name it is kept under.
+#[tauri::command]
+pub async fn join_device(ticket: String, name: Option<String>) -> Result<String, Failure> {
+    Ok(join(&ticket, name).await?)
+}
+
+#[tauri::command]
+pub async fn forget_trusted(app: AppHandle, id: String) -> Result<(), Failure> {
+    Ok(untrust(&app, &id).await?)
+}
+
+#[tauri::command]
+pub fn rename_trusted(id: String, label: String) -> Result<(), Failure> {
+    Ok(relabel(&id, &label)?)
+}
+
+#[tauri::command]
+pub fn forget_target(id: String) -> Result<(), Failure> {
+    Ok(drop_target(&id)?)
 }

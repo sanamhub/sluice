@@ -17,6 +17,7 @@ use tauri::{AppHandle, Emitter, Manager, State};
 
 mod assistant;
 mod devices;
+mod qr;
 mod settings;
 mod shell;
 
@@ -39,7 +40,7 @@ impl App {
 
 /// A failure as the window shows it: the error's kind and its message.
 #[derive(Serialize)]
-struct Failure {
+pub(crate) struct Failure {
     kind: String,
     message: String,
 }
@@ -174,7 +175,7 @@ async fn send(app: AppHandle, state: State<'_, App>, paths: Vec<String>) -> Resu
     .map_err(bug)??;
     let ticket = transfer.ticket().unwrap_or_default().to_string();
     let link = format!("{}{ticket}", shell::SHARE_PAGE);
-    let qr = qr_svg(&link);
+    let qr = qr::svg(&link);
     let (id, _) = register(&app, &state, transfer);
     Ok(Ready {
         id,
@@ -207,42 +208,6 @@ async fn deliver(
     .await
     .map_err(bug)??;
     Ok(register(&app, &state, transfer).0)
-}
-
-/// Both device lists.
-#[tauri::command]
-async fn devices(state: State<'_, devices::Devices>) -> Result<devices::Overview, Failure> {
-    Ok(devices::overview(&state).await?)
-}
-
-/// A pairing code for another device, so it can deliver here.
-#[tauri::command]
-async fn invite_device(
-    app: AppHandle,
-    label: Option<String>,
-) -> Result<devices::Invitation, Failure> {
-    Ok(devices::invite(&app, label).await?)
-}
-
-/// Pairs with another computer from the code it showed. Returns the name it is kept under.
-#[tauri::command]
-async fn join_device(ticket: String, name: Option<String>) -> Result<String, Failure> {
-    Ok(devices::join(&ticket, name).await?)
-}
-
-#[tauri::command]
-async fn forget_trusted(app: AppHandle, id: String) -> Result<(), Failure> {
-    Ok(devices::forget_trusted(&app, &id).await?)
-}
-
-#[tauri::command]
-fn rename_trusted(id: String, label: String) -> Result<(), Failure> {
-    Ok(devices::rename_trusted(&id, &label)?)
-}
-
-#[tauri::command]
-fn forget_target(id: String) -> Result<(), Failure> {
-    Ok(devices::forget_target(&id)?)
 }
 
 #[derive(Deserialize)]
@@ -355,28 +320,6 @@ fn set_settings(app: AppHandle, state: State<'_, App>, settings: Settings) -> Re
     Ok(())
 }
 
-/// Text as an SVG QR code, drawn with the window's ink colour so it follows the theme.
-pub(crate) fn qr_svg(text: &str) -> String {
-    use qrcodegen::{QrCode, QrCodeEcc};
-    let Ok(code) = QrCode::encode_text(text, QrCodeEcc::Medium) else {
-        return String::new();
-    };
-    let size = code.size();
-    let border = 2;
-    let mut path = String::new();
-    for y in 0..size {
-        for x in 0..size {
-            if code.get_module(x, y) {
-                path.push_str(&format!("M{},{}h1v1h-1z", x + border, y + border));
-            }
-        }
-    }
-    let full = size + border * 2;
-    format!(
-        r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {full} {full}" shape-rendering="crispEdges" role="img" aria-label="QR code of the link"><path d="{path}" fill="currentColor"/></svg>"#
-    )
-}
-
 /// Builds and runs the app.
 pub fn run() {
     tauri::Builder::default()
@@ -435,12 +378,12 @@ pub fn run() {
             assistants,
             add_to_claude_desktop,
             deliver,
-            devices,
-            invite_device,
-            join_device,
-            forget_trusted,
-            rename_trusted,
-            forget_target,
+            devices::devices,
+            devices::invite_device,
+            devices::join_device,
+            devices::forget_trusted,
+            devices::rename_trusted,
+            devices::forget_target,
             get_settings,
             set_settings
         ])
