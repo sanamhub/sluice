@@ -13,6 +13,8 @@ categories = ["network-programming", "filesystem", "cryptography"]
 
 [dependencies]
 blake3.workspace = true
+# The ticket and the grant, re-exported as `ticket` and `device::Grant`.
+sluice-ticket = { path = "../sluice-ticket" }
 bytes.workspace = true
 ed25519-dalek.workspace = true
 getrandom.workspace = true

@@ -22,8 +22,7 @@ const FILE: &str = "devices.json";
 /// The version of that file this release writes and reads.
 const VERSION: u8 = 1;
 
-mod grant;
-pub use grant::Grant;
+pub use sluice_ticket::Grant;
 
 /// The longest label `devices rename` accepts, in characters. A label is shown in a list and never
 /// used to find a device, so the bound is for the person reading it.

@@ -24,6 +24,8 @@ iroh = { version = "1.6", default-features = false, features = ["tls-ring"] }
 iroh-blobs = { version = "0.105.0", default-features = false }
 # The hybrid group, `ring` plus RustCrypto's ML-KEM-768, shared with the relay image.
 sluice-pq = { path = "../sluice-pq" }
+# The ticket's decoder and rules, the same the native build applies.
+sluice-ticket = { path = "../sluice-ticket" }
 # `ring`'s `wasm32_unknown_unknown_js` feature is what gives it an entropy source in a tab: without it
 # there is a provider and no random. The group itself is in `sluice-pq`.
 ring = { version = "0.17.14", features = ["wasm32_unknown_unknown_js"] }

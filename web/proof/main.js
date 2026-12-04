@@ -18,8 +18,11 @@ const line = (text) => {
 const started = Date.now();
 
 try {
-  if (!parts.get('relay') || !parts.get('sender') || !parts.get('root') || !parts.get('size')) {
-    throw new Error('relay, sender, root and size are in the fragment, after the #');
+  // A whole ticket is read by the module, with the same decoder and rules as the native build.
+  const ticket = parts.get('ticket');
+  // `size` is the file's either way: a ticket's own size is its hash sequence's.
+  if (!parts.get('size') || (!ticket && (!parts.get('relay') || !parts.get('sender') || !parts.get('root')))) {
+    throw new Error('size, and a ticket or relay, sender and root, are in the fragment, after the #');
   }
   // The parts are read, so the address bar and the history entry need them no longer. Replacing the
   // entry leaves the page where it is, and a window that is shown, shared or looked at later no
@@ -27,6 +30,13 @@ try {
   history.replaceState(null, '', location.pathname + location.search);
   const module = await import('../sluice_wasm.js');
   await module.default();
+  if (ticket) {
+    const read = module.read_ticket(ticket);
+    parts.set('relay', read.relay);
+    parts.set('sender', read.sender);
+    parts.set('root', read.root);
+    line('ticket read in the tab, layout ' + read.layout);
+  }
   // The ticket's root is the hash sequence: the manifest root, then each file's root. This page
   // reads the one after the manifest, so it is the single-file case; a folder ticket needs the
   // manifest read to know which roots are files and what they are called. The hash sequence of a

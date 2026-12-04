@@ -10,7 +10,8 @@ pub mod queue;
 pub mod range;
 pub mod receipt;
 pub mod reclaim;
-pub mod ticket;
+/// The ticket, from `sluice-ticket`, which has no IO so the browser build shares it.
+pub use sluice_ticket as ticket;
 
 pub use error::{Error, ErrorKind, plain};
 pub use home::{Home, Identity, doctor};

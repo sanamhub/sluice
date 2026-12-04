@@ -85,9 +85,7 @@ impl Parts {
 /// does not hold the text, or any run of 8 characters of it.
 pub(super) fn refusal(ticket_text: &str) -> String {
     let err = Ticket::decode(ticket_text).expect_err("the ticket must be refused");
-    let Error::Policy(message) = err else {
-        panic!("not a policy error: {err:?}");
-    };
+    let Error::Policy(message) = err;
     let body = ticket_text.get(7..).unwrap_or_default();
     assert!(
         body.len() < 8 || !message.contains(body.get(..8).unwrap_or_default()),

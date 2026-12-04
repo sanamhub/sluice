@@ -79,7 +79,7 @@ impl Service {
         self.refuse_new_work()?;
         self.refuse_without_roots()?;
         let text = ticket_text(request.ticket)?;
-        let ticket = Ticket::decode(&text).map_err(|e| decode_refusal(&e, &text))?;
+        let ticket = Ticket::decode(&text).map_err(|e| decode_refusal(&e.into(), &text))?;
         let Body::Static { root, .. } = ticket.body() else {
             return Err(ApiError::Refused(
                 "the control interface receives fixed transfers; a live ticket is received with \

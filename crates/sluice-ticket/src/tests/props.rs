@@ -109,7 +109,6 @@ proptest! {
                 prop_assert!(message.starts_with("ticket "), "{message}");
                 prop_assert!(message.len() < 200, "{message}");
             }
-            Err(other) => prop_assert!(false, "{other:?}"),
         }
     }
 }

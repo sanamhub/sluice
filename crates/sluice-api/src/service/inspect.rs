@@ -21,7 +21,7 @@ impl Service {
         request: proto::InspectTicketRequest,
     ) -> Result<proto::InspectTicketResponse, ApiError> {
         let text = ticket_text(request.ticket)?;
-        sluice_core::ticket::Ticket::decode(&text).map_err(|e| decode_refusal(&e, &text))?;
+        sluice_core::ticket::Ticket::decode(&text).map_err(|e| decode_refusal(&e.into(), &text))?;
         let _place = self.inner.inspects.try_acquire().map_err(|_| {
             ApiError::Busy("this daemon inspects a few tickets at once".to_string())
         })?;

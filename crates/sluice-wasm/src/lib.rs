@@ -17,9 +17,11 @@ use std::time::Duration;
 
 mod fetch;
 mod stream;
+mod ticket;
 /// The hybrid group, shared with the relay image (ADR 0040, ADR 0044).
 pub use sluice_pq as pq;
 pub use stream::fetch_blob_to;
+pub use ticket::read_ticket;
 
 use iroh::{
     Endpoint, EndpointAddr, EndpointId, RelayMap, RelayMode, RelayUrl,

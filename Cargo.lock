@@ -5060,6 +5060,7 @@ dependencies = [
  "serde_json",
  "sluice-delta",
  "sluice-live",
+ "sluice-ticket",
  "subtle",
  "tempfile",
  "thiserror 2.0.21",
@@ -5183,6 +5184,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "sluice-ticket"
+version = "0.1.1"
+dependencies = [
+ "ed25519-dalek",
+ "postcard",
+ "proptest",
+ "serde",
+ "thiserror 2.0.21",
+ "url",
+]
+
+[[package]]
 name = "sluice-uniffi"
 version = "0.1.1"
 dependencies = [
@@ -5202,6 +5215,7 @@ dependencies = [
  "ring",
  "rustls",
  "sluice-pq",
+ "sluice-ticket",
  "tokio",
  "wasm-bindgen",
  "wasm-bindgen-futures",
