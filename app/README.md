@@ -3,15 +3,29 @@
 Send a file or a folder to anyone, and receive what someone sends you, with no terminal. The engine
 runs inside the app through `sdk/sluice-embed`, so there is no daemon to start.
 
-- **Send:** drop files or a folder on the window, or choose them. The app shows a ticket and its QR
+- **Send:** drop files or a folder on the window, or choose them. The app shows a link and its QR
   code. Keep the app open until the other person has it.
-- **Receive:** paste a ticket. The app says what it offers before anything is saved, then saves into
+- **Receive:** open a link, or paste it or a ticket. The app says what it offers before anything is saved, then saves into
   `Downloads/Sluice`, or a folder you choose.
 - **Transfers** shows each one filling like a lock, whether it is direct or through a relay, and
   lets you stop it or open the folder it went to.
 
 A first run reaches the other computer through n0's public relays, which pass along encrypted bytes
 they cannot read. Settings switch to direct only, or to your own `sluice-relay`.
+
+## Links and the tray
+
+A send gives a link, `https://sluicedrop.com/r#<ticket>`, and a QR code of it. The ticket rides in
+the fragment, which a browser never sends to the server. The page opens `sluice://receive#<ticket>`,
+which the installed app registers, so the app comes forward with the ticket filled in; a second
+launch hands its link to the running app and exits. Pasting the link or the bare ticket into
+Receive works too.
+
+Closing the window while a transfer runs hides it to the tray, so a send keeps serving. With
+nothing running, closing quits. The tray icon opens the window or quits.
+
+Installers come from `app-release.yml`; [the runbook](../docs/runbooks/releasing-the-app.md) has
+the steps.
 
 ## Build
 

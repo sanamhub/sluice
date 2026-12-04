@@ -1,6 +1,16 @@
 <script lang="ts">
+  import { onMount } from 'svelte'
   import { open } from '@tauri-apps/plugin-dialog'
-  import { inspect, receive, failure, looksLikeTicket, size, type Listed } from '../lib/api'
+  import {
+    inspect,
+    receive,
+    failure,
+    looksLikeTicket,
+    onOpenTicket,
+    size,
+    takeOpenedTicket,
+    type Listed,
+  } from '../lib/api'
   import { track } from '../lib/transfers.svelte'
 
   let text = $state('')
@@ -17,7 +27,7 @@
     error = null
     offer = null
     if (!looksLikeTicket(text)) {
-      if (text.trim()) error = 'That is not a Sluice ticket. A ticket starts with sluice1.'
+      if (text.trim()) error = 'That is not a Sluice ticket or link. A ticket starts with sluice1.'
       return
     }
     checking = true
@@ -29,6 +39,20 @@
       checking = false
     }
   }
+
+  // A `sluice://` link or the website's receive page can open the app with a ticket in hand.
+  function opened(ticket: string) {
+    text = ticket
+    check()
+  }
+
+  onMount(() => {
+    takeOpenedTicket().then((ticket) => ticket && opened(ticket))
+    const stop = onOpenTicket(opened)
+    return () => {
+      stop.then((unlisten) => unlisten())
+    }
+  })
 
   async function choose() {
     const chosen = await open({ directory: true })
@@ -52,11 +76,11 @@
 <section class="lock" aria-labelledby="receive-title">
   <h2 id="receive-title">Receive</h2>
   <label class="field">
-    <span>Paste the ticket you were given</span>
+    <span>Paste the link or ticket you were given</span>
     <textarea
       rows="3"
       spellcheck="false"
-      placeholder="sluice1…"
+      placeholder="https://sluicedrop.com/r#sluice1…"
       bind:value={text}
       oninput={check}
     ></textarea>

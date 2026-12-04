@@ -2,27 +2,29 @@
   import type { Ready } from '../lib/api'
 
   let { ready, onagain }: { ready: Ready; onagain: () => void } = $props()
-  let copied = $state(false)
+  let copied = $state<'link' | 'ticket' | null>(null)
 
-  async function copy() {
-    await navigator.clipboard.writeText(ready.ticket)
-    copied = true
-    setTimeout(() => (copied = false), 2000)
+  async function copy(what: 'link' | 'ticket') {
+    await navigator.clipboard.writeText(what === 'link' ? ready.link : ready.ticket)
+    copied = what
+    setTimeout(() => (copied = null), 2000)
   }
 </script>
 
 <div class="card">
   <div class="qr">{@html ready.qr}</div>
   <div class="detail">
-    <p class="lead">Ready. Give this ticket to the person receiving.</p>
-    <p class="ticket" title={ready.ticket}>{ready.ticket}</p>
+    <p class="lead">Ready. Send this link to the person receiving.</p>
+    <p class="ticket" title={ready.link}>{ready.link}</p>
     <div class="actions">
-      <button class="gate" onclick={copy}>{copied ? 'Ticket copied' : 'Copy ticket'}</button>
+      <button class="gate" onclick={() => copy('link')}>{copied === 'link' ? 'Link copied' : 'Copy link'}</button>
+      <button class="quiet" onclick={() => copy('ticket')}>{copied === 'ticket' ? 'Ticket copied' : 'Copy ticket only'}</button>
       <button class="quiet" onclick={onagain}>Send something else</button>
     </div>
     <p class="hint">
-      They paste it into Sluice, or run <code>sluice recv</code>. The file stays on this computer
-      until they take it, so keep Sluice open.
+      The link opens Sluice on their computer, or shows them how to get it. A phone can scan the
+      code. The files stay on this computer until they take them, so keep Sluice running; closing
+      the window keeps it in the tray.
     </p>
   </div>
 </div>
@@ -77,9 +79,6 @@
     margin: 0;
     color: var(--mist);
     font-size: var(--step--1);
-  }
-  code {
-    font-family: var(--mono);
   }
   @media (max-width: 760px) {
     .card {

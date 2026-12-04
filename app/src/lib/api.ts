@@ -11,6 +11,8 @@ export interface Failure {
 export interface Ready {
   id: number
   ticket: string
+  /** The receive page with the ticket in its fragment, which a browser never sends anywhere. */
+  link: string
   qr: string
 }
 
@@ -47,11 +49,15 @@ export type Report =
 
 export const send = (paths: string[]) => invoke<Ready>('send', { paths })
 export const receive = (ticket: string, out?: string) =>
-  invoke<number>('receive', { request: { ticket: ticket.trim(), out } })
-export const inspect = (ticket: string) => invoke<Listed[]>('inspect', { ticket: ticket.trim() })
+  invoke<number>('receive', { request: { ticket: ticketIn(ticket), out } })
+export const inspect = (ticket: string) => invoke<Listed[]>('inspect', { ticket: ticketIn(ticket) })
 export const cancel = (id: number) => invoke<void>('cancel', { id })
 export const getSettings = () => invoke<Settings>('get_settings')
 export const setSettings = (settings: Settings) => invoke<void>('set_settings', { settings })
+
+export const takeOpenedTicket = () => invoke<string | null>('take_opened_ticket')
+export const onOpenTicket = (handle: (ticket: string) => void) =>
+  listen<string>('open-ticket', (e) => handle(e.payload))
 
 export function onTransfer(handle: (report: Report) => void) {
   return listen<Report>('transfer', (e) => handle(e.payload))
@@ -74,5 +80,12 @@ export function size(bytes: number): string {
   return unit === 0 ? `${bytes} ${bytes === 1 ? 'byte' : 'bytes'}` : `${value.toFixed(value < 10 ? 1 : 0)} ${units[unit]}`
 }
 
-/** Whether pasted text looks like a ticket, before the engine checks it properly. */
-export const looksLikeTicket = (text: string) => /^sluice1[0-9a-z]{20,}$/i.test(text.trim())
+/** The ticket in pasted text: the text itself, or the part after `#` of a shared link. */
+export const ticketIn = (text: string) => {
+  const trimmed = text.trim()
+  const at = trimmed.indexOf('#')
+  return at >= 0 ? trimmed.slice(at + 1) : trimmed
+}
+
+/** Whether pasted text holds a ticket, before the engine checks it properly. */
+export const looksLikeTicket = (text: string) => /^sluice1[0-9a-z]{20,}$/i.test(ticketIn(text))
