@@ -73,7 +73,7 @@
       <label><input type="radio" bind:group={mode} value="none" /> Directly only, when both are on the same network</label>
       <label><input type="radio" bind:group={mode} value="own" /> Through my own relay</label>
       {#if mode === 'own'}
-        <input class="url" type="url" placeholder="https://relay.example.com" bind:value={url} />
+        <input class="url" type="url" placeholder="https://relay.example.com" aria-label="Relay address" bind:value={url} />
       {/if}
       <p class="hint">A relay only passes along encrypted bytes it cannot read. Most transfers go direct once both sides find each other.</p>
     </fieldset>

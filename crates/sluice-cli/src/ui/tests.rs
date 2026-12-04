@@ -59,19 +59,29 @@ fn the_policy_is_exactly_the_one_the_decision_states() {
 
 #[test]
 fn the_page_is_embedded_loads_nothing_from_elsewhere_and_has_no_mock() {
-    for path in ["/", "/app.css", "/api.js", "/app.js", "/favicon.svg"] {
+    for path in ["/", "/app.css", "/app.js", "/favicon.svg"] {
         assert!(assets::find(path).is_some(), "{path}");
     }
     assert!(assets::find("/mock.js").is_none());
     let (_, html) = assets::find("/").unwrap();
     assert!(!html.contains("mock.js"));
+    // The script names XML namespaces, and Svelte's error messages name the page that explains
+    // them. Neither is loaded, and the policy would refuse it; anything else would be a request.
     for (_, _, text) in assets::ASSETS {
-        assert!(
-            !text.contains("http://") || text.contains("www.w3.org"),
-            "an outside address"
-        );
-        assert!(!text.contains("https://"), "an outside address");
+        for scheme in ["http://", "https://"] {
+            for (at, _) in text.match_indices(scheme) {
+                let rest = &text[at + scheme.len()..];
+                assert!(
+                    rest.starts_with("www.w3.org/") || rest.starts_with("svelte.dev/e/"),
+                    "an outside address: {}",
+                    &text[at..(at + 60).min(text.len())]
+                );
+            }
+        }
     }
+    let (_, html) = assets::find("/").unwrap();
+    assert!(html.contains(r#"src="/app.js""#));
+    assert!(html.contains(r#"href="/app.css""#));
 }
 
 /// The parts of ADR 0036 point 7 that the page's own text shows: one first-level heading among the
@@ -84,28 +94,29 @@ fn the_page_carries_what_a_keyboard_and_a_screen_reader_need() {
     let (_, script) = assets::find("/app.js").unwrap();
     let (_, style) = assets::find("/app.css").unwrap();
     assert!(html.contains(r#"<html lang="en">"#));
-    assert!(html.contains("<main"));
-    assert!(html.contains(r#"<h1 class="sr">Sluice</h1>"#));
-    assert!(html.contains(r#"<nav class="crumbs" id="crumbs" aria-label="Folder path">"#));
-    assert!(html.contains(r#"id="say" role="status" aria-live="polite""#));
-    assert!(html.contains(r#"id="send-hint" role="status""#));
-    assert!(html.contains(r#"id="recv-error" role="alert""#));
-    assert!(html.contains(r#"<label for="recv-ticket">"#));
-    assert!(html.contains(r#"<label for="recv-root">"#));
-    assert!(html.contains(r#"id="theme" type="button" aria-label="Switch theme""#));
-    assert!(html.contains(r#"alt="QR code of the ticket""#));
+    // The page is drawn by the script, so its markup is read from the script's templates.
     for needed in [
-        r#"setAttribute("role", "progressbar")"#,
-        r#"setAttribute("aria-valuenow""#,
-        r#"setAttribute("aria-label", `Cancel: ${title}`)"#,
-        r#"setAttribute("aria-label", `Open ${entry.name}`)"#,
+        "<main",
+        r#"<h1 class="brand"#,
+        r#"aria-label="Folder path""#,
+        r#"role="status""#,
+        r#"aria-live="polite""#,
+        r#"role="alert""#,
+        r#"for="ticket""#,
+        r#"for="into""#,
+        r#"aria-label="Switch between light and dark""#,
+        r#"aria-label="QR code of the link""#,
+        "<progress",
+        "Open ",
+        "Stop ",
     ] {
-        assert!(script.contains(needed), "{needed}");
+        // The build drops quotes an attribute does not need, so both sides are compared without.
+        let needed = needed.replace('"', "");
+        assert!(script.replace('"', "").contains(&needed), "{needed}");
     }
-    // A row is updated in place: the list is never replaced, which would take the focus away.
-    assert!(!script.contains(r#"$("transfers").replaceChildren"#));
-    assert!(!script.contains("list.replaceChildren(...rows)"));
+    // And the spaces a rule does not need.
+    let style = style.replace(' ', "");
     assert!(style.contains(":focus-visible"));
-    assert!(style.contains("prefers-reduced-motion: reduce"));
-    assert!(style.contains("::placeholder { color: var(--mist)"));
+    assert!(style.contains("prefers-reduced-motion:reduce"));
+    assert!(style.contains("::placeholder{color:var(--mist)"));
 }

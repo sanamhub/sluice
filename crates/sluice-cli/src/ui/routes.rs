@@ -15,6 +15,8 @@ use super::guard::{self, MAX_BODY_BYTES, Reject};
 use super::{Body, State, assets, error, full, json, qr, respond};
 
 const API: &str = "/api/v1";
+/// The website's receive page; a send's link is this with the ticket after it.
+const SHARE_PAGE: &str = "https://sluicedrop.com/r#";
 
 const fn reject(status: u16, message: &'static str) -> Reject {
     Reject { status, message }
@@ -154,12 +156,16 @@ async fn send(state: &State, body: &Bytes) -> Response<Body> {
     match state.service.start_send(request).await {
         Ok(sent) => {
             let ticket = sent.ticket.map(|t| t.text).unwrap_or_default();
+            // The link opens the receive page, which hands the ticket to an installed app; the
+            // ticket rides in the fragment, which a browser never sends to the server.
+            let link = format!("{SHARE_PAGE}{ticket}");
             ok(&json!({
                 "ticket": { "text": ticket },
+                "link": link,
                 "job_id": sent.job_id,
                 "bytes": sent.bytes,
                 "files": sent.files,
-                "qr_svg": qr::svg(&ticket).unwrap_or_default(),
+                "qr_svg": qr::svg(&link).unwrap_or_default(),
             }))
         }
         Err(e) => failed(&e),

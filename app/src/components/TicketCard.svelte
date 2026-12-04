@@ -1,7 +1,21 @@
 <script lang="ts">
-  import type { Ready } from '../lib/api'
+  /** A send that is ready: its ticket, the link that opens it, and a QR code of the link. */
+  interface Ready {
+    ticket: string
+    link: string
+    qr: string
+  }
 
-  let { ready, onagain }: { ready: Ready; onagain: () => void } = $props()
+  const APP_HINT =
+    'The link opens Sluice on their computer, or shows them how to get it. A phone can scan the ' +
+    'code. The files stay on this computer until they take them, so keep Sluice running; closing ' +
+    'the window keeps it in the tray.'
+
+  let {
+    ready,
+    onagain,
+    hint = APP_HINT,
+  }: { ready: Ready; onagain: () => void; hint?: string } = $props()
   let copied = $state<'link' | 'ticket' | null>(null)
 
   async function copy(what: 'link' | 'ticket') {
@@ -12,7 +26,7 @@
 </script>
 
 <div class="card">
-  <div class="qr">{@html ready.qr}</div>
+  <div class="qr" role="img" aria-label="QR code of the link">{@html ready.qr}</div>
   <div class="detail">
     <p class="lead">Ready. Send this link to the person receiving.</p>
     <p class="ticket" title={ready.link}>{ready.link}</p>
@@ -21,11 +35,7 @@
       <button class="quiet" onclick={() => copy('ticket')}>{copied === 'ticket' ? 'Ticket copied' : 'Copy ticket only'}</button>
       <button class="quiet" onclick={onagain}>Send something else</button>
     </div>
-    <p class="hint">
-      The link opens Sluice on their computer, or shows them how to get it. A phone can scan the
-      code. The files stay on this computer until they take them, so keep Sluice running; closing
-      the window keeps it in the tray.
-    </p>
+    <p class="hint">{hint}</p>
   </div>
 </div>
 

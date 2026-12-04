@@ -63,6 +63,14 @@ npx tauri dev      # a window with live reload
 npx tauri build    # the installers for this system
 ```
 
+The daemon's page (`sluice daemon --ui`, ADR 0036) is the same Svelte source with a different
+engine behind it: `src/daemon/` talks to the daemon's JSON API instead of the engine in process, and
+picks files from the daemon's roots instead of the system's file dialog. The transfer list, the
+ticket card, the formatting and the palette are shared. `npm run build:daemon` builds it into
+`crates/sluice-cli/ui/`, which the CLI embeds; the built files are committed so the CLI builds
+without Node, and CI fails if they differ from the source. `npm run dev:daemon` serves it with live
+reload, though it needs a running daemon's key to do anything.
+
 `src-tauri` is a Cargo workspace of its own, so the webview stack never enters the CLI's build. The
 design follows the site: the palette is a canal at night, water is data in motion, and brass is the
 one action a screen asks for.

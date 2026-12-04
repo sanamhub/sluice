@@ -6,6 +6,8 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
+    "build:daemon": "vite build --mode daemon",
+    "dev:daemon": "vite --mode daemon",
     "check": "svelte-check --tsconfig ./tsconfig.json",
     "tauri": "tauri"
   },
