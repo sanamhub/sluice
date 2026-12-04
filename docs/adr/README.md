@@ -50,3 +50,5 @@ and testable. Consequences include what it costs and what would make us revisit 
 | [0039](0039-paired-devices-and-remote-control.md) | A paired device holds a `deliver` or `control` grant, and remote control serves the same service over iroh | Accepted |
 | [0040](0040-a-tab-is-a-post-quantum-peer.md) | A tab is a peer with the same post-quantum handshake, through one relay the website names | Accepted, supersedes 0018 point 5 |
 | [0041](0041-short-codes-meet-live-at-the-relay.md) | A short code is a live SPAKE2 meeting at the relay, and a wrong guess burns it | Accepted |
+| [0042](0042-bindings-share-one-rust-facade.md) | Every binding wraps one Rust facade, and values cross as text and JSON | Proposed, changes the layering of 0017 |
+| [0043](0043-mirrors-and-in-place-reads.md) | A receive can fetch from mirrors, and a ticket can be read in place | Proposed |

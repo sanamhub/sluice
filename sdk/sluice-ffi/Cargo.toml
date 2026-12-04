@@ -1,0 +1,32 @@
+[package]
+name = "sluice-ffi"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "The C ABI of Sluice, with its header in include/sluice.h"
+homepage.workspace = true
+repository.workspace = true
+publish = false
+
+[lib]
+crate-type = ["cdylib", "staticlib", "rlib"]
+
+[dependencies]
+sluice-embed = { path = "../sluice-embed" }
+serde.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+cbindgen = { version = "0.29", default-features = false }
+tempfile.workspace = true
+
+# The C ABI is the one place Sluice writes `unsafe`: each function dereferences pointers a C caller
+# handed it. Every block is small and states the contract it relies on, and this crate is reviewed by
+# hand (ADR 0017).
+[lints.rust]
+missing_docs = "deny"
+unsafe_op_in_unsafe_fn = "deny"
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }

@@ -45,6 +45,7 @@ async fn one_file_goes_out_and_arrives_with_its_name() {
             receipt: None,
             delta_from: None,
             delta_wait: None,
+            mirrors: Vec::new(),
         },
         &recv_tx,
     )

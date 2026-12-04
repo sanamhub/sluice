@@ -206,6 +206,7 @@ fn options(out: PathBuf, force: bool, receipt: Option<PathBuf>) -> ReceiveOption
         receipt: receipt.map(|path| ReceiptTarget { path }),
         delta_from: None,
         delta_wait: None,
+        mirrors: Vec::new(),
     }
 }
 

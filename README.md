@@ -80,6 +80,26 @@ docker pull ghcr.io/sanamhub/sluice:0.1.0
 [`crates/sluice-cli/README.md`](crates/sluice-cli/README.md) has every command, exit code and JSON
 field. [Common tasks](#common-tasks) below has folders, live files, pipes, resume and receipts.
 
+The engine also runs inside your program, with no daemon, from Python, Node.js and C. Kotlin and
+Swift sources are generated from the same library:
+
+```python
+import sluice                                    # pip install sluice-transfer
+
+client = sluice.Sluice(sluice.Config())
+send = client.send(["report.pdf"])
+print(send.ticket())
+```
+
+```js
+const { Sluice } = require('@sluice/transfer')  // npm install @sluice/transfer
+const recv = new Sluice().receive(ticket, './inbox')
+console.log(JSON.parse(await recv.wait()))
+```
+
+[`sdk/`](sdk) has each binding, and [`sdk/sluice-ffi/include/sluice.h`](sdk/sluice-ffi/include/sluice.h)
+the C header.
+
 ### For AI agents
 
 `sluice mcp` is a Model Context Protocol server in the same binary. It hands the engine to an
@@ -175,6 +195,21 @@ Send a folder. It arrives inside a folder of its own name:
 ```sh
 sluice send ./photos
 sluice recv <ticket> --out ./inbox
+```
+
+Fetch from two senders of the same file at once. Large files are split between them, every part is
+verified against the same root, and a sender that stops is covered by the first one. The mirrors
+send with `--keep`:
+
+```sh
+sluice recv <ticket> --mirror <ticket-from-another-sender> --out ./inbox
+```
+
+Open a ticket as a read-only folder, on Linux or on macOS with macFUSE. Only the parts of files a
+program reads cross the network, each verified before it is returned:
+
+```sh
+sluice mount <ticket> ./mnt    # Ctrl+C unmounts
 ```
 
 Look at a ticket before fetching anything. `--all` lists past the first 50 names:

@@ -12,6 +12,7 @@ use crate::doctor;
 use crate::id;
 use crate::inspect;
 use crate::mcp;
+use crate::mount;
 use crate::output::Format;
 use crate::page;
 use crate::pair;
@@ -104,6 +105,12 @@ pub enum Command {
     /// it writes nothing: the manifest is read into a temporary store that is removed again. A live
     /// ticket has no manifest, so it says so.
     Inspect(inspect::InspectArgs),
+    /// Show a ticket as a read-only folder until Ctrl+C, fetching only the parts of files that are
+    /// read
+    ///
+    /// Every block a program reads is verified against the ticket's root before it is returned, and
+    /// kept until the folder is unmounted. Needs FUSE: Linux, or macOS with macFUSE.
+    Mount(mount::MountArgs),
     /// Check a receipt: the sender's signed statement that it offered some content
     Receipt(receipt::ReceiptArgs),
     /// Check the home, who can reach it, its lock and identity key, and say how to fix a problem

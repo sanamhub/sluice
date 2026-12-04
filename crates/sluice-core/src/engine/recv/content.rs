@@ -8,7 +8,7 @@ use tokio::sync::mpsc::UnboundedSender;
 use super::plan::{self, Plan};
 use crate::{
     Error,
-    engine::{Event, Receiver, emit, fetch},
+    engine::{Event, Receiver, emit},
     manifest::{Kind, Loc, Manifest},
     ticket::Ticket,
 };
@@ -32,6 +32,8 @@ pub(super) struct Session<'a> {
     pub(super) rate: Option<&'a crate::engine::Rate>,
     pub(super) max_failures: u32,
     pub(super) delta: Option<DeltaRun<'a>>,
+    /// Other providers of the same content, fetched from alongside the main one.
+    pub(super) mirrors: &'a [Ticket],
 }
 
 /// Fetches every content blob and pack before anything is written, retrying a dropped connection
@@ -44,8 +46,9 @@ pub(super) async fn ensure_content(
     mut conn: iroh::endpoint::Connection,
 ) -> Result<iroh::endpoint::Connection, Error> {
     let mut attempt = 0u32;
+    let mut mirrors = super::spread::open_mirrors(session).await;
     loop {
-        let failed = match fetch_content(session, &conn).await {
+        let failed = match fetch_content(session, &conn, &mirrors).await {
             Ok(()) => return Ok(conn),
             Err(e) => e,
         };
@@ -53,6 +56,8 @@ pub(super) async fn ensure_content(
             return Err(failed);
         }
         attempt += 1;
+        // A retry runs on the main provider alone, which holds everything.
+        mirrors.clear();
         let wait = crate::queue::backoff_ms(attempt);
         emit(
             session.events,
@@ -85,14 +90,16 @@ pub(super) async fn ensure_content(
 async fn fetch_content(
     session: &Session<'_>,
     conn: &iroh::endpoint::Connection,
+    mirrors: &[iroh::endpoint::Connection],
 ) -> Result<(), Error> {
     let shares = plan::shared_bytes(session.manifest, &session.plan.chosen)?;
     let mut progress = 0u64;
     for index in plan::packs_of(session.manifest, &session.plan.chosen) {
         let pack = plan::pack(session.manifest, index)?;
-        fetch::content_blob(
+        super::spread::content_blob(
             session.store,
             conn,
+            mirrors,
             Hash::from(pack.root),
             pack.size,
             progress,
@@ -122,9 +129,10 @@ async fn fetch_content(
             continue;
         }
         let new_bytes = !whole_in_store(session.store, root).await;
-        fetch::content_blob(
+        super::spread::content_blob(
             session.store,
             conn,
+            mirrors,
             Hash::from(root),
             entry.size,
             progress,

@@ -1,0 +1,29 @@
+{
+  "name": "@sluice/transfer",
+  "description": "Send files and folders peer to peer, verified and resumable, from Node.js",
+  "version": "0.1.1",
+  "license": "Apache-2.0 OR MIT",
+  "repository": "https://github.com/sanamhub/sluice",
+  "main": "index.js",
+  "types": "index.d.ts",
+  "files": ["index.js", "index.d.ts", "*.node"],
+  "napi": {
+    "binaryName": "sluice",
+    "targets": [
+      "x86_64-unknown-linux-gnu",
+      "aarch64-unknown-linux-gnu",
+      "x86_64-apple-darwin",
+      "aarch64-apple-darwin",
+      "x86_64-pc-windows-msvc"
+    ]
+  },
+  "engines": { "node": ">= 20" },
+  "scripts": {
+    "build": "napi build --platform --release",
+    "build:debug": "napi build --platform",
+    "test": "node --test __test__/"
+  },
+  "devDependencies": {
+    "@napi-rs/cli": "^3.4.0"
+  }
+}

@@ -47,6 +47,7 @@ mod tests {
                 "sluice-id.1",
                 "sluice-inspect.1",
                 "sluice-mcp.1",
+                "sluice-mount.1",
                 "sluice-pair.1",
                 "sluice-receipt-verify.1",
                 "sluice-receipt.1",

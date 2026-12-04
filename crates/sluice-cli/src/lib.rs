@@ -13,6 +13,7 @@ mod exit;
 mod id;
 mod inspect;
 mod mcp;
+mod mount;
 mod network;
 mod output;
 mod page;
@@ -108,7 +109,11 @@ fn execute(command: Command, output: &Output) -> Result<u8, sluice_core::Error> 
     // nothing, and `id` and `completions` never make one. Best effort, and tried again next time.
     if matches!(
         &command,
-        Command::Send(_) | Command::Recv(_) | Command::Inspect(_) | Command::Deliver(_)
+        Command::Send(_)
+            | Command::Recv(_)
+            | Command::Inspect(_)
+            | Command::Mount(_)
+            | Command::Deliver(_)
     ) {
         let _ = sluice_core::engine::sweep_temporary_store(std::time::SystemTime::now());
     }
@@ -118,6 +123,7 @@ fn execute(command: Command, output: &Output) -> Result<u8, sluice_core::Error> 
         Command::Send(args) => return send::run(&args, output),
         Command::Recv(args) => return recv::run(&args, output),
         Command::Inspect(args) => inspect::run(&args)?,
+        Command::Mount(args) => return mount::run(&args, output),
         Command::Receipt(args) => receipt::run(&args)?,
         Command::Doctor(args) => doctor::run(&args)?,
         Command::Daemon(args) => return daemon::run(&args, output),

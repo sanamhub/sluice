@@ -1,0 +1,23 @@
+[package]
+name = "sluice-mount"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "A Sluice ticket mounted read-only as a folder, fetched as it is read"
+homepage.workspace = true
+repository.workspace = true
+publish = false
+
+[dependencies]
+sluice-core = { path = "../sluice-core" }
+tokio.workspace = true
+
+[target.'cfg(any(target_os = "linux", target_os = "macos"))'.dependencies]
+fuser = { version = "0.19", default-features = false }
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[lints]
+workspace = true

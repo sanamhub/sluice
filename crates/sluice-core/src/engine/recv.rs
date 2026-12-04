@@ -5,6 +5,7 @@ mod claim;
 mod content;
 mod finish;
 mod plan;
+mod spread;
 mod write;
 
 use claim::{claim_store, hex, read_manifest};
@@ -102,6 +103,8 @@ pub struct ReceiveOptions {
     /// it as `None`, which is a minute and a second for every 64 MiB of the file; a test shortens
     /// it to reach the end of the wait quickly.
     pub delta_wait: Option<std::time::Duration>,
+    /// Tickets of other senders of the same content, fetched from at once (`recv --mirror`).
+    pub mirrors: Vec<Ticket>,
 }
 
 /// The file a receive writes the sender's receipt to.
@@ -146,6 +149,7 @@ pub async fn receive_checked(
     let ticket = Ticket::decode(text)?;
     refuse_expired(&ticket)?;
     let root = static_root(&ticket)?;
+    spread::check_mirrors(&ticket, &options.mirrors)?;
     if let Some(target) = &options.receipt {
         // A receipt names a static ticket's root and length. A live stream has neither, and a raw
         // stream's root is not the root a send of a file names.
@@ -298,6 +302,7 @@ async fn exchange(
         events,
         rate: options.rate.as_deref(),
         max_failures: options.max_network_failures,
+        mirrors: &options.mirrors,
         delta: options.delta_from.as_deref().map(|from| content::DeltaRun {
             from,
             work: partial.join("delta"),

@@ -11,6 +11,10 @@ a daemon this device paired with, which receives it into its inbox. A pairing ti
 invitation: it is a secret until it expires, it works once, and the ticket is the only line a pairing
 writes to standard output.
 
+`sluice recv --mirror TICKET` fetches the same content from another sender at the same time, and
+`sluice mount TICKET DIR` shows a ticket as a read-only folder until Ctrl+C, fetching only the
+blocks a program reads (FUSE: Linux, and macOS with macFUSE). ADR 0043 has the rules for both.
+
 A release ships the binary, and it builds from a checkout with `cargo build -p sluice-cli`. A
 transfer between two folders on one machine, or two machines that can reach each other, works
 today. Speeds have not been measured on a real network, only on loopback.
