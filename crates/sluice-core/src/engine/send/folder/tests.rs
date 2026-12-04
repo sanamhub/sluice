@@ -254,10 +254,17 @@ async fn a_send_that_is_told_to_stop_ends_as_cancelled() {
     drop(tags);
     store.shutdown().await.unwrap();
 
+    // More 1 MiB chunks than the stream's channel holds, so the reader cannot finish the file
+    // before it is read from, and the flag is set while it waits.
     let path = dir.path().join("f");
-    fs::write(&path, vec![1u8; 4096]).unwrap();
+    let size = 12 << 20;
+    fs::write(&path, vec![1u8; size]).unwrap();
     let stop = Arc::new(AtomicBool::new(false));
-    let mut stream = Box::pin(chunks(fs::File::open(&path).unwrap(), 4096, stop.clone()));
+    let mut stream = Box::pin(chunks(
+        fs::File::open(&path).unwrap(),
+        size as u64,
+        stop.clone(),
+    ));
     stop.store(true, Ordering::Relaxed);
     let mut ended = None;
     while let Some(item) = stream.next().await {
