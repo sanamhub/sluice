@@ -1,0 +1,114 @@
+{{- if not (has .Values.mode (list "closed" "open")) }}
+{{- fail "mode is closed or open" }}
+{{- end }}
+{{- if and (not .Values.behindProxy) (not .Values.tls.secretName) }}
+{{- fail "tls.secretName names the certificate's Secret, unless behindProxy is true" }}
+{{- end }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "sluice-relay.name" . }}
+  labels:
+    {{- include "sluice-relay.labels" . | nindent 4 }}
+spec:
+  # One relay per release: clients are told one address, and the meeting place's plates live in
+  # its memory.
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      {{- include "sluice-relay.selector" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "sluice-relay.selector" . | nindent 8 }}
+      annotations:
+        checksum/config: {{ .Values.config | sha256sum }}
+        {{- with .Values.podAnnotations }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        fsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+        # The relay binds 443 and 80 as user 65532, as Docker allows by default. This sysctl is
+        # on Kubernetes' safe list, so no capability is needed.
+        sysctls:
+          - name: net.ipv4.ip_unprivileged_port_start
+            value: "0"
+      containers:
+        - name: relay
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          args:
+            {{- if eq .Values.mode "open" }}
+            - --open
+            {{- end }}
+            {{- if .Values.behindProxy }}
+            - --behind-proxy
+            {{- end }}
+            - --config-path
+            - /etc/relay/config/relay.toml
+          ports:
+            - name: https
+              containerPort: 443
+              protocol: TCP
+            - name: http
+              containerPort: 80
+              protocol: TCP
+            - name: quic
+              containerPort: 7842
+              protocol: UDP
+          readinessProbe:
+            tcpSocket:
+              port: {{ if .Values.behindProxy }}http{{ else }}https{{ end }}
+            periodSeconds: 10
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+          volumeMounts:
+            - name: config
+              mountPath: /etc/relay/config
+              readOnly: true
+            {{- if .Values.tls.secretName }}
+            - name: certs
+              mountPath: /etc/relay/certs
+              readOnly: true
+            {{- end }}
+      volumes:
+        - name: config
+          configMap:
+            name: {{ include "sluice-relay.name" . }}
+        {{- if .Values.tls.secretName }}
+        # The relay reads default.crt and default.key; a TLS Secret holds tls.crt and tls.key.
+        - name: certs
+          secret:
+            secretName: {{ .Values.tls.secretName }}
+            items:
+              - key: tls.crt
+                path: default.crt
+              - key: tls.key
+                path: default.key
+        {{- end }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}

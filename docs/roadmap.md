@@ -69,8 +69,8 @@ a self-hosted meeting point that carries none of the file. Every at-rest budget 
   run transfers today; Kotlin and Swift sources are generated in CI and packaged with a release
   ([ADR 0042](adr/0042-bindings-share-one-rust-facade.md)).
 - Delta transfers.
-- Mount: `sluice mount` on Linux today; Windows through WinFsp and macOS through FSKit or macFUSE
-  next ([ADR 0043](adr/0043-mirrors-and-in-place-reads.md)).
+- Mount: `sluice mount` on Linux (FUSE) and Windows (Cloud Files) today; macOS through FSKit or
+  macFUSE next ([ADR 0043](adr/0043-mirrors-and-in-place-reads.md)).
 - Short codes ([ADR 0041](adr/0041-short-codes-meet-live-at-the-relay.md)), and signed receipts.
 - Paired devices: a daemon keeps the endpoint ids it trusts, each with a `deliver` or `control`
   grant, so one computer sends into another's inbox without a ticket, and a second computer drives
@@ -137,8 +137,9 @@ Work that needs no new engine feature, done while 1.1 is built:
 
 ## 1.3: reach
 
-- Go and C# bindings, and generated clients for the remaining languages.
-- A Helm chart for the relay.
+- Go and C# bindings over the C ABI: in `sdk/go` and `sdk/dotnet`, each running a transfer in CI.
+  Generated clients for the remaining languages are next.
+- A Helm chart for the relay: in `docker/relay/chart`, linted and rendered in CI.
 
 ## Later, if measurements ask for it
 

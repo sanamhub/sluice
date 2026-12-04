@@ -18,7 +18,7 @@ use iroh_relay::server::http_server::{Handlers, RelayService, TlsConfig};
 use iroh_relay::server::{ClientRateLimit, Metrics, QuicConfig, Server, ServerConfig};
 use rustls::pki_types::pem::PemObject;
 use rustls::pki_types::{CertificateDer, PrivateKeyDer};
-use tokio::net::TcpListener;
+use tokio::net::{TcpListener, TcpSocket};
 use tokio::task::JoinHandle;
 
 use crate::config::Config;
@@ -70,23 +70,27 @@ pub async fn start(config: Config, meet: Option<Arc<MeetHttp>>) -> Result<Runnin
         &config.access,
         std::env::var("IROH_RELAY_HTTP_BEARER_TOKEN").ok(),
     )?;
-    let rate = config.limits.client_rx.map(|rate| {
+    let mut builder = RelayService::builder()
+        .handlers(handlers)
+        .headers(HeaderMap::new())
+        .key_cache(KeyCache::new(config.key_cache_capacity.unwrap_or(1024)))
+        .access(access)
+        .metrics(Arc::new(Metrics::default()))
+        .min_protocol_version(config.min_protocol_version);
+    if let Some(rate) = config.limits.client_rx {
         let mut limit = ClientRateLimit::new(rate);
         limit.max_burst_bytes = config.limits.max_burst_bytes;
-        limit
-    });
-    let service = RelayService::new(
-        handlers,
-        HeaderMap::new(),
-        rate,
-        KeyCache::new(config.key_cache_capacity.unwrap_or(1024)),
-        access,
-        Arc::new(Metrics::default()),
-    );
+        builder = builder.client_rx_ratelimit(limit);
+    }
+    if let Some(urls) = config.relay_urls.clone() {
+        builder = builder.relay_urls(urls);
+    }
+    let service = builder
+        .build()
+        .context("the minimum protocol version needs relay URLs")?;
 
     let relay_bind = config.relay_bind_addr();
-    let listener = TcpListener::bind(relay_bind)
-        .await
+    let listener = bind(relay_bind, config.listen_backlog)
         .with_context(|| format!("cannot listen on {relay_bind}"))?;
     let addr = listener
         .local_addr()
@@ -165,6 +169,18 @@ pub async fn start(config: Config, meet: Option<Arc<MeetHttp>>) -> Result<Runnin
         captive,
         server: quic_server,
     })
+}
+
+/// Binds `addr` with a listen queue of `backlog`, as iroh-relay 1.6.0's own listener does.
+fn bind(addr: SocketAddr, backlog: u32) -> std::io::Result<TcpListener> {
+    let socket = match addr {
+        SocketAddr::V4(_) => TcpSocket::new_v4()?,
+        SocketAddr::V6(_) => TcpSocket::new_v6()?,
+    };
+    #[cfg(not(windows))]
+    socket.set_reuseaddr(true)?;
+    socket.bind(addr)?;
+    socket.listen(backlog)
 }
 
 fn load_tls(config: &crate::config::Tls) -> Result<Arc<rustls::ServerConfig>> {

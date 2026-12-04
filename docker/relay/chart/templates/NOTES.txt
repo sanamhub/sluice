@@ -1,0 +1,11 @@
+The relay {{ include "sluice-relay.name" . }} runs {{ .Values.mode }}.
+
+Its address: kubectl get service {{ include "sluice-relay.name" . }} -n {{ .Release.Namespace }}
+Point DNS at it, then send and receive with: sluice send --relay https://<host> FILE
+
+{{- if eq .Values.mode "closed" }}
+Closed: add the ids `sluice id` prints on each machine to access.allowlist in config, then
+helm upgrade. The relay restarts when the config changes.
+{{- end }}
+If the pod does not start, its log has the guard's refusal, which names the line to fix:
+kubectl logs deploy/{{ include "sluice-relay.name" . }} -n {{ .Release.Namespace }}

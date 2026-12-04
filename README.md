@@ -80,8 +80,8 @@ docker pull ghcr.io/sanamhub/sluice:0.1.0
 [`crates/sluice-cli/README.md`](crates/sluice-cli/README.md) has every command, exit code and JSON
 field. [Common tasks](#common-tasks) below has folders, live files, pipes, resume and receipts.
 
-The engine also runs inside your program, with no daemon, from Python, Node.js and C. Kotlin and
-Swift sources are generated from the same library:
+The engine also runs inside your program, with no daemon, from Python, Node.js, Go, C# and C.
+Kotlin and Swift sources are generated from the same library:
 
 ```python
 import sluice                                    # pip install sluice-transfer
@@ -205,8 +205,8 @@ send with `--keep`:
 sluice recv <ticket> --mirror <ticket-from-another-sender> --out ./inbox
 ```
 
-Open a ticket as a read-only folder, on Linux with FUSE (macOS and Windows are planned). Only the parts of files a
-program reads cross the network, each verified before it is returned:
+Open a ticket as a read-only folder, on Linux with FUSE and on Windows as Cloud Files placeholders (macOS is
+planned). Only the parts of files a program reads cross the network, each verified before it is returned:
 
 ```sh
 sluice mount <ticket> ./mnt    # Ctrl+C unmounts

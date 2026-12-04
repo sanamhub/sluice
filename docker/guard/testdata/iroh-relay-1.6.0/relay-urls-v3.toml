@@ -1,0 +1,3 @@
+# iroh-relay 1.6.0, src/main.rs:953-954, test_min_protocol_version_config.
+min_protocol_version = "iroh-relay-v3"
+relay_urls = ["wss://Relay.Example.com.:443"]

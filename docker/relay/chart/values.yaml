@@ -1,0 +1,62 @@
+# The relay image of ADR 0013. The guard checks the config, then starts sluice-relay.
+image:
+  repository: ghcr.io/sanamhub/sluice-relay
+  # Empty is the chart's appVersion. Pin a digest in production.
+  tag: ""
+  pullPolicy: IfNotPresent
+
+# closed: only the endpoint ids in config's allowlist may relay (the image's default).
+# open: anyone may relay, at the per-client rate the config sets; the guard needs --open for it.
+mode: closed
+
+# A proxy in front of the pod ends TLS and the config has no [tls]. The guard needs the flag.
+behindProxy: false
+
+# relay.toml, checked by the guard before the relay starts. The default is the closed recipe with
+# one placeholder: add the ids `sluice id` prints to access.allowlist, and set relay_urls to the
+# URL clients dial so the relay offers protocol v3 (docker/relay/README.md).
+config: |
+  enable_relay = true
+  enable_quic_addr_discovery = true
+  enable_metrics = false
+  http_bind_addr = "0.0.0.0:80"
+  # relay_urls = ["https://relay.example.com/"]
+
+  [access]
+  allowlist = []
+
+  [tls]
+  https_bind_addr = "0.0.0.0:443"
+  quic_bind_addr = "0.0.0.0:7842"
+  cert_mode = "Manual"
+  cert_dir = "/etc/relay/certs"
+
+  [meet]
+  enable = true
+  rate_per_ip = 30
+  max_plates = 256
+  ttl_seconds = 600
+
+# A kubernetes.io/tls Secret, such as one cert-manager writes, mounted as the relay's certificate.
+# Required unless behindProxy is true.
+tls:
+  secretName: ""
+
+service:
+  # LoadBalancer gives the relay a public address; the three ports share it.
+  type: LoadBalancer
+  annotations: {}
+  # Keep the client's address, which the meeting place's per-IP rate reads.
+  externalTrafficPolicy: Local
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 64Mi
+  limits:
+    memory: 512Mi
+
+nodeSelector: {}
+tolerations: []
+affinity: {}
+podAnnotations: {}

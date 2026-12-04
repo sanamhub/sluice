@@ -1,0 +1,10 @@
+apiVersion: v2
+name: sluice-relay
+description: The Sluice relay, closed by default, with the config guard in front of it
+type: application
+version: 0.1.0
+appVersion: "0.1.1"
+home: https://sluicedrop.com
+sources:
+  - https://github.com/sanamhub/sluice
+keywords: [sluice, relay, iroh, file-transfer]

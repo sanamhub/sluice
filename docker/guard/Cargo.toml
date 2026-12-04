@@ -26,10 +26,10 @@ path = "src/main.rs"
 serde = { version = "1", features = ["derive"] }
 # Without `display`, which writes TOML, and `preserve_order`. The default recursion limit stays,
 # so a deeply nested config is an error and not a stack overflow.
-toml = { version = "1.1", default-features = false, features = ["std", "serde", "parse"] }
+toml = { version = "1.2", default-features = false, features = ["std", "serde", "parse"] }
 # The parser iroh-relay reads `access.http.url` with, so the guard sees the URL as it does.
 url = "2.5.8"
-# What iroh-base 1.4.1 decodes an allowlist id with (`PublicKey::from_bytes`), so the guard refuses
+# What iroh-base 1.6.0 decodes an allowlist id with (`PublicKey::from_bytes`), so the guard refuses
 # the ids iroh-relay would refuse. Without default features: the guard verifies no signature.
 ed25519-dalek = { version = "3.0.0", default-features = false }
 # The safe calls for the sealed copy of the config: memfd_create, F_ADD_SEALS and dup2. `fs` brings
