@@ -10,7 +10,7 @@ export default defineConfig({
   reporter: "list",
   use: { baseURL: origin },
   webServer: {
-    command: "npm run build && npm run preview -- --host 127.0.0.1 --port 4173 --strictPort",
+    command: "bun run build && bun run preview --host 127.0.0.1 --port 4173 --strictPort",
     url: origin,
   },
   projects: [

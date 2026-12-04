@@ -1,2 +1,2 @@
-# Astro's generated types. `npm run check` writes them again.
+# Astro's generated types. `bun run check` writes them again.
 .astro/

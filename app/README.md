@@ -22,7 +22,7 @@ runs inside the app through `sdk/sluice-embed`, so there is no daemon to start.
   </picture>
 </p>
 
-The pictures are rendered from the real build with sample data by `npm run screenshots`, which draws
+The pictures are rendered from the real build with sample data by `bun run screenshots`, which draws
 every screen light and dark at 1180 and 720 pixels into `app/screenshots/` for review.
 
 A first run reaches the other computer through n0's public relays, which pass along encrypted bytes
@@ -69,21 +69,21 @@ the steps.
 
 ## Build
 
-Tauri 2 with Svelte 5. It needs Rust, Node 24, and on Linux the WebKitGTK packages Tauri lists.
+Tauri 2 with Svelte 5. It needs Rust, Bun 1.4, and on Linux the WebKitGTK packages Tauri lists.
 
 ```sh
 cd app
-npm ci
-npx tauri dev      # a window with live reload
-npx tauri build    # the installers for this system
+bun install
+bun tauri dev      # a window with live reload
+bun tauri build    # the installers for this system
 ```
 
 The daemon's page (`sluice daemon --ui`, ADR 0036) is the same Svelte source with a different
 engine behind it: `src/daemon/` talks to the daemon's JSON API instead of the engine in process, and
 picks files from the daemon's roots instead of the system's file dialog. The transfer list, the
-ticket card, the formatting and the palette are shared. `npm run build:daemon` builds it into
+ticket card, the formatting and the palette are shared. `bun run build:daemon` builds it into
 `crates/sluice-cli/ui/`, which the CLI embeds; the built files are committed so the CLI builds
-without Node, and CI fails if they differ from the source. `npm run dev:daemon` serves it with live
+without Bun, and CI fails if they differ from the source. `bun run dev:daemon` serves it with live
 reload, though it needs a running daemon's key to do anything.
 
 `src-tauri` is a Cargo workspace of its own, so the webview stack never enters the CLI's build. The

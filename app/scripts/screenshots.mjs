@@ -2,7 +2,7 @@
 // with Tauri's IPC replaced by a mock that answers with sample data. It is how the window is
 // reviewed: each PNG is looked at at 100 % for clipped, touching or overflowing parts.
 //
-//   npm run build && node scripts/screenshots.mjs [out-dir]
+//   bun run build && bun scripts/screenshots.mjs [out-dir]
 //
 // The default folder is `screenshots/` under `app/`, which is ignored; the README's pictures are
 // copied from it by hand after a review.

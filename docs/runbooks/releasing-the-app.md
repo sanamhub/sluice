@@ -24,7 +24,7 @@ None of these is automated yet; each is a manual step after the release is publi
   `wingetcreate new <msi URL>`. The CLI's manifests come from `cargo xtask package`.
 - **Microsoft Store**: upload the `.msi` as an MSI/EXE app in Partner Center. The store signs what it
   lists, which removes the SmartScreen warning the unsigned installer shows.
-- **Flathub**: not submitted yet. Flathub builds from source with vendored cargo and npm sources
+- **Flathub**: not submitted yet. Flathub builds from source with vendored cargo and JavaScript sources
   (`flatpak-builder-tools`); the manifest and AppStream metadata are the next packaging task.
 
 ## What a beginner sees

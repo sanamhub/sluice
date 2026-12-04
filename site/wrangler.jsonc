@@ -1,5 +1,5 @@
 // The Worker that serves dist/, with no code of its own (ADR 0022). Workers Builds runs
-// `npm ci && npm run build` in site/ and then deploys the result; the assets are the whole Worker.
+// `bun install && bun run build` in site/ and then deploys the result; the assets are the whole Worker.
 // The site lives at sluicedrop.com, a custom domain on this Worker; SITE_URL in site/src/site.ts
 // names the same address. The workers.dev address is off, so the site has one public home, and
 // every version gets a preview URL, so a pull request can be looked at before it deploys.

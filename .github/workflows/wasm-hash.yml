@@ -44,22 +44,20 @@ jobs:
       # the install command if the two differ, so a stale version here cannot pass quietly.
       - run: cargo install wasm-bindgen-cli --version 0.2.129 --locked
       - run: cargo xtask wasm-hash
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
-          node-version: 24
-          cache: npm
-          cache-dependency-path: bench/wasm-hash/page/package-lock.json
-      - run: npm ci
+          bun-version: "1.4.5"
+      - run: bun install --frozen-lockfile
         working-directory: bench/wasm-hash/page
-      - run: npm run check
+      - run: bun run check
         working-directory: bench/wasm-hash/page
       # High and critical advisories fail unless audit-allow.json lists them with an owner and a
       # recheck date. Lower ones are listed and do not fail.
-      - run: node scripts/audit.mjs
+      - run: bun scripts/audit.mjs
         working-directory: bench/wasm-hash/page
-      - run: npx playwright install --with-deps chromium firefox webkit
+      - run: bunx playwright install --with-deps chromium firefox webkit
         working-directory: bench/wasm-hash/page
       # The config builds and serves the page. These are Playwright's engines and Playwright's WebKit
       # is not Safari, so a pass says the page works and says nothing about speed.
-      - run: npx playwright test
+      - run: bunx playwright test
         working-directory: bench/wasm-hash/page

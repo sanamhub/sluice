@@ -2,7 +2,7 @@
 // `sluice send` through it, and the proof page in Chromium and Firefox. It fails unless each browser
 // receives the sender's exact bytes over `X25519MLKEM768`, written a window at a time.
 //
-//   SLUICE=<sluice binary> RELAY=<sluice-relay binary> node web/proof/ci.mjs
+//   SLUICE=<sluice binary> RELAY=<sluice-relay binary> bun web/proof/ci.mjs
 //
 // The module has to be built into `web/` first, as the README's recipe says. Everything a run makes
 // lives in a temporary folder, and every process it starts is stopped on the way out.
@@ -33,6 +33,11 @@ function need(name) {
 function start(command, args, env = {}) {
   const child = spawn(command, args, { env: { ...process.env, ...env }, stdio: ['ignore', 'pipe', 'pipe'] })
   children.push(child)
+  // A binary that cannot start ends the run at once, instead of leaving it waiting for its output.
+  child.on('error', (error) => {
+    console.error(`cannot start ${command}: ${error.message}`)
+    process.exit(1)
+  })
   child.stderr.on('data', (chunk) => process.stderr.write(`[${command.split(/[\/]/).pop()}] ${chunk}`))
   return child
 }
