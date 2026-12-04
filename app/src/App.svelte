@@ -1,0 +1,68 @@
+<script lang="ts">
+  import SendPanel from './components/SendPanel.svelte'
+  import ReceivePanel from './components/ReceivePanel.svelte'
+  import TransferList from './components/TransferList.svelte'
+  import SettingsDialog from './components/SettingsDialog.svelte'
+  import { listenOnce } from './lib/transfers.svelte'
+
+  listenOnce()
+  let settingsOpen = $state(false)
+</script>
+
+<header class="bar">
+  <div class="brand">
+    <svg viewBox="0 0 64 64" width="26" height="26" aria-hidden="true">
+      <path fill="var(--mist)" d="M10 16Q10 11 14.5 13.5L29 28Q32 32 29 36L14.5 50.5Q10 53 10 48Z" />
+      <path fill="var(--water)" d="M54 16Q54 11 49.5 13.5L35 28Q32 32 35 36L49.5 50.5Q54 53 54 48Z" />
+    </svg>
+    <span>Sluice</span>
+  </div>
+  <button class="quiet" onclick={() => (settingsOpen = true)}>Settings</button>
+</header>
+
+<main>
+  <div class="locks">
+    <SendPanel />
+    <ReceivePanel />
+  </div>
+  <TransferList />
+</main>
+
+{#if settingsOpen}
+  <SettingsDialog onclose={() => (settingsOpen = false)} />
+{/if}
+
+<style>
+  .bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0.7rem var(--space-3);
+    border-bottom: 1px solid var(--line);
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    font-weight: 700;
+    font-stretch: var(--wide);
+    font-size: var(--step-1);
+  }
+  main {
+    display: grid;
+    gap: var(--space-3);
+    padding: var(--space-3);
+    max-width: 72rem;
+    margin: 0 auto;
+  }
+  .locks {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: var(--space-3);
+  }
+  @media (max-width: 760px) {
+    .locks {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>

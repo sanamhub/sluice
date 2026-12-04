@@ -43,3 +43,6 @@ sdk/node/*.node
 sdk/python/.venv/
 sdk/python/dist/
 sdk/sluice-ffi/example
+
+# The desktop app: Tauri regenerates its capability schemas on every build.
+app/src-tauri/gen/

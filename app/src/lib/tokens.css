@@ -1,0 +1,85 @@
+/* The site's palette, a canal at night, sized for a window instead of a page.
+   Two accents, each with one meaning:
+   - water is data in motion: a progress level, a live connection. Never a button.
+   - brass is the gate: the one action on a screen that asks to be pressed.
+   Dark is the base; light follows the system. */
+
+:root {
+  color-scheme: light dark;
+
+  --basin: light-dark(#eef3f1, #081820);
+  --basin-deep: light-dark(#e1eae7, #050f15);
+  --stone: light-dark(#ffffff, #10262e);
+  --stone-2: light-dark(#f5f8f7, #15313a);
+  --line: light-dark(#d2dfdc, #1f3e48);
+  --line-strong: light-dark(#a9c0bc, #2f5866);
+  --ink: light-dark(#0d2229, #e4eff0);
+  --mist: light-dark(#4b6269, #8faab1);
+  --water: light-dark(#0b7c8c, #7adce8);
+  --water-deep: light-dark(#075c69, #2b8fa0);
+  --water-soft: light-dark(rgb(11 124 140 / 0.1), rgb(122 220 232 / 0.12));
+  --brass: light-dark(#94621a, #e0b26a);
+  --brass-ink: light-dark(#ffffff, #241806);
+  --brass-soft: light-dark(rgb(148 98 26 / 0.12), rgb(224 178 106 / 0.14));
+  --danger: light-dark(#a3302a, #f19a8f);
+  --danger-soft: light-dark(rgb(163 48 42 / 0.08), rgb(241 154 143 / 0.1));
+
+  --sans: 'Archivo Variable', ui-sans-serif, system-ui, sans-serif;
+  --mono: 'IBM Plex Mono', ui-monospace, 'Cascadia Mono', monospace;
+  --wide: 116%;
+
+  --step--1: 0.8125rem;
+  --step-0: 0.9375rem;
+  --step-1: 1.125rem;
+  --step-2: 1.5rem;
+
+  --space-1: 0.5rem;
+  --space-2: 1rem;
+  --space-3: 1.5rem;
+  --space-4: 2.25rem;
+
+  --radius-s: 6px;
+  --radius-m: 12px;
+  --radius-l: 18px;
+}
+
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body {
+  margin: 0;
+  background: var(--basin);
+  color: var(--ink);
+  font: 400 var(--step-0) / 1.5 var(--sans);
+  -webkit-font-smoothing: antialiased;
+}
+h1, h2, h3 { margin: 0; font-stretch: var(--wide); line-height: 1.15; }
+button, input, select { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--water); outline-offset: 2px; }
+.sr {
+  position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0;
+  overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0;
+}
+
+/* The one pressable action of a screen. */
+.gate {
+  display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem;
+  min-height: 2.5rem; padding: 0 1.1rem;
+  border: 0; border-radius: var(--radius-s);
+  background: var(--brass); color: var(--brass-ink);
+  font-weight: 650; cursor: pointer;
+}
+.gate:hover { filter: brightness(1.06); }
+.gate:disabled { opacity: 0.5; cursor: default; filter: none; }
+
+/* Every other action: quiet, outlined. */
+.quiet {
+  display: inline-flex; align-items: center; justify-content: center; gap: 0.4rem;
+  min-height: 2.25rem; padding: 0 0.9rem;
+  border: 1px solid var(--line-strong); border-radius: var(--radius-s);
+  background: transparent; cursor: pointer;
+}
+.quiet:hover { background: var(--stone-2); }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; animation: none !important; }
+}

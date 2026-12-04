@@ -1,0 +1,38 @@
+[package]
+name = "sluice-app"
+version = "0.1.1"
+edition = "2024"
+rust-version = "1.91"
+license = "Apache-2.0 OR MIT"
+description = "The Sluice desktop app: send and receive files with no terminal"
+repository = "https://github.com/sanamhub/sluice"
+publish = false
+
+# A workspace of its own: Tauri's webview stack stays out of the CLI's build, its lockfile and its
+# `cargo deny` run, as the relay guard's does.
+[workspace]
+
+[lib]
+name = "sluice_app_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+qrcodegen = "1.8"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sluice-core = { path = "../../crates/sluice-core" }
+sluice-embed = { path = "../../sdk/sluice-embed" }
+tauri = { version = "2", features = [] }
+tauri-plugin-dialog = "2"
+tauri-plugin-opener = "2"
+tokio = { version = "1", features = ["rt-multi-thread", "sync"] }
+dirs = "6"
+
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = "s"
+strip = true
