@@ -69,8 +69,8 @@ a self-hosted meeting point that carries none of the file. Every at-rest budget 
   run transfers today; Kotlin and Swift sources are generated in CI and packaged with a release
   ([ADR 0042](adr/0042-bindings-share-one-rust-facade.md)).
 - Delta transfers.
-- Mount: `sluice mount` on Linux and on macOS through macFUSE today; Windows through WinFsp next,
-  and macOS through FSKit if it is ready ([ADR 0043](adr/0043-mirrors-and-in-place-reads.md)).
+- Mount: `sluice mount` on Linux today; Windows through WinFsp and macOS through FSKit or macFUSE
+  next ([ADR 0043](adr/0043-mirrors-and-in-place-reads.md)).
 - Short codes ([ADR 0041](adr/0041-short-codes-meet-live-at-the-relay.md)), and signed receipts.
 - Paired devices: a daemon keeps the endpoint ids it trusts, each with a `deliver` or `control`
   grant, so one computer sends into another's inbox without a ticket, and a second computer drives

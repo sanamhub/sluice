@@ -205,7 +205,7 @@ send with `--keep`:
 sluice recv <ticket> --mirror <ticket-from-another-sender> --out ./inbox
 ```
 
-Open a ticket as a read-only folder, on Linux or on macOS with macFUSE. Only the parts of files a
+Open a ticket as a read-only folder, on Linux with FUSE (macOS and Windows are planned). Only the parts of files a
 program reads cross the network, each verified before it is returned:
 
 ```sh
