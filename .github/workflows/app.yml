@@ -5,9 +5,9 @@ name: app
 on:
   push:
     branches: [main]
-    paths: ["app/**", "sdk/sluice-embed/**", "crates/sluice-core/**", ".github/workflows/app.yml"]
+    paths: ["app/**", "sdk/sluice-embed/**", "crates/**", "Cargo.lock", ".github/workflows/app.yml"]
   pull_request:
-    paths: ["app/**", "sdk/sluice-embed/**", "crates/sluice-core/**", ".github/workflows/app.yml"]
+    paths: ["app/**", "sdk/sluice-embed/**", "crates/**", "Cargo.lock", ".github/workflows/app.yml"]
   workflow_dispatch:
 
 permissions:
@@ -37,7 +37,9 @@ jobs:
       - run: rustup toolchain install --profile minimal
       - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
         with:
-          workspaces: app/src-tauri
+          workspaces: |
+            .
+            app/src-tauri
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: "24"
@@ -49,6 +51,11 @@ jobs:
         run: npm run check
       - working-directory: app
         run: npm run build
+      # The app bundles the sluice command, and Tauri's build script needs it before clippy runs.
+      - working-directory: app
+        run: node scripts/sidecar.mjs
+        env:
+          TAURI_ENV_DEBUG: "true"
       - working-directory: app/src-tauri
         run: cargo clippy --locked --all-targets -- -D warnings
       # The installers are built by the release workflow; this proves the bundle step works here.

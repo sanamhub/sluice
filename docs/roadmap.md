@@ -104,8 +104,9 @@ Work that needs no new engine feature, done while 1.1 is built:
 - **The desktop app.** A first version is in `app/`: send by dropping files, receive by pasting a
   ticket, progress, direct or relayed, and settings for the relay and the folder. Tauri, on the Svelte UI of ADR 0009 that the daemon's page already uses, with
   the engine in the same process. Opening the app is the whole setup: no terminal, no `sluice ui`, no
-  separate daemon to start. It stays in the tray to receive from paired devices (ADR 0039), and it
-  can add `sluice mcp` to a local AI assistant with one button.
+  separate daemon to start. It stays in the tray while a transfer runs, opens `sluice://` and
+  share links, ships the `sluice` command, and adds `sluice mcp` to Claude Desktop with one button.
+  Receiving from paired devices in the tray (ADR 0039) is next.
 - **Installers that a beginner can open.** No signing certificate is bought:
   - Windows: the Microsoft Store, where the store signs the package, and `winget`.
   - macOS: a `.dmg` signed ad hoc and not notarized, with the "Open Anyway" steps on the download

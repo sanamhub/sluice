@@ -4,9 +4,9 @@
   "version": "0.1.1",
   "identifier": "dev.sluice.app",
   "build": {
-    "beforeDevCommand": "npm run dev",
+    "beforeDevCommand": "node scripts/sidecar.mjs && npm run dev",
     "devUrl": "http://localhost:5174",
-    "beforeBuildCommand": "npm run build",
+    "beforeBuildCommand": "node scripts/sidecar.mjs && npm run build",
     "frontendDist": "../dist"
   },
   "app": {
@@ -62,7 +62,10 @@
           "libayatana-appindicator3-1"
         ]
       }
-    }
+    },
+    "externalBin": [
+      "binaries/sluice"
+    ]
   },
   "plugins": {
     "deep-link": {

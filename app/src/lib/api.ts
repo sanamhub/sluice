@@ -55,6 +55,15 @@ export const cancel = (id: number) => invoke<void>('cancel', { id })
 export const getSettings = () => invoke<Settings>('get_settings')
 export const setSettings = (settings: Settings) => invoke<void>('set_settings', { settings })
 
+export interface Assistants {
+  /** `sluice mcp --root <folder>` with the app's own sluice command, or null without one. */
+  command: string | null
+  claude_code: string | null
+  claude_desktop: boolean
+}
+
+export const assistants = () => invoke<Assistants>('assistants')
+export const addToClaudeDesktop = () => invoke<string>('add_to_claude_desktop')
 export const takeOpenedTicket = () => invoke<string | null>('take_opened_ticket')
 export const onOpenTicket = (handle: (ticket: string) => void) =>
   listen<string>('open-ticket', (e) => handle(e.payload))
