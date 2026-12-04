@@ -120,6 +120,21 @@ impl Paired {
         });
         write(&self.dir, &stored)
     }
+
+    /// Takes the daemon with `endpoint_id` off the list. The daemon keeps its grant until its owner
+    /// revokes it; this device only stops offering it. Answers whether it was on the list.
+    pub fn remove(&self, endpoint_id: &[u8; 32]) -> Result<bool, Error> {
+        let mut stored = read(&self.dir)?;
+        let before = stored.daemons.len();
+        stored
+            .daemons
+            .retain(|entry| entry.endpoint_id.to_ascii_lowercase() != hex(endpoint_id));
+        if stored.daemons.len() == before {
+            return Ok(false);
+        }
+        write(&self.dir, &stored)?;
+        Ok(true)
+    }
 }
 
 impl std::fmt::Debug for Paired {
@@ -252,6 +267,22 @@ mod tests {
         assert_eq!(list.len(), 2);
         assert_eq!(list[0].name, "second");
         assert_eq!(list[1].name, "other");
+    }
+
+    #[test]
+    fn removing_a_daemon_keeps_the_others() {
+        let dir = tempfile::tempdir().unwrap();
+        let paired = Paired::open(dir.path());
+        paired.add(daemon([4; 32], "laptop")).unwrap();
+        paired.add(daemon([5; 32], "desktop")).unwrap();
+        assert!(paired.remove(&[4; 32]).unwrap());
+        assert!(
+            !paired.remove(&[4; 32]).unwrap(),
+            "a second remove finds nothing"
+        );
+        let list = paired.list().unwrap();
+        assert_eq!(list.len(), 1);
+        assert_eq!(list[0].name, "desktop");
     }
 
     #[test]

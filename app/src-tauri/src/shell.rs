@@ -78,8 +78,9 @@ pub fn tray<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<()> {
     Ok(())
 }
 
-/// Closing the window while a transfer runs hides it to the tray, so a send keeps serving and a
-/// receive keeps going; with nothing running, closing quits.
+/// Closing the window while a transfer runs, or while the app listens for paired devices, hides it
+/// to the tray, so a send keeps serving, a receive keeps going and a device can still deliver; with
+/// nothing running, closing quits.
 pub fn on_window_event<R: Runtime>(window: &tauri::Window<R>, event: &WindowEvent, busy: bool) {
     if let WindowEvent::CloseRequested { api, .. } = event
         && busy

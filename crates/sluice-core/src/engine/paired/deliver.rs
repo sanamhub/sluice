@@ -3,7 +3,10 @@
 
 use std::{
     path::{Path, PathBuf},
-    sync::{Arc, Mutex},
+    sync::{
+        Arc, Mutex,
+        atomic::{AtomicU64, Ordering},
+    },
     time::Duration,
 };
 
@@ -14,7 +17,7 @@ use iroh::{
 
 use super::limits::{Held, lock};
 use crate::device::{Devices, Grant};
-use crate::engine::{Congestion, ReceiveOptions};
+use crate::engine::{Congestion, Event, ReceiveOptions};
 use crate::manifest::Limits;
 use crate::queue::MAX_NETWORK_FAILURES;
 use crate::ticket::{Body, Ticket};
@@ -38,20 +41,58 @@ pub struct Inbox {
     pub quota: u64,
 }
 
+/// One report about a delivery into the inbox. Every report of one delivery carries its `id`.
+#[derive(Clone, Debug)]
+pub enum Delivery {
+    /// The daemon accepted a delivery and its receive is starting.
+    Started {
+        /// This delivery's number, counted from 1 for the life of the listener.
+        id: u64,
+        /// The endpoint id of the paired device that sent it.
+        from: [u8; 32],
+        /// The top-level entry it lands in, inside the inbox.
+        path: PathBuf,
+        /// The size its ticket states, in bytes.
+        size: u64,
+    },
+    /// What the receive reported, as `sluice recv --json` prints it.
+    Progress {
+        /// The delivery it belongs to.
+        id: u64,
+        /// The receive's event.
+        event: Event,
+    },
+    /// The receive ended. `error` is why it failed, or `None` when every byte landed.
+    Ended {
+        /// The delivery it belongs to.
+        id: u64,
+        /// The failure's message, if it failed.
+        error: Option<String>,
+    },
+}
+
 /// What the daemon has accepted and not yet seen end, so two deliveries cannot take the last
 /// gigabyte between them.
 pub(super) struct Deliverer {
     pub(super) inbox: Inbox,
     devices: Devices,
     reserved: Mutex<u64>,
+    reports: tokio::sync::broadcast::Sender<Delivery>,
+    next: AtomicU64,
 }
 
 impl Deliverer {
-    pub(super) fn new(inbox: Inbox, devices: Devices) -> Self {
+    pub(super) fn new(
+        inbox: Inbox,
+        devices: Devices,
+        reports: tokio::sync::broadcast::Sender<Delivery>,
+    ) -> Self {
         Self {
             inbox,
             devices,
             reserved: Mutex::new(0),
+            reports,
+            next: AtomicU64::new(1),
         }
     }
 
@@ -101,12 +142,32 @@ impl Deliverer {
 
         let this = Arc::clone(self);
         let text = text.to_string();
+        let id = self.next.fetch_add(1, Ordering::Relaxed);
+        // No watcher is a daemon nobody is looking at, and it is not an error.
+        let _ = self.reports.send(Delivery::Started {
+            id,
+            from: peer,
+            path: out.clone(),
+            size,
+        });
         n0_future::task::spawn(async move {
-            let (events, _received) = tokio::sync::mpsc::unbounded_channel();
-            let refused =
+            let (events, mut received) = tokio::sync::mpsc::unbounded_channel();
+            let reports = this.reports.clone();
+            let forward = n0_future::task::spawn(async move {
+                while let Some(event) = received.recv().await {
+                    let _ = reports.send(Delivery::Progress { id, event });
+                }
+            });
+            let result =
                 crate::engine::receive(&text, &options(&this.inbox.path.join(&placement)), &events)
-                    .await
-                    .is_err();
+                    .await;
+            drop(events);
+            let _ = forward.await;
+            let refused = result.is_err();
+            let _ = this.reports.send(Delivery::Ended {
+                id,
+                error: result.err().map(|e| e.to_string()),
+            });
             if refused {
                 // A receive that failed before it wrote anything leaves no trace, so the name can
                 // be used by a later delivery. A partial transfer keeps its folder and its bytes.

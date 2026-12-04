@@ -98,3 +98,49 @@ export const ticketIn = (text: string) => {
 
 /** Whether pasted text holds a ticket, before the engine checks it properly. */
 export const looksLikeTicket = (text: string) => /^sluice1[0-9a-z]{20,}$/i.test(ticketIn(text))
+
+/** A device that may send into this app's inbox. */
+export interface Trusted {
+  id: string
+  label: string
+  paired_ms: number
+}
+
+/** A computer this app sends to without a ticket. */
+export interface Target {
+  id: string
+  name: string
+  paired_ms: number
+}
+
+export interface Overview {
+  trusted: Trusted[]
+  targets: Target[]
+  /** Whether the app answers its devices now, which keeps it in the tray when closed. */
+  listening: boolean
+}
+
+export interface Invitation {
+  ticket: string
+  qr: string
+  expires_ms: number
+}
+
+/** A delivery from a paired device that started landing in the inbox. */
+export interface Arrival {
+  id: number
+  from: string
+  name: string
+  size: number
+}
+
+export const devices = () => invoke<Overview>('devices')
+export const inviteDevice = (label?: string) => invoke<Invitation>('invite_device', { label: label || null })
+export const joinDevice = (ticket: string, name?: string) =>
+  invoke<string>('join_device', { ticket: ticket.trim(), name: name || null })
+export const forgetTrusted = (id: string) => invoke<void>('forget_trusted', { id })
+export const renameTrusted = (id: string, label: string) => invoke<void>('rename_trusted', { id, label })
+export const forgetTarget = (id: string) => invoke<void>('forget_target', { id })
+export const deliver = (paths: string[], device: string) => invoke<number>('deliver', { paths, device })
+export const onArrival = (handle: (arrival: Arrival) => void) =>
+  listen<Arrival>('delivery', (e) => handle(e.payload))

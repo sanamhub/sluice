@@ -175,6 +175,86 @@ impl Client {
         ))
     }
 
+    /// Delivers `paths` to `device`, a daemon or app this home paired with, named by its name or a
+    /// prefix of its endpoint id (ADR 0039). The device receives into its inbox, under the top-level
+    /// name `name` when one is given. A name already in its inbox is tried again as `name 2`, then
+    /// `name 3`, up to `name 9`. The transfer serves one receiver, the device, and ends when it has
+    /// every byte.
+    pub fn deliver(
+        &self,
+        paths: &[PathBuf],
+        device: &str,
+        name: Option<&str>,
+    ) -> Result<Transfer, Error> {
+        let paths = paths
+            .iter()
+            .map(|p| {
+                std::path::absolute(p)
+                    .map_err(|e| Error::Policy(format!("cannot resolve {}: {e}", p.display())))
+            })
+            .collect::<Result<Vec<_>, _>>()?;
+        let home = self.home()?;
+        let daemon = sluice_core::paired::Paired::open(home.path()).find(device)?;
+        // The device answers where its pairing ticket said it would, and the delivery dials it
+        // there whatever this client's own relay is.
+        let relay = match &daemon.relay {
+            Some(url) => RelayModeChoice::Url(url.clone()),
+            None => RelayModeChoice::Disabled,
+        };
+        let expiry = engine::deadline(engine::now_ms(), Some(engine::DEFAULT_SECONDS));
+        let names: Vec<Option<String>> = match name {
+            Some(name) => std::iter::once(name.to_string())
+                .chain((2..10).map(|n| format!("{name} {n}")))
+                .map(Some)
+                .collect(),
+            None => vec![None],
+        };
+        let mut outgoing = self.runtime.block_on(engine::prepare_send_paths(
+            &home,
+            &paths,
+            relay,
+            engine::Congestion::Cubic,
+            expiry,
+            None,
+        ))?;
+        outgoing.reserve(Keep::One);
+        let ticket = outgoing.ticket.encode();
+        let endpoint = outgoing.provider.endpoint().clone();
+        let mut status = 0x01;
+        for name in &names {
+            status = self.runtime.block_on(engine::deliver_to(
+                &endpoint,
+                &daemon,
+                &ticket,
+                name.as_deref(),
+            ))?;
+            // 0x01 is a refusal for any reason, a taken name among them, so the next name is
+            // worth one more round trip; anything else will not change with the name.
+            if status != 0x01 {
+                break;
+            }
+        }
+        if status != 0x00 {
+            let _ = self.runtime.block_on(outgoing.provider.shutdown());
+            return Err(match status {
+                0x02 => Error::Storage(format!("{} could not start the receive", daemon.name)),
+                _ => Error::Policy(format!(
+                    "{} refused the delivery: its inbox is full, or it no longer trusts this                      device",
+                    daemon.name
+                )),
+            });
+        }
+        Ok(Transfer::spawn(
+            self.runtime.handle(),
+            Some(ticket),
+            move |events| async move {
+                // The home stays open, and locked, for as long as its store is served.
+                let _home = home;
+                outgoing.serve(Keep::One, &events).await.map(Outcome::Sent)
+            },
+        ))
+    }
+
     /// Starts receiving `ticket` into the folder `out`.
     pub fn receive(
         &self,

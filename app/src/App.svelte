@@ -3,10 +3,12 @@
   import ReceivePanel from './components/ReceivePanel.svelte'
   import TransferList from './components/TransferList.svelte'
   import SettingsDialog from './components/SettingsDialog.svelte'
+  import DevicesDialog from './components/DevicesDialog.svelte'
   import { listenOnce } from './lib/transfers.svelte'
 
   listenOnce()
   let settingsOpen = $state(false)
+  let devicesOpen = $state(false)
 </script>
 
 <header class="bar">
@@ -17,7 +19,10 @@
     </svg>
     <span>Sluice</span>
   </div>
-  <button class="quiet" onclick={() => (settingsOpen = true)}>Settings</button>
+  <nav>
+    <button class="quiet" onclick={() => (devicesOpen = true)}>My devices</button>
+    <button class="quiet" onclick={() => (settingsOpen = true)}>Settings</button>
+  </nav>
 </header>
 
 <main>
@@ -27,6 +32,10 @@
   </div>
   <TransferList />
 </main>
+
+{#if devicesOpen}
+  <DevicesDialog onclose={() => (devicesOpen = false)} />
+{/if}
 
 {#if settingsOpen}
   <SettingsDialog onclose={() => (settingsOpen = false)} />
@@ -39,6 +48,10 @@
     justify-content: space-between;
     padding: 0.7rem var(--space-3);
     border-bottom: 1px solid var(--line);
+  }
+  nav {
+    display: flex;
+    gap: var(--space-1);
   }
   .brand {
     display: flex;
