@@ -14,7 +14,9 @@ use hyper::body::Incoming;
 use hyper::service::service_fn;
 use hyper_util::rt::TokioIo;
 use iroh_relay::KeyCache;
-use iroh_relay::server::http_server::{Handlers, RelayService, TlsConfig};
+use iroh_relay::server::http_server::{
+    BytesBody, Handlers, HyperError, HyperResult, RelayService, TlsConfig,
+};
 use iroh_relay::server::{ClientRateLimit, Metrics, QuicConfig, Server, ServerConfig};
 use rustls::pki_types::pem::PemObject;
 use rustls::pki_types::{CertificateDer, PrivateKeyDer};
@@ -63,6 +65,12 @@ pub async fn start(config: Config, meet: Option<Arc<MeetHttp>>) -> Result<Runnin
         .transpose()
         .context("cannot read the TLS certificate")?;
     let mut handlers = Handlers::default();
+    // The routes `iroh-relay`'s own server registers beside `/relay`: a client's net report times
+    // `/ping` to choose its home relay, and without TLS there is no QUIC address discovery to stand
+    // in for it, so a relay on plain HTTP was never chosen. A tab's report fetches it across
+    // origins, which is what the CORS header is for; the body is empty.
+    handlers.insert((Method::GET, "/ping"), Box::new(probe));
+    handlers.insert((Method::GET, "/generate_204"), Box::new(no_content));
     if let Some(meet) = &meet {
         handlers.insert((Method::GET, "/meet"), Box::new(meet.handler()));
     }
@@ -172,6 +180,31 @@ pub async fn start(config: Config, meet: Option<Arc<MeetHttp>>) -> Result<Runnin
 }
 
 /// Binds `addr` with a listen queue of `backlog`, as iroh-relay 1.6.0's own listener does.
+/// `/ping`: an empty answer a client times, with the header that lets a tab read it.
+fn probe(
+    _request: Request<Incoming>,
+    response: http::response::Builder,
+) -> HyperResult<Response<BytesBody>> {
+    let body: BytesBody = Box::new(Full::new(Bytes::new()));
+    response
+        .status(StatusCode::OK)
+        .header("Access-Control-Allow-Origin", "*")
+        .body(body)
+        .map_err(|e| Box::new(e) as HyperError)
+}
+
+/// `/generate_204`: the captive-portal check, on the relay's own listener as well.
+fn no_content(
+    _request: Request<Incoming>,
+    response: http::response::Builder,
+) -> HyperResult<Response<BytesBody>> {
+    let body: BytesBody = Box::new(Full::new(Bytes::new()));
+    response
+        .status(StatusCode::NO_CONTENT)
+        .body(body)
+        .map_err(|e| Box::new(e) as HyperError)
+}
+
 fn bind(addr: SocketAddr, backlog: u32) -> std::io::Result<TcpListener> {
     let socket = match addr {
         SocketAddr::V4(_) => TcpSocket::new_v4()?,

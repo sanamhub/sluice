@@ -4,8 +4,19 @@ The first step, as a page and a recipe: a tab fetches a file from a native `slui
 local relay and reports what it got. It is the run `docs/browser.md` records, kept so it can be
 repeated without inventing the harness again.
 
-What it is not: a test. Nothing runs this in CI, and the page has no UI, no state and no error
-handling beyond one line. The app is what turns this into a program.
+It is also a CI check (ADR 0040 point 5): `ci.mjs` starts `sluice-relay` on plain HTTP, a native
+`sluice send` through it, and this page in Chromium and Firefox through Playwright, and fails unless
+each browser's bytes have the sender's SHA-256 and the page reports `key exchange X25519MLKEM768`.
+The `browsers` workflow runs it; on a machine with the binaries built and the module in `web/`:
+
+```sh
+cd web/proof && npm ci && npx playwright install chromium firefox
+SLUICE=<sluice> RELAY=<sluice-relay> node web/proof/ci.mjs   # from the repository root
+```
+
+`RELAY=external` uses a relay already on `127.0.0.1:3340`, and `BROWSERS=firefox` runs one browser.
+The page has no UI, no state and no error handling beyond one line; the app is what turns this into a
+program.
 
 ## The recipe
 

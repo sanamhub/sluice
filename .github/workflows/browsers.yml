@@ -1,0 +1,75 @@
+name: browsers
+
+# ADR 0040 point 5: a tab in Chromium and in Firefox receives a file from a native `sluice send`
+# through a relay, and the run fails unless the bytes are the sender's and the key exchange is
+# X25519MLKEM768. The tab, the sender, the relay and the proof page can each break it, so a change to
+# any of them runs it.
+on:
+  push:
+    branches: [main]
+    paths:
+      - crates/**
+      - docker/relay-server/**
+      - web/proof/**
+      - Cargo.toml
+      - Cargo.lock
+      - rust-toolchain.toml
+      - .github/workflows/browsers.yml
+  pull_request:
+    paths:
+      - crates/**
+      - docker/relay-server/**
+      - web/proof/**
+      - Cargo.toml
+      - Cargo.lock
+      - rust-toolchain.toml
+      - .github/workflows/browsers.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: browsers-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  proof:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install --profile minimal
+      - run: rustup target add wasm32-unknown-unknown
+      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
+        with:
+          workspaces: |
+            .
+            docker/relay-server
+      # The version the crate pins; the module and the bindings it generates have to agree.
+      - uses: taiki-e/install-action@8cca0918f8471c33515202b73f56ab27f2bed283 # v2.87.29
+        with:
+          tool: wasm-bindgen@0.2.129
+      # The tab's module, built for the target with the runner's clang compiling `ring`'s C, and its
+      # bindings written beside the proof page.
+      - run: cargo build -p sluice-wasm --target wasm32-unknown-unknown
+      - run: wasm-bindgen --target web --out-dir web target/wasm32-unknown-unknown/debug/sluice_wasm.wasm
+      # The sender, the relay, and the tool that reads a ticket's parts.
+      - run: cargo build --locked -p sluice-cli --bin sluice -p xtask
+      - run: cargo build --locked --manifest-path docker/relay-server/Cargo.toml
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: web/proof/package-lock.json
+      - working-directory: web/proof
+        run: npm ci
+      - working-directory: web/proof
+        run: npx playwright install --with-deps chromium firefox
+      - name: A tab receives over X25519MLKEM768 in Chromium and Firefox
+        run: node web/proof/ci.mjs
+        env:
+          SLUICE: ${{ github.workspace }}/target/debug/sluice
+          RELAY: ${{ github.workspace }}/docker/relay-server/target/debug/sluice-relay

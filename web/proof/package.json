@@ -1,0 +1,12 @@
+{
+  "name": "sluice-browser-proof",
+  "private": true,
+  "type": "module",
+  "description": "Runs web/proof in Chromium and Firefox against a native send, for CI (ADR 0040 point 5)",
+  "scripts": {
+    "ci": "node ci.mjs"
+  },
+  "devDependencies": {
+    "playwright": "1.65.2"
+  }
+}

@@ -32,6 +32,7 @@ bench/results/local/
 # their builds.
 /docker/guard/target/
 /docker/guard/fuzz/target/
+/docker/relay-server/target/
 
 # editors
 .vscode/
