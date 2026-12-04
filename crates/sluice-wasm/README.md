@@ -36,7 +36,9 @@ does not have.
 
 **The build command.** This crate is not a default member of the workspace: its `tls-ring` feature
 would otherwise join the native build, and `iroh` prefers `ring` when both providers are on, which
-takes the post-quantum group out of every native test peer. Its own tests run on the host, and the
+takes the post-quantum group out of every native test peer. A tab's own key exchange is
+`X25519MLKEM768` from `src/pq.rs` (ADR 0040), and `tests/interop.rs` checks it against `aws-lc-rs`.
+Its own tests run on the host, and the
 target build runs in the `wasm` workflow:
 
 ```sh

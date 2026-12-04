@@ -30,7 +30,7 @@ pipe, a file or a log.
 | A relay reads or alters traffic | QUIC with TLS 1.3 end to end. Every 16 KiB chunk group is verified against the BLAKE3 root before any caller sees it |
 | A provider serves bad data in a multi-provider fetch | The same verification. Providers that fail it are scored down and dropped |
 | Dialing reaches the wrong peer | Endpoints are dialed by Ed25519 public key, not by address |
-| Recording traffic now to decrypt later with a quantum computer | Hybrid `X25519MLKEM768` key exchange (RFC 10024) on native builds. The `aws-lc-rs` provider is passed in explicitly, and a connection that negotiated any other group is closed, because a build or feature change can downgrade it with no error. ADR 0018 |
+| Recording traffic now to decrypt later with a quantum computer | Hybrid `X25519MLKEM768` key exchange (RFC 10024) on native builds, and the same group as the only one a browser tab offers (ADR 0040). The `aws-lc-rs` provider is passed in explicitly, and a connection that negotiated any other group is closed, because a build or feature change can downgrade it with no error. ADR 0018 |
 | A malicious manifest writes outside the output folder | The receiver rejects absolute paths, `..`, empty components, NTFS alternate data streams, Windows reserved names and symlinks that escape the root. Fuzzed |
 | A malicious manifest makes two entries one file on a case-insensitive disk | Paths whose comparison key is equal are rejected on every platform, so `README.md` and `Readme.md` never both arrive. The key drops default-ignorable code points and applies NFKC, full case folding and NFKC again, so spellings a volume reads as one are one here too. Fuzzed |
 | A malicious manifest exhausts the receiver's memory | The byte length and the entry count are checked against limits (256 MiB and 1,000,000 by default) before anything is read or reserved. Fuzzed |
@@ -64,11 +64,11 @@ pipe, a file or a log.
 
 - **Forged identity by a future quantum adversary.** Identity is Ed25519. Key exchange is
   post-quantum; signatures are not.
-- **The browser build's key exchange.** `aws-lc-rs` does not build for WASM, and `ring` has no
-  ML-KEM group, so a tab negotiates classical X25519. A native peer applies the rule of `SPEC.md`
-  section 3 and closes such a connection with the policy code before it serves or sends anything.
-  The browser side stays a proof until a post-quantum provider that builds for WASM exists, and the
-  native build is not weakened for it.
+- **The browser build's post-quantum half has no independent audit.** A tab's `X25519MLKEM768`
+  takes ML-KEM-768 from RustCrypto's `ml-kem` 0.3, which carries the FIPS 203 test vectors but has
+  not been audited, and joins it to `ring`'s X25519 by hand because rustls keeps its combiner
+  private (ADR 0040). An interop test against `aws-lc-rs` checks the joint; a flaw in `ml-kem`
+  itself would leave the classical half, which is `ring`'s.
 - **A compromised endpoint.** A stolen identity key is a stolen identity.
 - **Traffic analysis.** A relay sees that two endpoints exchanged some volume at some time. Browser
   sessions are always relayed, so this applies to every one of them.

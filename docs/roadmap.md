@@ -93,11 +93,10 @@ Work that needs no new engine feature, done while 1.1 is built:
   and link the page a person can use today.
 - A page for AI agents: how to add `sluice mcp` to an assistant, with the tool list, and an
   `llms.txt` on the website.
-- A post-quantum handshake in the browser build. The browser build uses `ring`, which has no ML-KEM,
-  so a tab cannot pass the check of ADR 0018 and cannot be a peer. A spike builds `X25519MLKEM768`
-  for `wasm32` from RustCrypto's `ml-kem` and `ring`'s `X25519`, and measures the handshake time,
-  the `.wasm` size and the transfer rate against the classical build. Its result decides whether the
-  website sends in 1.2 (below).
+- A post-quantum handshake in the browser build. Done: the spike (draft PR #25) measured
+  `X25519MLKEM768` from RustCrypto's `ml-kem` and `ring`'s `X25519` at 2 to 4 ms more per handshake,
+  the same rate and 22 KB more module, and the browser build now offers that group alone
+  (ADR 0040).
 
 ## 1.2: for everyone
 
@@ -194,4 +193,4 @@ It has to be settled before the spec gets test vectors for it.
 | The browser is unusable without a relay | The website uses the project's relay by default and names it, and a self-hosted relay is one `docker run` in the quickstart |
 | The website's relay is abused or outgrows its free host | A per-visitor rate and size cap through the guard (ADR 0019), the app named as the way for large files, and the relay replaceable in one setting |
 | A beginner meets an operating system warning on install | The Microsoft Store signs the Windows package; the macOS download page shows the "Open Anyway" steps; the website sends with nothing installed |
-| The browser cannot do the post-quantum handshake | The spike decides it before 1.2 work starts; if it fails, the website drives a local app instead of being a peer, and no classical handshake is accepted |
+| The browser cannot do the post-quantum handshake | Settled: the spike passed, and a tab offers `X25519MLKEM768` alone (ADR 0040). No classical handshake is accepted from anyone |
