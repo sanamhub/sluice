@@ -27,6 +27,8 @@ iroh-relay = { version = "=1.6.0", default-features = false, features = ["server
 rcgen = "0.14"
 reqwest = { version = "0.13", default-features = false, features = ["rustls"] }
 rustls = { version = "0.23", default-features = false, features = ["ring", "std"] }
+# `ring`'s provider with X25519MLKEM768 first, for the relay's HTTPS and QUIC (ADR 0044).
+sluice-pq = { path = "../../crates/sluice-pq" }
 serde = { version = "1", features = ["derive"] }
 sha1 = "0.10"
 sluice-meet = { path = "../../crates/sluice-meet" }

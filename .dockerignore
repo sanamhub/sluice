@@ -23,6 +23,8 @@ crates/**
 !crates/sluice-delta/**
 !crates/sluice-wasm
 !crates/sluice-wasm/**
+!crates/sluice-pq
+!crates/sluice-pq/**
 !crates/sluice-mount
 !crates/sluice-mount/Cargo.toml
 !crates/sluice-mount/src
