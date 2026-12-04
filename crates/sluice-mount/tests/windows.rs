@@ -38,7 +38,7 @@ fn a_range_read_through_the_mount_is_the_senders_and_stopping_empties_the_folder
     .unwrap();
     let send = client
         .send(
-            &[sent.clone()],
+            std::slice::from_ref(&sent),
             &SendConfig {
                 keep: Some(0),
                 expires_in: None,

@@ -232,7 +232,7 @@ fn with_selector(configs: Vec<Seed>) -> Vec<Seed> {
         .collect()
 }
 
-/// The two configs the image ships, iroh-relay 1.4.1's own examples that the guard's tests parse,
+/// The two configs the image ships, iroh-relay 1.6.0's own examples that the guard's tests parse,
 /// and [`NEAR_MISSES`]. No vector holds a relay config: it is iroh-relay's format, and not the
 /// wire's.
 fn relay_configs(root: &Path) -> anyhow::Result<Vec<Seed>> {
@@ -240,7 +240,7 @@ fn relay_configs(root: &Path) -> anyhow::Result<Vec<Seed>> {
     let examples = docker
         .join("guard")
         .join("testdata")
-        .join("iroh-relay-1.4.1");
+        .join("iroh-relay-1.6.0");
     let mut paths = vec![
         docker.join("relay").join("relay.toml"),
         docker.join("relay").join("open.toml"),
