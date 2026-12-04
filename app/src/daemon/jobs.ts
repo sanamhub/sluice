@@ -1,11 +1,18 @@
 // The daemon's jobs as rows of the shared transfer list.
 
-import { count } from '../lib/format'
+import { count, size } from '../lib/format'
 import { find, finish, rows, track, type Row } from '../lib/rows.svelte'
 import { jobs, type DaemonEvent, type Job } from './api'
 
+// A job this page did not start is known by its kind and its size alone, so its size is its name.
+const PLACEHOLDER = '…'
 const title = (kind: string, files?: number) =>
-  kind === 'send' ? (files ? count(files, 'file', 'files') : 'files') : 'a ticket'
+  kind === 'send' && files ? count(files, 'file', 'files') : PLACEHOLDER
+
+/** Names a row by its size once the size is known, if nothing better named it. */
+function named(row: Row) {
+  if (row.name === PLACEHOLDER && row.total > 0) row.name = size(row.total)
+}
 
 function end(row: Row, state: string, message?: string) {
   if (state === 'done') finish(row, 'done', row.direction === 'send' ? 'Sent' : 'Received and verified')
@@ -25,6 +32,7 @@ export async function load() {
     row.total = Number(job.bytes_total) || row.total
     row.bytes = Number(job.bytes_done) || row.bytes
     if (job.state === 'running' && row.bytes > 0) row.phase = 'moving'
+    named(row)
     end(row, job.state)
   }
   // Newest first, as the app shows them; the daemon lists them oldest first.
@@ -40,8 +48,11 @@ export function apply(event: DaemonEvent) {
   row.seconds = (Date.now() - row.startedAt) / 1000
   if (event.started) {
     row.total = Number(event.started.bytes) || row.total
-    if (row.direction === 'send') row.name = title('send', Number(event.started.files))
+    if (row.direction === 'send' && event.started.files) {
+      row.name = title('send', Number(event.started.files))
+    }
   }
+  named(row)
   const path = event.connected?.path ?? event.path_changed?.path
   if (path) {
     row.route = path

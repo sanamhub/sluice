@@ -10,7 +10,8 @@
     "dev:daemon": "vite --mode daemon",
     "check": "svelte-check --tsconfig ./tsconfig.json",
     "tauri": "tauri",
-    "screenshots": "vite build && node scripts/screenshots.mjs"
+    "screenshots": "vite build && node scripts/screenshots.mjs",
+    "screenshots:daemon": "vite build --mode daemon && node scripts/daemon-screenshots.mjs"
   },
   "dependencies": {
     "@fontsource-variable/archivo": "5.3.0",
