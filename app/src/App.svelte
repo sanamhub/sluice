@@ -4,6 +4,8 @@
   import TransferList from './components/TransferList.svelte'
   import SettingsDialog from './components/SettingsDialog.svelte'
   import DevicesDialog from './components/DevicesDialog.svelte'
+  import { revealItemInDir } from '@tauri-apps/plugin-opener'
+  import { cancel } from './lib/api'
   import { listenOnce } from './lib/transfers.svelte'
 
   listenOnce()
@@ -12,13 +14,13 @@
 </script>
 
 <header class="bar">
-  <div class="brand">
+  <h1 class="brand">
     <svg viewBox="0 0 64 64" width="26" height="26" aria-hidden="true">
       <path fill="var(--mist)" d="M10 16Q10 11 14.5 13.5L29 28Q32 32 29 36L14.5 50.5Q10 53 10 48Z" />
       <path fill="var(--water)" d="M54 16Q54 11 49.5 13.5L35 28Q32 32 35 36L49.5 50.5Q54 53 54 48Z" />
     </svg>
     <span>Sluice</span>
-  </div>
+  </h1>
   <nav>
     <button class="quiet" onclick={() => (devicesOpen = true)}>My devices</button>
     <button class="quiet" onclick={() => (settingsOpen = true)}>Settings</button>
@@ -30,7 +32,7 @@
     <SendPanel />
     <ReceivePanel />
   </div>
-  <TransferList />
+  <TransferList oncancel={(row) => cancel(Number(row.id))} onreveal={(row) => row.path && revealItemInDir(row.path)} />
 </main>
 
 {#if devicesOpen}
@@ -54,6 +56,7 @@
     gap: var(--space-1);
   }
   .brand {
+    margin: 0;
     display: flex;
     align-items: center;
     gap: 0.6rem;

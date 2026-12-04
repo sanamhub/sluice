@@ -51,6 +51,14 @@ jobs:
         run: npm run check
       - working-directory: app
         run: npm run build
+      # The daemon's page is built from the same source into the CLI's crate, and committed so the
+      # CLI builds without Node. A change to the source that was not rebuilt fails here.
+      - name: The daemon's page matches its source
+        if: runner.os == 'Linux'
+        working-directory: app
+        run: |
+          npm run build:daemon
+          git diff --exit-code -- ../crates/sluice-cli/ui
       # The app bundles the sluice command, and Tauri's build script needs it before clippy runs.
       - working-directory: app
         run: node scripts/sidecar.mjs

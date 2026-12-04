@@ -1,7 +1,12 @@
 <script lang="ts">
-  import { revealItemInDir } from '@tauri-apps/plugin-opener'
-  import { cancel, size } from '../lib/api'
-  import { rows, type Row } from '../lib/transfers.svelte'
+  import { size } from '../lib/format'
+  import { rows, spoken, type Row } from '../lib/rows.svelte'
+
+  // The engine behind the list: the app's, which can open a folder, or a daemon's, which cannot.
+  let {
+    oncancel,
+    onreveal,
+  }: { oncancel: (row: Row) => void; onreveal?: (row: Row) => void } = $props()
 
   const share = (row: Row) => (row.total > 0 ? Math.min(1, row.bytes / row.total) : 0)
 
@@ -11,7 +16,8 @@
     }
     if (row.phase === 'moving' && row.total > 0) {
       const route = row.route === 'relayed' ? 'through a relay' : row.route === 'direct' ? 'direct connection' : ''
-      return `${size(row.bytes)} of ${size(row.total)}${route ? `, ${route}` : ''}`
+      const rate = row.rate > 0 ? `${size(row.rate)}/s` : ''
+      return [`${size(row.bytes)} of ${size(row.total)}`, rate, route].filter(Boolean).join(', ')
     }
     return row.note
   }
@@ -31,13 +37,13 @@
               <span class="direction">{row.direction === 'send' ? 'Sending' : 'Receiving'}</span>
               {row.name}
             </span>
-            <span class="status" aria-live="polite">{status(row)}</span>
+            <span class="status">{status(row)}</span>
           </div>
           <div class="actions">
-            {#if row.phase === 'done' && row.path}
-              <button class="quiet" onclick={() => revealItemInDir(row.path!)}>Show in folder</button>
+            {#if row.phase === 'done' && row.path && onreveal}
+              <button class="quiet" onclick={() => onreveal(row)} aria-label="Show {row.name} in its folder">Show in folder</button>
             {:else if row.phase === 'waiting' || row.phase === 'moving'}
-              <button class="quiet" onclick={() => cancel(row.id)}>Stop</button>
+              <button class="quiet" onclick={() => oncancel(row)} aria-label="Stop {row.name}">Stop</button>
             {/if}
           </div>
           <progress class="sr" max="1" value={share(row)}>{Math.round(share(row) * 100)}%</progress>
@@ -45,6 +51,8 @@
       {/each}
     </ul>
   {/if}
+  <!-- A transfer's start and end are said once; its numbers changing are not. -->
+  <p class="sr" role="status" aria-live="polite">{spoken.text}</p>
 </section>
 
 <style>

@@ -1,46 +1,9 @@
-// Every transfer the window knows about, updated from the engine's events.
+// The app's transfers, fed by the engine in this process.
 
 import { onArrival, onTransfer, type EngineEvent, type Report } from './api'
+import { find, finish, track, type Row } from './rows.svelte'
 
-export type Phase = 'waiting' | 'moving' | 'done' | 'failed' | 'cancelled'
-
-export interface Row {
-  id: number
-  direction: 'send' | 'receive'
-  name: string
-  bytes: number
-  total: number
-  phase: Phase
-  route: 'direct' | 'relayed' | null
-  note: string
-  path: string | null
-  startedAt: number
-  seconds: number
-}
-
-export const rows = $state<Row[]>([])
-
-export function track(
-  id: number,
-  direction: Row['direction'],
-  name: string,
-  total = 0,
-  note?: string,
-) {
-  rows.unshift({
-    id,
-    direction,
-    name,
-    bytes: 0,
-    total,
-    phase: direction === 'send' ? 'waiting' : 'moving',
-    route: null,
-    note: note ?? (direction === 'send' ? 'Waiting for the receiver to connect' : 'Connecting to the sender'),
-    path: null,
-    startedAt: Date.now(),
-    seconds: 0,
-  })
-}
+export { rows, track } from './rows.svelte'
 
 function apply(row: Row, event: EngineEvent) {
   switch (event.event) {
@@ -78,24 +41,26 @@ function apply(row: Row, event: EngineEvent) {
 }
 
 function handle(report: Report) {
-  const row = rows.find((r) => r.id === report.id)
+  const row = find(report.id)
   if (!row) return
   row.seconds = (Date.now() - row.startedAt) / 1000
   if (report.type === 'event') {
     apply(row, report.event)
   } else if (report.type === 'ended') {
-    row.phase = 'done'
-    row.bytes = row.total
     row.path = report.outcome.path ?? null
-    row.note =
+    finish(
+      row,
+      'done',
       report.outcome.outcome === 'received'
         ? 'Received and verified'
         : report.outcome.end === 'expired'
           ? 'The ticket expired'
-          : 'Sent'
+          : 'Sent',
+    )
+  } else if (report.kind === 'cancelled') {
+    finish(row, 'cancelled', 'Stopped')
   } else {
-    row.phase = report.kind === 'cancelled' ? 'cancelled' : 'failed'
-    row.note = report.kind === 'cancelled' ? 'Stopped' : report.message
+    finish(row, 'failed', report.message)
   }
 }
 
