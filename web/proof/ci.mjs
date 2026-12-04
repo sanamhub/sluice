@@ -1,6 +1,6 @@
 // The browser proof as a CI check (ADR 0040 point 5): a relay on this machine, a native
 // `sluice send` through it, and the proof page in Chromium and Firefox. It fails unless each browser
-// receives the sender's exact bytes over `X25519MLKEM768`.
+// receives the sender's exact bytes over `X25519MLKEM768`, written a window at a time.
 //
 //   SLUICE=<sluice binary> RELAY=<sluice-relay binary> node web/proof/ci.mjs
 //
@@ -17,7 +17,9 @@ import { fileURLToPath } from 'node:url'
 import { chromium, firefox } from 'playwright'
 
 const RELAY_URL = 'http://127.0.0.1:3340/'
-const SIZE = 2 * 1024 * 1024
+// Larger than two of the module's 8 MiB windows, so the written-as-it-arrives path takes three.
+const SIZE = 20 * 1024 * 1024
+const WINDOWS = 3
 const WEB = resolve(fileURLToPath(new URL('..', import.meta.url)))
 const children = []
 const scratch = mkdtempSync(join(tmpdir(), 'sluice-proof-'))
@@ -122,7 +124,10 @@ async function main() {
         timeout: 120_000,
       })
       const out = await tab.locator('#out').innerText()
-      const ok = out.includes(`sha256 ${digest}`) && out.includes('key exchange X25519MLKEM768')
+      const ok =
+        out.includes(`sha256 ${digest}`) &&
+        out.includes(`windows ${WINDOWS}`) &&
+        out.includes('key exchange X25519MLKEM768')
       console.log(`${browser.name()}: ${ok ? 'ok' : 'FAILED'}\n${out}\n`)
       failed ||= !ok
     } finally {
