@@ -8,6 +8,11 @@ ignore = [
   { id = "RUSTSEC-2024-0436", reason = "paste via netlink-packet-core and netdev (iroh)" },
   { id = "RUSTSEC-2024-0370", reason = "proc-macro-error via genawaiter and bao-tree (iroh-blobs)" },
   { id = "RUSTSEC-2026-0543", reason = "chrono via iroh-blobs, rmcp and schemars, and wmi (netwatch, iroh)" },
+  # Not an unmaintained notice: a miscomputed scalar multiplication in curve25519-dalek's AVX-512
+  # backend. 4.1.3 reaches that backend only when built on nightly, and every Sluice build uses the
+  # stable toolchain. It comes through spake2 0.4.0 (sluice-meet); iroh's copy is 5.1.0, patched.
+  # Approved by @sanamhub on 2026-12-04.
+  { id = "RUSTSEC-2026-0620", reason = "curve25519-dalek 4.1.3 via spake2 0.4.0; the AVX-512 backend needs nightly, Sluice builds on stable" },
 ]
 
 [licenses]
@@ -51,6 +56,33 @@ allow = ["CDLA-Permissive-2.0"]
 # Approved by @sanamhub on 2026-10-20, for this crate only.
 [[licenses.exceptions]]
 crate = "attohttpc"
+allow = ["MPL-2.0"]
+
+# UniFFI generates the Kotlin, Swift and Python bindings in sdk/sluice-uniffi. MPL-2.0 is copyleft per
+# file, so it binds UniFFI's own files and not the bindings or the code that links to them. Approved by
+# @sanamhub on 2026-12-04, for these crates only.
+[[licenses.exceptions]]
+crate = "uniffi"
+allow = ["MPL-2.0"]
+
+[[licenses.exceptions]]
+crate = "uniffi_core"
+allow = ["MPL-2.0"]
+
+[[licenses.exceptions]]
+crate = "uniffi_internal_macros"
+allow = ["MPL-2.0"]
+
+[[licenses.exceptions]]
+crate = "uniffi_macros"
+allow = ["MPL-2.0"]
+
+[[licenses.exceptions]]
+crate = "uniffi_meta"
+allow = ["MPL-2.0"]
+
+[[licenses.exceptions]]
+crate = "uniffi_pipeline"
 allow = ["MPL-2.0"]
 
 [sources]
