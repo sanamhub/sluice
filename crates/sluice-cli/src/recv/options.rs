@@ -126,5 +126,58 @@ pub(super) fn options(
             })
             .transpose()?,
         delta_wait: None,
+        mirrors: args
+            .mirror
+            .iter()
+            .map(|text| Ticket::decode(text.trim()))
+            .collect::<Result<_, _>>()?,
     })
+}
+
+/// The flags that name one transfer's content, refused when several tickets run through the queue.
+pub(super) fn refuse_for_queue(args: &RecvArgs) -> Result<(), Error> {
+    if args.max_size.is_some() {
+        return Err(Error::Policy(
+            "--max-size bounds one live stream, not a queue of transfers".to_string(),
+        ));
+    }
+    if args.receipt.is_some() {
+        return Err(Error::Policy(
+            "--receipt writes one receipt for one ticket, so receive them one at a time"
+                .to_string(),
+        ));
+    }
+    if args.delta_from.is_some() {
+        return Err(Error::Policy(
+            "--delta-from names the older version of one ticket's content, so receive them \
+             one at a time"
+                .to_string(),
+        ));
+    }
+    if !args.mirror.is_empty() {
+        return Err(Error::Policy(
+            "--mirror names other senders of one ticket's content, so receive them one at a time"
+                .to_string(),
+        ));
+    }
+    Ok(())
+}
+
+/// Refuses `--mirror` for anything but a whole static receive into a folder: a range, standard
+/// output and a live stream each read from one sender.
+pub(super) fn refuse_mirror_outside_a_transfer(
+    args: &RecvArgs,
+    ticket: &Ticket,
+    range: bool,
+) -> Result<(), Error> {
+    if args.mirror.is_empty() {
+        return Ok(());
+    }
+    if range || args.out.as_os_str() == "-" || !matches!(ticket.body(), Body::Static { .. }) {
+        return Err(Error::Policy(
+            "--mirror fetches a whole file or folder, not a range, standard output or a live stream"
+                .to_string(),
+        ));
+    }
+    Ok(())
 }

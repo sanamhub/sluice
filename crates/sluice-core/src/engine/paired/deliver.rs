@@ -155,6 +155,7 @@ fn options(inbox: &Path) -> ReceiveOptions {
         receipt: None,
         delta_from: None,
         delta_wait: None,
+        mirrors: Vec::new(),
     }
 }
 

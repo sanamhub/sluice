@@ -41,6 +41,7 @@ mod inspect;
 mod key_exchange;
 mod lifecycle;
 mod live;
+mod mirrors;
 mod names;
 mod pack;
 mod paired;
@@ -51,6 +52,7 @@ mod receipt_rules;
 mod receipts;
 mod receivers;
 mod refusal;
+mod remote;
 mod reports;
 mod resume;
 mod rules;
@@ -110,6 +112,7 @@ fn options(out: &Path) -> super::ReceiveOptions {
         receipt: None,
         delta_from: None,
         delta_wait: None,
+        mirrors: Vec::new(),
     }
 }
 

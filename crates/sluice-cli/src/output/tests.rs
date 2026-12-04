@@ -218,6 +218,7 @@ async fn closed_by_a_peer(
         receipt: None,
         delta_from: None,
         delta_wait: None,
+        mirrors: Vec::new(),
     };
     (router, ticket.encode(), store, options)
 }

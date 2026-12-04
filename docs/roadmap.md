@@ -65,14 +65,18 @@ a self-hosted meeting point that carries none of the file. Every at-rest budget 
 ## 1.1: programmable
 
 - The control API (`proto/sluice/v1`) and `sluice mcp`.
-- In-process bindings for Python, Node, Swift and Kotlin, and the C header.
+- In-process bindings for Python, Node, Swift and Kotlin, and the C header. Python, Node and C
+  run transfers today; Kotlin and Swift sources are generated in CI and packaged with a release
+  ([ADR 0042](adr/0042-bindings-share-one-rust-facade.md)).
 - Delta transfers.
-- Mount on Linux and Windows, and on macOS through FSKit if it is ready.
+- Mount: `sluice mount` on Linux and on macOS through macFUSE today; Windows through WinFsp next,
+  and macOS through FSKit if it is ready ([ADR 0043](adr/0043-mirrors-and-in-place-reads.md)).
 - Short codes ([ADR 0041](adr/0041-short-codes-meet-live-at-the-relay.md)), and signed receipts.
 - Paired devices: a daemon keeps the endpoint ids it trusts, each with a `deliver` or `control`
   grant, so one computer sends into another's inbox without a ticket, and a second computer drives
   the daemon. [ADR 0039](adr/0039-paired-devices-and-remote-control.md)
-- Fan-out to several receivers, and fetching from several providers at once.
+- Fan-out to several receivers (`send --keep N`, ADR 0031), and fetching from several providers at
+  once (`recv --mirror`, ADR 0043).
 - The TCP bulk path, if the transport measurement left it out of 1.0.
 
 **Exit:**

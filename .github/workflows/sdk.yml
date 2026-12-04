@@ -1,0 +1,122 @@
+name: sdk
+
+# The language bindings of ADR 0017 and ADR 0042: the C ABI, Python through UniFFI and maturin,
+# Node through napi-rs, and the Kotlin and Swift sources UniFFI generates. Each runs a real transfer
+# through its own language. They build only when a binding, the facade or the engine changes, as
+# ADR 0017 asks.
+on:
+  push:
+    branches: [main]
+    paths: ["sdk/**", "crates/sluice-core/**", "Cargo.lock", ".github/workflows/sdk.yml"]
+  pull_request:
+    paths: ["sdk/**", "crates/sluice-core/**", "Cargo.lock", ".github/workflows/sdk.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sdk-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  c:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install --profile minimal
+      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
+      # The header test fails when include/sluice.h is stale.
+      - run: cargo test -p sluice-ffi
+      - run: cargo build -p sluice-ffi --release
+      # A C program, compiled against the committed header, sends and receives a file.
+      - name: Run the C example
+        run: |
+          cc -Wall -Werror -o sdk/sluice-ffi/example sdk/sluice-ffi/examples/roundtrip.c \
+            -Isdk/sluice-ffi/include -Ltarget/release -lsluice_ffi
+          LD_LIBRARY_PATH=target/release ./sdk/sluice-ffi/example
+
+  python:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install --profile minimal
+      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
+      - name: Build and test the wheel
+        shell: bash
+        working-directory: sdk/python
+        run: |
+          python -m venv .venv
+          if [ -d .venv/Scripts ]; then bin=.venv/Scripts; else bin=.venv/bin; fi
+          "$bin/python" -m pip install --quiet "maturin>=1.9,<2" pytest
+          "$bin/maturin" build --release --out dist
+          "$bin/python" -m pip install --quiet --no-index --find-links dist sluice-transfer
+          "$bin/python" -m pytest -q tests
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: wheel-${{ matrix.os }}
+          path: sdk/python/dist/*.whl
+
+  node:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install --profile minimal
+      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24"
+      - name: Build and test the module
+        shell: bash
+        run: |
+          cargo build -p sluice-node --release
+          case "$RUNNER_OS" in
+            Linux) lib=libsluice_node.so ;;
+            macOS) lib=libsluice_node.dylib ;;
+            Windows) lib=sluice_node.dll ;;
+          esac
+          cp "target/release/$lib" sdk/node/sluice.node
+          node --test sdk/node/__test__/
+
+  kotlin-swift:
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install --profile minimal
+      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
+      # The sources are generated from the built library, so they always match it. The Swift ones
+      # are type-checked against the library's C module before they are kept.
+      - name: Generate and check the sources
+        run: |
+          cargo build -p sluice-uniffi --release
+          lib=target/release/libsluice.dylib
+          for language in kotlin swift; do
+            cargo run -p sluice-uniffi --features cli --bin uniffi-bindgen -- \
+              generate --library "$lib" --language "$language" --out-dir "out/$language"
+          done
+          cd out/swift
+          swiftc -typecheck -module-name sluice -Xcc -fmodule-map-file=sluiceFFI.modulemap sluice.swift
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: kotlin-swift-sources
+          path: out/

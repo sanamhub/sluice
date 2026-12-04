@@ -20,6 +20,7 @@ mod receipts;
 mod recv;
 mod recv_range;
 mod recv_stdout;
+mod remote;
 mod select;
 mod send;
 mod storage;
@@ -56,6 +57,7 @@ pub use receipts::parse_request;
 pub use recv::{ReceiptTarget, ReceiveOptions, Received, receive, receive_checked, top_level_rule};
 pub use recv_range::receive_range;
 pub use recv_stdout::receive_stdout;
+pub use remote::Remote;
 pub use select::Selection;
 pub(crate) use send::Scratch;
 #[cfg(test)]

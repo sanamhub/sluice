@@ -82,6 +82,11 @@ pub struct RecvArgs {
     /// to be the relay the sender named
     #[arg(long, value_name = "URL")]
     pub relay: Option<String>,
+    /// Another sender's ticket for the same content, fetched from at the same time as the first;
+    /// repeat for more. Large files are split between the senders, and a mirror that stops is
+    /// covered by the first sender. Mirrors should send with `--keep`
+    #[arg(long, value_name = "TICKET")]
+    pub mirror: Vec<String>,
 }
 
 pub fn run(args: &RecvArgs, output: &Output) -> Result<u8, Error> {
@@ -105,24 +110,7 @@ pub fn run(args: &RecvArgs, output: &Output) -> Result<u8, Error> {
         .then(|| Selection::new(&args.include))
         .transpose()?;
     if tickets.len() > 1 {
-        if args.max_size.is_some() {
-            return Err(Error::Policy(
-                "--max-size bounds one live stream, not a queue of transfers".to_string(),
-            ));
-        }
-        if args.receipt.is_some() {
-            return Err(Error::Policy(
-                "--receipt writes one receipt for one ticket, so receive them one at a time"
-                    .to_string(),
-            ));
-        }
-        if args.delta_from.is_some() {
-            return Err(Error::Policy(
-                "--delta-from names the older version of one ticket's content, so receive them \
-                 one at a time"
-                    .to_string(),
-            ));
-        }
+        options::refuse_for_queue(args)?;
         return run_many(args, output, &tickets, rate, include);
     }
     let ticket = tickets.into_iter().next().unwrap_or_default();
@@ -130,6 +118,7 @@ pub fn run(args: &RecvArgs, output: &Output) -> Result<u8, Error> {
     let range = args.range.as_deref().map(ByteRange::parse).transpose()?;
     refuse_receipt_without_a_whole_transfer(args, &decoded, range.is_some(), &include)?;
     refuse_delta_without_a_transfer(args, &decoded, range.is_some())?;
+    options::refuse_mirror_outside_a_transfer(args, &decoded, range.is_some())?;
     refuse_include_without_entries(&decoded, args, &include)?;
     if args.max_size.is_some() && !matches!(decoded.body(), Body::Live { .. }) {
         return Err(Error::Policy(

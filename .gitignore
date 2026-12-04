@@ -35,3 +35,9 @@ bench/results/local/
 .vscode/
 .idea/
 .DS_Store
+
+# Language binding build output.
+sdk/node/*.node
+sdk/python/.venv/
+sdk/python/dist/
+sdk/sluice-ffi/example

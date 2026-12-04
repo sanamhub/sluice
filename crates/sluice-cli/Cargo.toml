@@ -29,6 +29,7 @@ futures-util = "0.3"
 iroh = { workspace = true, features = ["unstable-net-report"] }
 # The short-code meeting place: the same crate the relay uses, and a WebSocket client.
 sluice-meet = { path = "../sluice-meet" }
+sluice-mount = { path = "../sluice-mount" }
 tokio-websockets = { version = "=0.13.3", features = ["client", "server"] }
 tokio-rustls = "0.26"
 rustls.workspace = true

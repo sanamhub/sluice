@@ -1,0 +1,31 @@
+name: mount
+
+# `sluice mount` through real FUSE on Linux (ADR 0043). Runs when the mount or the engine changes.
+on:
+  push:
+    branches: [main]
+    paths: ["crates/sluice-mount/**", "crates/sluice-core/**", "crates/sluice-cli/**", "Cargo.lock", ".github/workflows/mount.yml"]
+  pull_request:
+    paths: ["crates/sluice-mount/**", "crates/sluice-core/**", "crates/sluice-cli/**", "Cargo.lock", ".github/workflows/mount.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mount-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  fuse:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: sudo apt-get update && sudo apt-get install -y fuse3
+      - run: rustup toolchain install --profile minimal
+      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
+      - run: cargo build -p sluice-cli
+      - run: SLUICE=target/debug/sluice bash crates/sluice-mount/tests/mount-e2e.sh

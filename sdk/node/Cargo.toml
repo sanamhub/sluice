@@ -1,0 +1,22 @@
+[package]
+name = "sluice-node"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "Sluice for Node.js, built with napi-rs"
+homepage.workspace = true
+repository.workspace = true
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+napi = { version = "3", default-features = false, features = ["napi8", "async", "tokio_rt"] }
+napi-derive = "3"
+sluice-embed = { path = "../sluice-embed" }
+tokio.workspace = true
+
+[build-dependencies]
+napi-build = "2"
