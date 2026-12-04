@@ -309,16 +309,15 @@ fn locate_from(
     }
 }
 
-/// The home a test binary uses: a folder of its own under the build output, so a test that needs a
-/// home reads and writes one it made and the user's home is never touched. One folder serves every
-/// test process of one binary: its name is a hash of the binary's path, so two tests of one run
-/// meet in the same folder as they would in a home one process made, and the folder goes with the
-/// build output it sits in. `SLUICE_HOME` is not set for the tests because setting a variable of the
-/// whole process is not safe while other tests run in it.
+/// The home a test binary uses: a folder under the build output, so the user's home is never
+/// touched. Every test process of one binary shares it, named by a hash of the binary's path, as
+/// they would share one home. `SLUICE_HOME` is not set because setting a variable of the whole
+/// process is not safe while other tests run in it.
 #[cfg(test)]
 fn tests_home() -> PathBuf {
     use std::sync::OnceLock;
 
+    const WAIT: std::time::Duration = std::time::Duration::from_millis(25);
     static HOME: OnceLock<PathBuf> = OnceLock::new();
     HOME.get_or_init(|| {
         let base = match env::var_os("CARGO_TARGET_DIR") {
@@ -328,16 +327,10 @@ fn tests_home() -> PathBuf {
         let exe = env::current_exe().unwrap_or_default();
         let digest = blake3::hash(exe.to_string_lossy().as_bytes()).to_hex();
         let home = base.join("sluice-tests").join(&digest.as_str()[..16]);
-        // A test runner starts many processes of one binary at once, and each may be the first to
-        // make this folder. The one that loses is refused because something appeared in the folder
-        // while it made it private, which is the right answer for a person's home and a race here.
-        // Opening it once per process, and again after that refusal, settles it before a test uses
-        // it; any other answer, such as another process holding the lock, means it is made.
+        // Test processes race to make it, and the loser is refused; opening it here settles that.
         for _ in 0..40 {
             match Home::open(&home) {
-                Err(Error::Policy(message)) if message.contains("appeared") => {
-                    std::thread::sleep(std::time::Duration::from_millis(25));
-                }
+                Err(Error::Policy(m)) if m.contains("appeared") => std::thread::sleep(WAIT),
                 _ => break,
             }
         }
