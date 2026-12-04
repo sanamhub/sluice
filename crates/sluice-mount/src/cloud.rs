@@ -76,10 +76,9 @@ pub(crate) fn spawn(
         root: root.clone(),
         made: Vec::new(),
     };
-    if let Err(error) = make_placeholders(&tree, ROOT, &root, &mut mounted.made) {
-        let _ = mounted.undo();
-        return Err(refused(error));
-    }
+    // Connected first, so no placeholder is ever there without a provider to fill it: a read in
+    // between would fail with "the cloud file provider is not running".
+    let placeholders = Tree::new(remote.entries());
     let provider = Provider {
         remote,
         runtime,
@@ -91,6 +90,10 @@ pub(crate) fn spawn(
             let _ = mounted.undo();
             return Err(refused(error.to_string()));
         }
+    }
+    if let Err(error) = make_placeholders(&placeholders, ROOT, &root, &mut mounted.made) {
+        let _ = mounted.undo();
+        return Err(refused(error));
     }
     Ok(mounted)
 }
