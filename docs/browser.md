@@ -34,12 +34,19 @@ mandatory option on the endpoint builder, and its `Minimal` and `N0` presets set
 TLS feature is enabled (`iroh-1.6.0/src/endpoint/presets.rs`). So the count that builds and the count
 that runs are different counts, and a browser endpoint needs `ring` after all.
 
-**The key exchange is classical.** `ring` has no ML-KEM group, so a tab negotiates `X25519` and
-nothing else. A native peer applies the rule of `SPEC.md` section 3 and closes such a connection with
-the policy code before it serves or sends anything, so a browser session works only against a peer
-that does not apply it. That refusal is correct and is not weakened for the browser: the native build
-keeps requiring `X25519MLKEM768` of every peer, and the browser side stays a proof until a
-post-quantum provider that builds for WASM exists.
+**The key exchange is post-quantum.** `ring` has no ML-KEM group, so `crates/sluice-wasm/src/pq.rs`
+adds `X25519MLKEM768` to `ring`'s provider: RustCrypto's `ml-kem` 0.3 supplies ML-KEM-768, `ring`
+supplies X25519, and the shares and secrets are joined in the order rustls joins them for the same
+group. Every endpoint the module opens offers that group and nothing else (ADR 0040), so a tab passes
+the rule of `SPEC.md` section 3 that a native peer applies, and a peer that only knows `X25519` gets
+no handshake. `key_exchange()` reports the group a tab's last handshake agreed on, and `fetch_blob`
+refuses content from a connection that was not the hybrid.
+
+The proof is `crates/sluice-wasm/tests/interop.rs`: the tab's provider against `aws-lc-rs`, the
+native build's, on loopback. Both ends record the group that completed, and both say
+`X25519MLKEM768`; the handshake would fail on any difference in the combiner. The spike that measured
+it in Chrome 157, Firefox 159 and Node 26 (draft PR #25) found the handshake 2 to 4 ms slower than
+`X25519`, the same transfer rate, and a module 22 KB larger with brotli.
 
 `zig cc` is the stand-in for `clang` on a toolchain without LLVM, with the freestanding wasm target,
 and it first stops at the same place:

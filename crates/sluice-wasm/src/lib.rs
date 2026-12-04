@@ -9,13 +9,14 @@
 //! of the transport and one blob fetch, and there is no app, no page of its own and no write to a
 //! tab's storage. The native binary asks `iroh` for `tls-aws-lc-rs`, which has no build for the
 //! target, so the wasm build takes `ring` and compiles its C for the target. `ring` has no ML-KEM
-//! group, so a tab negotiates classical `X25519`, and a native peer that applies the post-quantum
-//! rule refuses it; the browser side stays a proof until the browser has a post-quantum provider.
+//! group, so [`pq`] adds `X25519MLKEM768` from RustCrypto's `ml-kem`, and every endpoint here offers
+//! that group alone: a tab passes the post-quantum rule a native peer applies (ADR 0040).
 //! `docs/browser.md` records the measurements and the rule.
 
 use std::time::Duration;
 
 mod fetch;
+pub mod pq;
 
 use iroh::{
     Endpoint, EndpointAddr, EndpointId, RelayMap, RelayMode, RelayUrl,
@@ -148,7 +149,7 @@ mod tests {
         let store = MemStore::new();
         let hash = store.blobs().add_bytes(content.clone()).await.unwrap().hash;
         let provider = Endpoint::builder(iroh::endpoint::presets::Empty)
-            .crypto_provider(iroh::tls::default_provider())
+            .crypto_provider(crate::pq::provider())
             .relay_mode(iroh::RelayMode::Disabled)
             .bind()
             .await
@@ -157,7 +158,7 @@ mod tests {
             .accept(iroh_blobs::ALPN, BlobsProtocol::new(&store, None))
             .spawn();
         let consumer = Endpoint::builder(iroh::endpoint::presets::Empty)
-            .crypto_provider(iroh::tls::default_provider())
+            .crypto_provider(crate::pq::provider())
             .relay_mode(iroh::RelayMode::Disabled)
             // A tab learns the sender's address from the relay it is told about; here the provider
             // is on this machine and says where it is.
@@ -205,6 +206,7 @@ mod tests {
 pub async fn endpoint_id(relay_url: &str) -> Result<String, JsValue> {
     let url = relay(relay_url).map_err(|e| JsValue::from_str(&e.to_string()))?;
     let endpoint = Endpoint::builder(presets::Minimal)
+        .crypto_provider(pq::provider())
         .relay_mode(relay_only(url))
         .bind()
         .await
@@ -212,6 +214,14 @@ pub async fn endpoint_id(relay_url: &str) -> Result<String, JsValue> {
     let id = endpoint.id().to_string();
     endpoint.close().await;
     Ok(id)
+}
+
+/// The key exchange the tab's last handshake agreed on, `X25519MLKEM768`, or `undefined` before
+/// any handshake has completed. A page shows it beside a transfer; the tab offers no other group, so
+/// it is never a classical one.
+#[wasm_bindgen]
+pub fn key_exchange() -> Option<String> {
+    pq::Probe::tab().agreed().map(str::to_string)
 }
 
 /// Whether a string is a relay URL this build can dial, for a page that checks a field before it
@@ -272,6 +282,7 @@ pub async fn fetch_blob(
     let lookup = MemoryLookup::new();
     lookup.add_endpoint_info(EndpointAddr::new(sender).with_relay_url(url.clone()));
     let endpoint = Endpoint::builder(presets::Minimal)
+        .crypto_provider(pq::provider())
         .relay_mode(relay_only(url))
         .address_lookup(lookup)
         .bind()
@@ -282,6 +293,11 @@ pub async fn fetch_blob(
     // The fetch is bounded by its progress rather than by a total, so a large file on a slow relay
     // finishes; the endpoint is closed on every way out, a timeout included.
     let outcome = match fetch::fetch(&endpoint, sender, hash, size).await {
+        // The tab offers the hybrid group alone, so this cannot be another; it is read anyway, as
+        // the native build reads its own, so a change to the provider cannot pass quietly.
+        Ok(_) if pq::Probe::tab().agreed() != Some(pq::HYBRID_NAME) => Err(to_js(Bad(
+            "the connection was not post-quantum, so its content was not used".to_string(),
+        ))),
         Ok(bytes) => Ok(bytes),
         Err(missing) => Err(to_js(missing)),
     };
