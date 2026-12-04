@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="src/Sluice/Sluice.csproj" />
+  <Project Path="tests/Sluice.Tests/Sluice.Tests.csproj" />
+</Solution>

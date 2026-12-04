@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The C# binding of ADR 0017 and ADR 0042: the C ABI of sdk/sluice-ffi through LibraryImport,
+       with JSON across the boundary. The native library ships beside the app as sluice_ffi. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <IsAotCompatible>true</IsAotCompatible>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <PackageId>Sluice</PackageId>
+    <Version>0.1.1</Version>
+    <Description>Send and receive files with Sluice: verified, resumable, peer to peer.</Description>
+    <PackageLicenseExpression>Apache-2.0 OR MIT</PackageLicenseExpression>
+    <RepositoryUrl>https://github.com/sanamhub/sluice</RepositoryUrl>
+  </PropertyGroup>
+</Project>

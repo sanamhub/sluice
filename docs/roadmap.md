@@ -136,8 +136,9 @@ Work that needs no new engine feature, done while 1.1 is built:
 
 ## 1.3: reach
 
-- Go and C# bindings, and generated clients for the remaining languages.
-- A Helm chart for the relay.
+- Go and C# bindings over the C ABI: in `sdk/go` and `sdk/dotnet`, each running a transfer in CI.
+  Generated clients for the remaining languages are next.
+- A Helm chart for the relay: in `docker/relay/chart`, linted and rendered in CI.
 
 ## Later, if measurements ask for it
 

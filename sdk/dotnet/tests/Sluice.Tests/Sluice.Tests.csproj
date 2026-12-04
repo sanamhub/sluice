@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+    <!-- Where the release build of sluice-ffi put the native library. -->
+    <SluiceFfiDir Condition="'$(SluiceFfiDir)' == ''">$(MSBuildThisFileDirectory)../../../../target/release</SluiceFfiDir>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="xunit.v3" Version="4.0.3" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/Sluice/Sluice.csproj" />
+    <None Include="$(SluiceFfiDir)/sluice_ffi.dll" Condition="Exists('$(SluiceFfiDir)/sluice_ffi.dll')" CopyToOutputDirectory="PreserveNewest" Link="sluice_ffi.dll" />
+    <None Include="$(SluiceFfiDir)/libsluice_ffi.so" Condition="Exists('$(SluiceFfiDir)/libsluice_ffi.so')" CopyToOutputDirectory="PreserveNewest" Link="libsluice_ffi.so" />
+    <None Include="$(SluiceFfiDir)/libsluice_ffi.dylib" Condition="Exists('$(SluiceFfiDir)/libsluice_ffi.dylib')" CopyToOutputDirectory="PreserveNewest" Link="libsluice_ffi.dylib" />
+  </ItemGroup>
+</Project>

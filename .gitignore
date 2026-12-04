@@ -46,3 +46,5 @@ sdk/sluice-ffi/example
 
 # The desktop app: Tauri regenerates its capability schemas on every build.
 app/src-tauri/gen/
+sdk/dotnet/**/bin/
+sdk/dotnet/**/obj/
