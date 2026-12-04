@@ -1,1 +1,0 @@
-{"default":{"identifier":"default","description":"What the app's own window may call: its commands, file and folder pickers, and revealing a received file.","local":true,"windows":["main"],"permissions":["core:default","dialog:allow-open","opener:allow-reveal-item-in-dir"]}}
