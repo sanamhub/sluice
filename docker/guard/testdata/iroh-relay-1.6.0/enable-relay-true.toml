@@ -1,2 +1,2 @@
-# iroh-relay 1.4.1, src/main.rs:950-952, test_enable_relay_config.
+# iroh-relay 1.6.0, src/main.rs:1144-1146, test_enable_relay_config.
 enable_relay = true

@@ -79,11 +79,11 @@ getrandom = "0.4"
 insta = { version = "1", default-features = false }
 # tls-aws-lc-rs and not the default tls-ring: ADR 0012. metrics turns on the socket counters,
 # which are no-ops without it.
-iroh = { version = "1.4", default-features = false, features = ["metrics", "portmapper", "tls-aws-lc-rs"] }
+iroh = { version = "1.6", default-features = false, features = ["metrics", "portmapper", "tls-aws-lc-rs"] }
 # iroh does not re-export RelayQuicConfig, which names the UDP port of address discovery. Same
 # release as iroh, so the probe's own test server and the relay image come from one version. The
 # probe tests add its server feature.
-iroh-relay = { version = "1.4", default-features = false }
+iroh-relay = { version = "1.6", default-features = false }
 # 0.94.0 to 0.103.0 accept unauthenticated push and are yanked. 0.104.1 is the first release whose
 # collector cannot delete a blob a tag still holds, which is what every store here relies on
 # (ADR 0027), and 0.105.0 writes a blob's files before it records that the store holds them, which

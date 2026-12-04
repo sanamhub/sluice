@@ -1,11 +1,14 @@
 //! `relay.toml`, the same schema the guard checked. Every key and every default is iroh-relay
-//! 1.4.1's, plus the guard's own `[meet]` table. An unknown key is refused here too, so a config
+//! 1.6.0's, plus the guard's own `[meet]` table. An unknown key is refused here too, so a config
 //! the guard passed is one this binary reads the same way.
 
 use std::net::{Ipv6Addr, SocketAddr};
 use std::num::NonZeroU32;
 use std::path::PathBuf;
 
+use iroh_base::RelayUrl;
+use iroh_relay::http::ProtocolVersion;
+use iroh_relay::server::RelayUrls;
 use serde::Deserialize;
 use sluice_meet::meet::Config as MeetLimits;
 
@@ -28,6 +31,18 @@ pub enum ConfigError {
     /// `[meet]` is enabled without its three limits, or one is outside ADR 0041's bounds.
     #[error("`[meet]`: {0}")]
     Meet(&'static str),
+    /// `relay_urls` is empty, or an entry is not an `http` or `https` URL a client can sign.
+    #[error("`relay_urls` must list at least one http or https URL of this relay")]
+    RelayUrls,
+    /// `min_protocol_version` names no protocol version this relay speaks.
+    #[error(
+        "`min_protocol_version` is not one of {}",
+        ProtocolVersion::all_joined()
+    )]
+    ProtocolVersion,
+    /// Protocol v3 binds a client's signature to the URL it dialed, so it needs the URLs.
+    #[error("`min_protocol_version` requires v3 or later, which requires `relay_urls`")]
+    V3WithoutUrls,
 }
 
 /// The config the listener uses, with iroh-relay's defaults applied.
@@ -39,6 +54,11 @@ pub struct Config {
     pub access: AccessConfig,
     pub limits: Limits,
     pub key_cache_capacity: Option<usize>,
+    /// The listen queue of the relay's TCP listener, 1024 when not set.
+    pub listen_backlog: u32,
+    /// The URLs clients dial this relay at. Without them relay protocol v3 is not offered.
+    pub relay_urls: Option<RelayUrls>,
+    pub min_protocol_version: ProtocolVersion,
     pub meet: Option<MeetLimits>,
 }
 
@@ -59,7 +79,7 @@ pub struct Limits {
     pub max_burst_bytes: Option<NonZeroU32>,
 }
 
-/// iroh-relay 1.4.1's `access` values.
+/// iroh-relay 1.6.0's `access` values.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "lowercase", deny_unknown_fields)]
 pub enum AccessConfig {
@@ -91,7 +111,10 @@ struct File {
     enable_metrics: Option<bool>,
     metrics_bind_addr: Option<SocketAddr>,
     key_cache_capacity: Option<usize>,
+    listen_backlog: Option<u32>,
     access: Option<AccessConfig>,
+    relay_urls: Option<Vec<String>>,
+    min_protocol_version: Option<String>,
     meet: Option<MeetFile>,
 }
 
@@ -105,7 +128,6 @@ struct TlsFile {
     manual_cert_path: Option<PathBuf>,
     manual_key_path: Option<PathBuf>,
     #[serde(default)]
-    #[allow(dead_code)]
     hostname: Hostnames,
     #[serde(default)]
     #[allow(dead_code)]
@@ -156,22 +178,23 @@ struct MeetFile {
     ttl_seconds: Option<u32>,
 }
 
-/// One host name or a list, as iroh-relay reads `tls.hostname`. The binary does not use it; it is
-/// here so a config with it is not refused for an unknown key.
+/// One host name or a list, as iroh-relay reads `tls.hostname`. The binary uses it only for the
+/// relay URLs when `relay_urls` is not set.
 #[derive(Debug, Default)]
-struct Hostnames;
+struct Hostnames(Vec<String>);
 
 impl<'de> Deserialize<'de> for Hostnames {
     fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         #[derive(Deserialize)]
         #[serde(untagged)]
-        #[allow(dead_code)]
         enum OneOrMany {
             One(String),
             Many(Vec<String>),
         }
-        let _ = OneOrMany::deserialize(deserializer)?;
-        Ok(Self)
+        Ok(Self(match OneOrMany::deserialize(deserializer)? {
+            OneOrMany::One(name) => vec![name],
+            OneOrMany::Many(names) => names,
+        }))
     }
 }
 
@@ -185,6 +208,19 @@ impl Config {
         let http_bind_addr = file
             .http_bind_addr
             .unwrap_or_else(|| (Ipv6Addr::UNSPECIFIED, 80).into());
+        let relay_urls = match file.relay_urls {
+            Some(urls) => Some(explicit_urls(urls)?),
+            None => file.tls.as_ref().and_then(TlsFile::relay_urls),
+        };
+        let min_protocol_version = match file.min_protocol_version {
+            Some(version) => version
+                .parse::<ProtocolVersion>()
+                .map_err(|_| ConfigError::ProtocolVersion)?,
+            None => ProtocolVersion::OLDEST,
+        };
+        if relay_urls.is_none() && min_protocol_version >= ProtocolVersion::V3 {
+            return Err(ConfigError::V3WithoutUrls);
+        }
         let tls = match file.tls {
             Some(tls) => Some(tls.resolve(&http_bind_addr, file.enable_quic_addr_discovery)?),
             None => None,
@@ -207,6 +243,9 @@ impl Config {
             access: file.access.unwrap_or(AccessConfig::Everyone),
             limits,
             key_cache_capacity: file.key_cache_capacity,
+            listen_backlog: file.listen_backlog.unwrap_or(1024),
+            relay_urls,
+            min_protocol_version,
             meet,
         })
     }
@@ -224,7 +263,37 @@ impl Config {
     }
 }
 
+/// `relay_urls` as written: every entry must parse, and the list must not be empty, as iroh-relay
+/// 1.6.0 refuses either when it reads the file.
+fn explicit_urls(urls: Vec<String>) -> Result<RelayUrls, ConfigError> {
+    let urls = urls
+        .iter()
+        .map(|url| url.parse::<RelayUrl>().map_err(|_| ConfigError::RelayUrls))
+        .collect::<Result<Vec<_>, _>>()?;
+    RelayUrls::new(urls).map_err(|_| ConfigError::RelayUrls)
+}
+
 impl TlsFile {
+    /// iroh-relay 1.6.0's fallback (`Config::relay_urls` in its main.rs): an `https://` URL for each
+    /// plain host name in `tls.hostname`, with the HTTPS port when it is not 443. None when the
+    /// relay serves plain HTTP or binds a random port, whose public port is unknown.
+    fn relay_urls(&self) -> Option<RelayUrls> {
+        if self.dangerous_http_only {
+            return None;
+        }
+        let port = match self.https_bind_addr.map(|addr| addr.port()) {
+            Some(0) => return None,
+            Some(port) if port != 443 => format!(":{port}"),
+            _ => String::new(),
+        };
+        let urls = self.hostname.0.iter().filter_map(|hostname| {
+            let host = url::Host::parse(hostname).ok()?;
+            let url = format!("https://{host}{port}/").parse::<RelayUrl>().ok()?;
+            url.signature_canonical().is_some().then_some(url)
+        });
+        RelayUrls::new(urls).ok()
+    }
+
     fn resolve(self, http: &SocketAddr, quic: bool) -> Result<Tls, ConfigError> {
         if self.dangerous_http_only {
             return Err(ConfigError::Tls);

@@ -11,7 +11,7 @@ FROM rust:1.99.1-slim-trixie@sha256:4df2ae8cfdfebdfc13a65da7f253b73d68983dc0339f
 
 # The release the root Cargo.lock resolves for iroh-relay. The relay workspace pins the same
 # version, and a test of the guard fails if this line names another.
-ARG IROH_RELAY_VERSION=1.4.1
+ARG IROH_RELAY_VERSION=1.6.0
 
 # The guard first, so its own lock and sources are one layer.
 COPY docker/guard/Cargo.toml docker/guard/Cargo.lock /src/docker/guard/

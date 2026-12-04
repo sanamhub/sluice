@@ -1,13 +1,13 @@
-# Excerpt of the Cargo.lock inside the iroh-relay 1.4.0 crate (iroh-relay-1.4.1/Cargo.lock, from
-# the crates.io package), which `cargo install iroh-relay --locked` builds the server with. The
-# guard parses a config with its own toml, from its own lock, and a test fails if a major or minor
-# version here is not the guard's: the two would read the same file by different rules.
+# Excerpt of the Cargo.lock inside the iroh-relay 1.6.0 crate (iroh-relay-1.6.0/Cargo.lock, from
+# the crates.io package), the release the relay image builds iroh-relay from. The guard parses a
+# config with its own toml, from its own lock, and a test fails if a major or minor version here is
+# not the guard's: the two would read the same file by different rules.
 
 [[package]]
 name = "toml"
-version = "1.1.6+spec-1.1.0"
+version = "1.2.3+spec-1.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "920602543f0911ab71da12c50d59701da54c196d1a2bf5cb4b75667f137a406a"
+checksum = "26b1f26e9485c1fa43ee89fe76e9f3fb9e2e52bb227f8594b4d687496b83d073"
 dependencies = [
  "indexmap",
  "serde_core",
@@ -20,18 +20,18 @@ dependencies = [
 
 [[package]]
 name = "toml_parser"
-version = "1.1.3+spec-1.1.0"
+version = "1.1.7+spec-1.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1d38ac1cf9b95face32296c0a3ede1fdc270627c9d9c02a7274dd6d960dc4d56"
+checksum = "0bb28d6e049a9766c3bd91a8326e6179f5b132dec87906bb97018ef7a2f3431a"
 dependencies = [
  "winnow",
 ]
 
 [[package]]
 name = "toml_datetime"
-version = "1.1.1+spec-1.1.0"
+version = "1.1.3+spec-1.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3165f65f62e28e0115a00b2ebdd37eb6f3b641855f9d636d3cd4103767159ad7"
+checksum = "173f25c883cd2176a2d8212155638c0a60d484a9d84546d270866f40f56b6e49"
 dependencies = [
  "serde_core",
 ]

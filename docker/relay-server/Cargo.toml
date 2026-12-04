@@ -21,9 +21,9 @@ http-body-util = "0.1"
 hyper = { version = "1", features = ["http1", "server"] }
 hyper-util = { version = "0.1", features = ["tokio"] }
 # The relay's server half. `tls-ring` is the provider the image already used; the root workspace
-# pins iroh-relay to the same 1.4.1 release.
-iroh-base = "=1.4.1"
-iroh-relay = { version = "=1.4.1", default-features = false, features = ["server", "tls-ring"] }
+# pins iroh-relay to the same 1.6.0 release.
+iroh-base = "=1.6.0"
+iroh-relay = { version = "=1.6.0", default-features = false, features = ["server", "tls-ring"] }
 rcgen = "0.14"
 reqwest = { version = "0.13", default-features = false, features = ["rustls"] }
 rustls = { version = "0.23", default-features = false, features = ["ring", "std"] }

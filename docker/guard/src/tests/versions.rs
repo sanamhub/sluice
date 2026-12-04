@@ -1,4 +1,4 @@
-//! The schema is iroh-relay 1.4.1's. The image must build that release, and the probe must
+//! The schema is iroh-relay 1.6.0's. The image must build that release, and the probe must
 //! resolve it, or a new release could add a key the guard does not know and the guard would
 //! refuse a good config, or worse, let a key through that it reads differently.
 
@@ -33,7 +33,7 @@ fn the_dockerfile_builds_the_relay_workspace_that_pins_the_schema() {
         dockerfile.contains("crates/sluice-meet"),
         "the meeting-place library is not in the build context"
     );
-    // The binary is ours now, built from the workspace whose lock names 1.4.1. A `cargo install
+    // The binary is ours now, built from the workspace whose lock names 1.6.0. A `cargo install
     // iroh-relay` would ship upstream's binary and drop /meet.
     assert!(
         !dockerfile.contains("cargo install iroh-relay"),
@@ -87,7 +87,7 @@ fn minor(version: &str) -> String {
 /// entries are checked in, with the file they came from, so this runs without the network.
 #[test]
 fn the_toml_and_serde_iroh_relay_builds_with_are_the_guards_to_the_minor_version() {
-    let published = read(&docker_dir().join("guard/testdata/iroh-relay-1.4.1/Cargo.lock.excerpt"));
+    let published = read(&docker_dir().join("guard/testdata/iroh-relay-1.6.0/Cargo.lock.excerpt"));
     let guard = read(&docker_dir().join("guard/Cargo.lock"));
     for name in [
         "toml",
