@@ -142,7 +142,7 @@
         <input class="mono" bind:value={code} placeholder="sluice1…" autocomplete="off" spellcheck="false" />
       </label>
       <label class="field">
-        <span>Call it</span>
+        <span>Name it (optional)</span>
         <input bind:value={codeName} placeholder="Desktop" maxlength="64" />
       </label>
       <button class="quiet" type="submit" disabled={joining || code.trim() === ''}>
@@ -211,7 +211,7 @@
         }}
       >
         <label class="field wide">
-          <span>Call it</span>
+          <span>Name of the device you are adding (optional)</span>
           <input bind:value={inviteLabel} placeholder="Laptop" maxlength="64" />
         </label>
         <button class="quiet" type="submit" disabled={inviting}>
@@ -307,7 +307,7 @@
     padding: 0.45rem 0.65rem;
     border: 1px solid var(--line-strong);
     border-radius: var(--radius-s);
-    background: var(--basin-deep);
+    background: var(--field);
     color: var(--ink);
   }
   .mono {
