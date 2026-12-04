@@ -120,3 +120,48 @@ jobs:
         with:
           name: kotlin-swift-sources
           path: out/
+
+  # Go through cgo and C# through LibraryImport, each over the C ABI and its committed header.
+  go:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install --profile minimal
+      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: stable
+          cache: false
+      - run: cargo build -p sluice-ffi --release
+      - name: Test the Go binding
+        working-directory: sdk/go
+        run: |
+          export CGO_LDFLAGS="-L$GITHUB_WORKSPACE/target/release"
+          export LD_LIBRARY_PATH="$GITHUB_WORKSPACE/target/release"
+          go vet ./...
+          go test -v ./...
+
+  dotnet:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install --profile minimal
+      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: "10.0.x"
+      - run: cargo build -p sluice-ffi --release
+      - name: Test the C# binding
+        shell: bash
+        working-directory: sdk/dotnet
+        run: dotnet test --project tests/Sluice.Tests -p:SluiceFfiDir="$GITHUB_WORKSPACE/target/release"

@@ -1,0 +1,33 @@
+name: chart
+
+# The relay's Helm chart (docker/relay/chart): it lints, it renders for each mode, and the closed
+# render refuses to start without a certificate, as the template says.
+on:
+  push:
+    branches: [main]
+    paths: ["docker/relay/chart/**", ".github/workflows/chart.yml"]
+  pull_request:
+    paths: ["docker/relay/chart/**", ".github/workflows/chart.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
+      - name: Lint and render
+        working-directory: docker/relay/chart
+        run: |
+          helm lint . --set tls.secretName=relay-tls
+          helm template relay . --set tls.secretName=relay-tls > /dev/null
+          helm template relay . --set mode=open --set behindProxy=true | grep -q -- '--open'
+          if helm template relay . > /dev/null 2>&1; then
+            echo "a closed relay with no certificate rendered" >&2
+            exit 1
+          fi
