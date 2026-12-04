@@ -31,7 +31,7 @@ cannot open an endpoint: Missing or incompatible rustls crypto provider configur
 
 The provider is not optional: `iroh`'s own documentation says the crypto provider is the only
 mandatory option on the endpoint builder, and its `Minimal` and `N0` presets set it from whichever
-TLS feature is enabled (`iroh-1.4.1/src/endpoint/presets.rs`). So the count that builds and the count
+TLS feature is enabled (`iroh-1.6.0/src/endpoint/presets.rs`). So the count that builds and the count
 that runs are different counts, and a browser endpoint needs `ring` after all.
 
 **The key exchange is classical.** `ring` has no ML-KEM group, so a tab negotiates `X25519` and

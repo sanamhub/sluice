@@ -11,6 +11,9 @@ enable_metrics = false
 # Plain HTTP. With TLS on it serves only the captive portal check, `/generate_204`.
 http_bind_addr = "0.0.0.0:80"
 
+# The URL clients dial, so the relay offers protocol v3 (README, "Relay URLs and protocol v3").
+# relay_urls = ["https://relay.example.com/"]
+
 [access]
 allowlist = []
 

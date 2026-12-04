@@ -12,6 +12,9 @@ const ALL: &str = "enable_relay = true\n\
                    http_bind_addr = \"127.0.0.1:8080\"\n\
                    metrics_bind_addr = \"127.0.0.1:9090\"\n\
                    key_cache_capacity = 64\n\
+                   listen_backlog = 512\n\
+                   relay_urls = [\"https://relay.example/\"]\n\
+                   min_protocol_version = \"iroh-relay-v3\"\n\
                    [access]\nallowlist = []\n\
                    [limits]\naccept_conn_limit = 1.0\naccept_conn_burst = 2\n\
                    [limits.client.rx]\nbytes_per_second = 1024\nmax_burst_bytes = 2048\n\
@@ -76,4 +79,55 @@ fn no_tls_serves_the_relay_on_the_plain_address() {
     assert!(config.tls.is_none());
     assert_eq!(config.relay_bind_addr(), config.http_bind_addr);
     assert!(config.metrics_addr.is_none());
+}
+
+#[test]
+fn the_relay_urls_come_from_the_file_or_from_the_tls_host_names() {
+    let config = Config::parse(ALL).unwrap();
+    let urls: Vec<_> = config.relay_urls.as_ref().unwrap().iter().collect();
+    assert_eq!(urls, ["https://relay.example/"]);
+    assert_eq!(config.listen_backlog, 512);
+
+    // iroh-relay 1.6.0's own fallback test: only the plain host names make a URL, with the port
+    // when it is not 443.
+    let names = "enable_metrics = false\n[access]\nallowlist = []\n[tls]\ncert_mode = \"Manual\"\n\
+                 hostname = [\"\", \".\", \"Relay.Example.com\", \"a.example.com:443\", \"b.example.com/c\"]\n";
+    let config = Config::parse(names).unwrap();
+    let urls: Vec<_> = config.relay_urls.as_ref().unwrap().iter().collect();
+    assert_eq!(urls, ["https://relay.example.com/"]);
+    assert_eq!(config.listen_backlog, 1024);
+
+    let port = names.replace("[tls]\n", "[tls]\nhttps_bind_addr = \"0.0.0.0:8443\"\n");
+    let config = Config::parse(&port).unwrap();
+    let urls: Vec<_> = config.relay_urls.as_ref().unwrap().iter().collect();
+    assert_eq!(urls, ["https://relay.example.com:8443/"]);
+
+    let random = names.replace("[tls]\n", "[tls]\nhttps_bind_addr = \"0.0.0.0:0\"\n");
+    assert!(Config::parse(&random).unwrap().relay_urls.is_none());
+}
+
+#[test]
+fn protocol_v3_needs_relay_urls_and_a_bad_value_is_refused() {
+    let base = "enable_metrics = false\n[access]\nallowlist = []\n";
+    let v3 = format!("min_protocol_version = \"iroh-relay-v3\"\n{base}");
+    assert!(matches!(
+        Config::parse(&v3),
+        Err(ConfigError::V3WithoutUrls)
+    ));
+    let v4 = format!("min_protocol_version = \"iroh-relay-v4\"\n{base}");
+    assert!(matches!(
+        Config::parse(&v4),
+        Err(ConfigError::ProtocolVersion)
+    ));
+    for urls in [
+        "[]",
+        "[\"relay.example.com\"]",
+        "[\"foo://relay.example.com\"]",
+    ] {
+        let text = format!("relay_urls = {urls}\n{base}");
+        assert!(
+            matches!(Config::parse(&text), Err(ConfigError::RelayUrls)),
+            "{urls}"
+        );
+    }
 }

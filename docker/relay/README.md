@@ -1,6 +1,6 @@
 # relay
 
-The `relay` image runs `sluice-relay`, our binary around `iroh-relay` 1.4.1. It serves the relay at
+The `relay` image runs `sluice-relay`, our binary around `iroh-relay` 1.6.0. It serves the relay at
 `/relay` and the short-code **meeting place** at `GET /meet` on one HTTPS listener, the plain-HTTP
 captive-portal check on port 80, QUIC address discovery on UDP 7842, and metrics only when the
 config asks for them. It starts through [`sluice-relay-guard`](../guard/README.md), which refuses a
@@ -103,11 +103,24 @@ docker run -d --name relay -p 443:443 -p 80:80 -p 7842:7842/udp \
 `[access] allowlist` holds 64 lower-case hex characters, the endpoint ids `sluice id` prints. The
 guard refuses anything else. `access = "everyone"` needs `--open` and a per-client byte limit under
 `[limits.client.rx]`. Shared tokens, an HTTP check and a denylist are the other forms iroh-relay
-1.4.1 has; the guard's README lists the rules.
+1.6.0 has; the guard's README lists the rules.
 
 `RUST_LOG` at `debug` or `trace` makes iroh-relay print its whole server config, tokens included.
 The image sets `RUST_LOG=info`; keep it there on a relay with tokens. The meeting place logs no
 code, nameplate, ticket, SPAKE2 message or sealed value at any level.
+
+## Relay URLs and protocol v3
+
+From iroh 1.6 a client signs the URL it dialed, and a relay that knows its own URLs accepts only
+signatures for them, so another relay cannot replay a client's handshake to this one. The relay
+takes its URLs from `relay_urls`, or makes one per name in `[tls] hostname`, with the HTTPS port when
+it is not 443. With neither, it still serves every client but does not offer protocol v3. Set
+`min_protocol_version = "iroh-relay-v3"` only once every client runs iroh 1.6 or later; it needs
+the URLs and refuses older clients.
+
+```toml
+relay_urls = ["https://relay.example.com/"]
+```
 
 ## Certificates and ACME
 

@@ -1,12 +1,12 @@
-//! iroh-relay 1.4.1's own example configs, from its tests and README, copied into
-//! `testdata/iroh-relay-1.4.1` with the lines each came from. Every one must parse through the
+//! iroh-relay 1.6.0's own example configs, from its tests and README, copied into
+//! `testdata/iroh-relay-1.6.0` with the lines each came from. Every one must parse through the
 //! guard's schema: a config iroh-relay documents that the guard cannot read would mean the schema
 //! is missing a key.
 
 use crate::{Mode, check_config, schema};
 
 fn examples() -> Vec<(String, String)> {
-    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("testdata/iroh-relay-1.4.1");
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("testdata/iroh-relay-1.6.0");
     let mut files: Vec<_> = std::fs::read_dir(&dir)
         .unwrap()
         .map(|entry| entry.unwrap().path())
@@ -25,7 +25,7 @@ fn examples() -> Vec<(String, String)> {
 #[test]
 fn every_example_of_iroh_relay_parses_through_the_schema() {
     let examples = examples();
-    assert_eq!(examples.len(), 20);
+    assert_eq!(examples.len(), 21);
     for (name, text) in examples {
         if let Err(err) = toml::from_str::<schema::Config>(&text) {
             panic!("{name}: {}", err.message());
@@ -57,7 +57,7 @@ fn each_example_is_closed_open_or_refused_for_its_ids() {
             // Their URL has a query, `?boo=baz`, which iroh-relay would log (ADR 0020).
             "access-http-bearer" | "access-http-url" => (false, false),
             // iroh-relay refuses these two at start, as its own test_access_token_empty_is_rejected
-            // shows (main.rs:920-939), and the guard now refuses them first.
+            // shows (main.rs:1114-1133), and the guard now refuses them first.
             "access-shared-token-empty" | "access-shared-token-empty-string" => (false, false),
             // The relay half off, so no traffic can pass: this image refuses it.
             "enable-relay-false" => (false, false),
