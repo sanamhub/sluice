@@ -17,8 +17,16 @@ tokio.workspace = true
 [target.'cfg(target_os = "linux")'.dependencies]
 fuser = { version = "0.19", default-features = false }
 
+# Windows mounts through the Cloud Files API, the placeholders OneDrive uses; it needs no driver.
+[target.'cfg(windows)'.dependencies]
+blake3.workspace = true
+cloud-filter = "0.1"
+
 [dev-dependencies]
 tempfile.workspace = true
+
+[target.'cfg(windows)'.dev-dependencies]
+sluice-embed = { path = "../../sdk/sluice-embed" }
 
 [lints]
 workspace = true

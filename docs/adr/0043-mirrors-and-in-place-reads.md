@@ -29,8 +29,12 @@ same file produce the same body: same root, size and format. Only the endpoint d
    temporary store that `close` removes, and reconnects once if the connection drops.
 3. **Mount.** `sluice mount TICKET DIR` shows the ticket as a read-only folder through FUSE on Linux,
    built on `Remote`. Folders the manifest only implies are made, nothing is writable,
-   and the kernel may cache what it read, because the content cannot change. Windows (WinFsp) and
-   macOS (FSKit or macFUSE) follow; until then the command says so there.
+   and the kernel may cache what it read, because the content cannot change. On Windows the folder
+   is a Cloud Files sync root, the API OneDrive uses, which needs no driver: every entry is made at
+   mount time as a read-only placeholder, Windows asks for the 4 KiB pages a read misses, and
+   stopping removes the registration and the entries. WinFsp was the other choice; its Rust
+   bindings are GPL-3.0, which this project cannot ship. macOS (FSKit or macFUSE) follows; until
+   then the command says so there.
 
 Nothing in this changes the wire or the ticket.
 
