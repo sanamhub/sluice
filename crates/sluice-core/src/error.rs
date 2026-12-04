@@ -115,6 +115,15 @@ pub fn plain(error: &(dyn std::error::Error + 'static)) -> String {
     text
 }
 
+/// A refused ticket is a refusal by rule, with the same text.
+impl From<sluice_ticket::Error> for Error {
+    fn from(error: sluice_ticket::Error) -> Self {
+        match error {
+            sluice_ticket::Error::Policy(message) => Error::Policy(message),
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::{Error, ErrorKind};

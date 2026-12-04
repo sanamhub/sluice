@@ -244,6 +244,7 @@ fn ticket_with_body(
         expiry_ms,
         body,
     )
+    .map_err(Error::from)
 }
 
 fn relay_text(relay: &RelayModeChoice) -> Option<String> {
@@ -277,6 +278,7 @@ fn ticket_of(
             format: Format::HashSequence,
         },
     )
+    .map_err(Error::from)
 }
 
 /// A send of standard input whose bytes come from memory rather than a pipe, for a test that has no

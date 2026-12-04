@@ -14,7 +14,8 @@ cd web/proof && npm ci && npx playwright install chromium firefox
 SLUICE=<sluice> RELAY=<sluice-relay> node web/proof/ci.mjs   # from the repository root
 ```
 
-`RELAY=external` uses a relay already on `127.0.0.1:3340`, and `BROWSERS=firefox` runs one browser.
+The CI run puts the whole ticket in the fragment (`#ticket=...&size=...`) and the tab reads it with
+`read_ticket`; the parts form below still works. `RELAY=external` uses a relay already on `127.0.0.1:3340`, and `BROWSERS=firefox` runs one browser.
 The page has no UI, no state and no error handling beyond one line; the app is what turns this into a
 program.
 

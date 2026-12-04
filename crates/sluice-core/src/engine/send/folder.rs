@@ -360,6 +360,7 @@ fn ticket_of(
             format: Format::HashSequence,
         },
     )
+    .map_err(Error::from)
 }
 
 fn file_count(manifest: &Manifest) -> u64 {

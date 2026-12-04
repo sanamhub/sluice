@@ -180,9 +180,7 @@ fn no_rule_of_the_decoder_puts_the_input_in_its_error() {
     } in cases
     {
         let err = Ticket::decode(&ticket).expect_err("the ticket breaks a rule");
-        let Error::Policy(message) = &err else {
-            panic!("rule {rule}: not a policy error: {err:?}");
-        };
+        let Error::Policy(message) = &err;
         let after_prefix: String = ticket.chars().skip(7).collect();
         assert_eq!(
             shared_run(&err.to_string(), &after_prefix),

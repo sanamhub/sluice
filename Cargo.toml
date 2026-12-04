@@ -10,6 +10,7 @@ members = [
   "crates/sluice-mount",
   "crates/sluice-wasm",
   "crates/sluice-pq",
+  "crates/sluice-ticket",
   "sdk/sluice-embed",
   "sdk/sluice-ffi",
   "sdk/sluice-uniffi",
@@ -27,6 +28,7 @@ members = [
 # the crate's own tests.
 default-members = [
   "crates/sluice-core",
+  "crates/sluice-ticket",
   "crates/sluice-live",
   "crates/sluice-meet",
   "crates/sluice-api",

@@ -24,7 +24,7 @@ const DECODE: [u8; 256] = {
 
 /// The bytes as lower-case base32, 5 bits per character, most significant bit first. The last
 /// character is filled up with zero bits.
-pub(crate) fn encode(bytes: &[u8]) -> String {
+pub fn encode(bytes: &[u8]) -> String {
     let mut out = String::with_capacity((bytes.len() * 8).div_ceil(5));
     let (mut acc, mut bits) = (0u32, 0u32);
     for &byte in bytes {
@@ -50,7 +50,7 @@ pub(super) fn decode(text: &str) -> Result<Vec<u8>, Error> {
 
 /// [`decode`] with the reason as text and no noun in front of it, so a second container format
 /// written in this alphabet can refuse a body in its own words.
-pub(crate) fn decode_bytes(text: &str) -> Result<Vec<u8>, String> {
+pub fn decode_bytes(text: &str) -> Result<Vec<u8>, String> {
     let mut out = Vec::with_capacity(text.len() * 5 / 8);
     let (mut acc, mut bits) = (0u32, 0u32);
     for (at, byte) in text.bytes().enumerate() {

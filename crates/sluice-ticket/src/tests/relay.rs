@@ -69,9 +69,7 @@ fn every_relay_url_that_breaks_rule_7_is_refused_by_new_and_by_decode() {
     for (relay, clause) in REFUSED {
         let from_new =
             Ticket::new(ID, vec![], Some(relay.into()), None, live_body()).expect_err(relay);
-        let Error::Policy(message) = from_new else {
-            panic!("{relay}: not a policy error: {from_new:?}");
-        };
+        let Error::Policy(message) = from_new;
         assert!(message.contains(clause), "{relay}: {message}");
         // The text came from the caller, so `new` may say what it wanted.
         assert!(

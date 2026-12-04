@@ -188,6 +188,7 @@ fn ticket_of(
             sender_key,
         },
     )
+    .map_err(Error::from)
 }
 
 /// Reads the file in segments and pushes them into the log until it stops growing for

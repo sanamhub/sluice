@@ -1,0 +1,29 @@
+[package]
+name = "sluice-ticket"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "The Sluice ticket: its text form, its bytes and its rules, with no IO, for the native build and the browser"
+homepage.workspace = true
+repository.workspace = true
+keywords = ["p2p", "file-transfer", "ticket", "capability"]
+categories = ["encoding", "network-programming"]
+
+# No network, filesystem or runtime: the core re-exports it as `sluice_core::ticket`, and the browser
+# build uses it to read and write the tickets a tab receives and serves (ADR 0040).
+[dependencies]
+ed25519-dalek.workspace = true
+postcard.workspace = true
+serde.workspace = true
+thiserror.workspace = true
+url.workspace = true
+
+[dev-dependencies]
+proptest.workspace = true
+
+[lints]
+workspace = true
+
+[package.metadata.dist]
+dist = false

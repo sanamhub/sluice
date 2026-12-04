@@ -11,7 +11,7 @@ use serde::{Deserialize, Serialize};
 /// # Examples
 ///
 /// ```
-/// use sluice_core::device::Grant;
+/// use sluice_ticket::Grant;
 ///
 /// assert!(Grant::Control.includes(Grant::Deliver));
 /// assert!(!Grant::Deliver.includes(Grant::Control));
@@ -33,7 +33,7 @@ impl Grant {
     /// # Examples
     ///
     /// ```
-    /// use sluice_core::device::Grant;
+    /// use sluice_ticket::Grant;
     ///
     /// assert_eq!(Grant::Deliver.wire(), 0);
     /// assert_eq!(Grant::Control.wire(), 1);
@@ -59,7 +59,7 @@ impl Grant {
     /// # Examples
     ///
     /// ```
-    /// use sluice_core::device::Grant;
+    /// use sluice_ticket::Grant;
     ///
     /// assert!(Grant::Deliver.includes(Grant::Deliver));
     /// assert!(Grant::Control.includes(Grant::Deliver));

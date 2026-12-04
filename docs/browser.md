@@ -152,6 +152,11 @@ That is the whole fix, and it is the difference between a browser that can fetch
 
 - The page is a test page, not the app. The screens, the Svelte 5 UI, the PWA, the service worker,
   the content security policy and the budgets are all unwritten.
+- The tab reads tickets itself: `read_ticket(text)` returns `{ sender, relay, root, size, layout,
+  expires_ms }` through `sluice-ticket`, the crate the native build's `sluice_core::ticket` now
+  re-exports, so a tab applies the same rules of `SPEC.md` section 4 to the same bytes. It accepts a
+  bare ticket or a link with the ticket after `#`, and refuses an expired one, a live stream and a
+  pairing ticket.
 - The module writes as it goes: `fetch_blob_to(relay, sender, root, size, write)` fetches 8 MiB
   windows, verifies each against the root, and calls `write(bytes, offset)` in order, awaiting the
   promise it returns before the next window, so a tab holds one window of a file of any size

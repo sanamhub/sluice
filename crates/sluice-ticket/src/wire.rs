@@ -10,7 +10,7 @@ use serde::{Serialize, de::DeserializeOwned};
 
 use super::{Body, Format, Ticket, VERSION, key, refuse, relay};
 use crate::Error;
-use crate::device::Grant;
+use crate::Grant;
 
 /// The shortest address: a tag byte, 4 address bytes and a one-byte port.
 const SHORTEST_ADDR: usize = 6;

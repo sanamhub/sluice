@@ -4,8 +4,10 @@
 //! `Serialize`, its `Debug` hides everything but the kind and the endpoint id, and the errors of
 //! [`Ticket::decode`] never quote the text they refused.
 
-pub(crate) mod base32;
-pub(crate) mod key;
+pub mod base32;
+mod error;
+mod grant;
+pub mod key;
 mod relay;
 #[cfg(test)]
 mod tests;
@@ -14,8 +16,8 @@ mod wire;
 use std::fmt;
 use std::net::SocketAddr;
 
-use crate::Error;
-use crate::device::Grant;
+pub use error::Error;
+pub use grant::Grant;
 
 /// The text every ticket starts with. A decoder ignores its case.
 const PREFIX: &str = "sluice1";
@@ -37,7 +39,7 @@ fn refuse(reason: &str) -> Error {
 /// # Examples
 ///
 /// ```
-/// use sluice_core::ticket::fingerprint;
+/// use sluice_ticket::fingerprint;
 ///
 /// assert_eq!(fingerprint(&"00".repeat(32)), "0000000000");
 /// assert_eq!(fingerprint(&"ff".repeat(32)), "zzzzzzzzzz");
@@ -61,7 +63,7 @@ pub fn fingerprint(hex: &str) -> String {
 /// # Examples
 ///
 /// ```
-/// use sluice_core::ticket::Format;
+/// use sluice_ticket::Format;
 ///
 /// assert_ne!(Format::Raw, Format::HashSequence);
 /// ```
@@ -81,7 +83,7 @@ pub enum Format {
 /// # Examples
 ///
 /// ```
-/// use sluice_core::ticket::{Body, Format};
+/// use sluice_ticket::{Body, Format};
 ///
 /// let body = Body::Static { root: [7; 32], size: 1024, format: Format::Raw };
 /// assert_eq!(format!("{body:?}"), "Static(<redacted>)");
@@ -131,7 +133,7 @@ impl fmt::Debug for Body {
 /// # Examples
 ///
 /// ```
-/// use sluice_core::ticket::{Body, Format, Ticket};
+/// use sluice_ticket::{Body, Format, Ticket};
 ///
 /// let ticket = Ticket::new(
 ///     [1; 32],
@@ -173,7 +175,7 @@ impl Ticket {
     /// # Examples
     ///
     /// ```
-    /// use sluice_core::ticket::{Body, Ticket};
+    /// use sluice_ticket::{Body, Ticket};
     ///
     /// let live = Body::Live { stream_id: [3; 16], sender_key: [3; 32] };
     /// let with = |relay: Option<&str>| {
@@ -226,7 +228,7 @@ impl Ticket {
     /// # Examples
     ///
     /// ```
-    /// use sluice_core::ticket::{Body, Ticket};
+    /// use sluice_ticket::{Body, Ticket};
     ///
     /// let body = Body::Live { stream_id: [0; 16], sender_key: [1; 32] };
     /// let ticket = Ticket::new([1; 32], vec![], None, None, body)?;
@@ -234,7 +236,7 @@ impl Ticket {
     /// // 48 bytes of the body. That is 136 characters of base32.
     /// assert_eq!(ticket.encode().len(), "sluice1".len() + 136);
     /// assert!(ticket.encode().starts_with("sluice1040"));
-    /// # Ok::<(), sluice_core::Error>(())
+    /// # Ok::<(), sluice_ticket::Error>(())
     /// ```
     pub fn encode(&self) -> String {
         format!("{PREFIX}{}", base32::encode(&wire::write(self)))
@@ -253,7 +255,7 @@ impl Ticket {
     /// # Examples
     ///
     /// ```
-    /// use sluice_core::{Error, ticket::Ticket};
+    /// use sluice_ticket::{Error, Ticket};
     ///
     /// let err = Ticket::decode("sluice1-").unwrap_err();
     /// assert!(matches!(err, Error::Policy(_)));
@@ -283,14 +285,14 @@ impl Ticket {
     /// # Examples
     ///
     /// ```
-    /// use sluice_core::ticket::{Body, Ticket};
+    /// use sluice_ticket::{Body, Ticket};
     ///
     /// let body = Body::Live { stream_id: [0; 16], sender_key: [1; 32] };
     /// let ticket = Ticket::new([1; 32], vec![], None, Some(1000), body)?;
     /// assert!(!ticket.is_expired(999));
     /// assert!(ticket.is_expired(1000));
     /// assert!(ticket.is_expired(1001));
-    /// # Ok::<(), sluice_core::Error>(())
+    /// # Ok::<(), sluice_ticket::Error>(())
     /// ```
     pub fn is_expired(&self, now_utc_ms: u64) -> bool {
         self.expiry.is_some_and(|expiry| now_utc_ms >= expiry)

@@ -7,7 +7,7 @@
 // The module has to be built into `web/` first, as the README's recipe says. Everything a run makes
 // lives in a temporary folder, and every process it starts is stopped on the way out.
 
-import { spawn, spawnSync } from 'node:child_process'
+import { spawn } from 'node:child_process'
 import { createHash, randomBytes } from 'node:crypto'
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
@@ -92,18 +92,10 @@ async function main() {
   })
   await until('the sender printing a ticket', 60, () => ticket !== null)
 
-  // The parts are the ticket by another spelling, so they go through a pipe and not a command line.
-  const parts = spawnSync('cargo', ['xtask', 'ticket-parts'], { input: ticket, encoding: 'utf8' })
-  if (parts.status !== 0) throw new Error(`ticket-parts failed: ${parts.stderr}`)
-  const fields = Object.fromEntries(
-    parts.stdout.trim().split('\n').map((line) => line.trim().split(' ')),
-  )
-  const fragment = new URLSearchParams({
-    relay: fields.relay,
-    sender: fields.sender,
-    root: fields.root,
-    size: String(SIZE),
-  })
+  // The whole ticket goes in the fragment, which never leaves the browser, and the tab reads it
+  // with the same decoder as the native build. `size` is the file's, which the page needs before
+  // it has read the manifest; the ticket's own size is the hash sequence's.
+  const fragment = new URLSearchParams({ ticket, size: String(SIZE) })
 
   const server = await serve()
   const page = `http://127.0.0.1:${server.address().port}/proof/index.html#${fragment}`
