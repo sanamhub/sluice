@@ -16,6 +16,7 @@ use sluice_embed::{Client, ClientConfig, ReceiveConfig, SendConfig, Transfer};
 use tauri::{AppHandle, Emitter, Manager, State};
 
 mod assistant;
+mod devices;
 mod settings;
 mod shell;
 
@@ -27,6 +28,13 @@ struct App {
     transfers: Mutex<HashMap<u64, Arc<Transfer>>>,
     next: AtomicU64,
     settings: Mutex<Settings>,
+}
+
+impl App {
+    /// The next id for a row in the window, shared by transfers and deliveries.
+    fn next_id(&self) -> u64 {
+        self.next.fetch_add(1, Ordering::Relaxed)
+    }
 }
 
 /// A failure as the window shows it: the error's kind and its message.
@@ -67,7 +75,7 @@ struct Ready {
 /// One message to the window about a transfer.
 #[derive(Clone, Serialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
-enum Report {
+pub(crate) enum Report {
     Event {
         id: u64,
         event: serde_json::Value,
@@ -124,7 +132,7 @@ fn watch(app: AppHandle, id: u64, transfer: Arc<Transfer>) {
 }
 
 fn register(app: &AppHandle, state: &App, transfer: Transfer) -> (u64, Arc<Transfer>) {
-    let id = state.next.fetch_add(1, Ordering::Relaxed);
+    let id = state.next_id();
     let transfer = Arc::new(transfer);
     state
         .transfers
@@ -174,6 +182,67 @@ async fn send(app: AppHandle, state: State<'_, App>, paths: Vec<String>) -> Resu
         link,
         qr,
     })
+}
+
+/// Delivers files to a computer this app paired with. The row's id comes back at once.
+#[tauri::command]
+async fn deliver(
+    app: AppHandle,
+    state: State<'_, App>,
+    paths: Vec<String>,
+    device: String,
+) -> Result<u64, Failure> {
+    let client = current(&state);
+    // One file lands in a folder named after it; several in one folder.
+    let name = match paths.as_slice() {
+        [one] => std::path::Path::new(one)
+            .file_stem()
+            .map(|stem| stem.to_string_lossy().into_owned()),
+        _ => Some("Files".to_string()),
+    };
+    let transfer = tauri::async_runtime::spawn_blocking(move || {
+        let paths: Vec<PathBuf> = paths.into_iter().map(Into::into).collect();
+        client.deliver(&paths, &device, name.as_deref())
+    })
+    .await
+    .map_err(bug)??;
+    Ok(register(&app, &state, transfer).0)
+}
+
+/// Both device lists.
+#[tauri::command]
+async fn devices(state: State<'_, devices::Devices>) -> Result<devices::Overview, Failure> {
+    Ok(devices::overview(&state).await?)
+}
+
+/// A pairing code for another device, so it can deliver here.
+#[tauri::command]
+async fn invite_device(
+    app: AppHandle,
+    label: Option<String>,
+) -> Result<devices::Invitation, Failure> {
+    Ok(devices::invite(&app, label).await?)
+}
+
+/// Pairs with another computer from the code it showed. Returns the name it is kept under.
+#[tauri::command]
+async fn join_device(ticket: String, name: Option<String>) -> Result<String, Failure> {
+    Ok(devices::join(&ticket, name).await?)
+}
+
+#[tauri::command]
+async fn forget_trusted(app: AppHandle, id: String) -> Result<(), Failure> {
+    Ok(devices::forget_trusted(&app, &id).await?)
+}
+
+#[tauri::command]
+fn rename_trusted(id: String, label: String) -> Result<(), Failure> {
+    Ok(devices::rename_trusted(&id, &label)?)
+}
+
+#[tauri::command]
+fn forget_target(id: String) -> Result<(), Failure> {
+    Ok(devices::forget_target(&id)?)
 }
 
 #[derive(Deserialize)]
@@ -280,11 +349,14 @@ fn set_settings(app: AppHandle, state: State<'_, App>, settings: Settings) -> Re
     settings.save(&app).map_err(bug)?;
     *state.client.lock().unwrap_or_else(|e| e.into_inner()) = Arc::new(client);
     *state.settings.lock().unwrap_or_else(|e| e.into_inner()) = settings;
+    // The listener answers through the relay and into the inbox it was bound with.
+    let app = app.clone();
+    tauri::async_runtime::spawn(async move { devices::restart(&app).await });
     Ok(())
 }
 
 /// Text as an SVG QR code, drawn with the window's ink colour so it follows the theme.
-fn qr_svg(text: &str) -> String {
+pub(crate) fn qr_svg(text: &str) -> String {
     use qrcodegen::{QrCode, QrCodeEcc};
     let Ok(code) = QrCode::encode_text(text, QrCodeEcc::Medium) else {
         return String::new();
@@ -327,6 +399,8 @@ pub fn run() {
                 settings: Mutex::new(settings),
             });
             app.manage(shell::Pending::default());
+            app.manage(devices::Devices::default());
+            devices::start_if_trusted(app.handle());
             shell::tray(app.handle())?;
             use tauri_plugin_deep_link::DeepLinkExt;
             // Installed builds register `sluice://` themselves; a development run registers it here.
@@ -347,7 +421,9 @@ pub fn run() {
                     .lock()
                     .unwrap_or_else(|e| e.into_inner())
                     .is_empty()
-            });
+            }) || window
+                .try_state::<devices::Devices>()
+                .is_some_and(|devices| devices.busy());
             shell::on_window_event(window, event, busy);
         })
         .invoke_handler(tauri::generate_handler![
@@ -358,6 +434,13 @@ pub fn run() {
             take_opened_ticket,
             assistants,
             add_to_claude_desktop,
+            deliver,
+            devices,
+            invite_device,
+            join_device,
+            forget_trusted,
+            rename_trusted,
+            forget_target,
             get_settings,
             set_settings
         ])

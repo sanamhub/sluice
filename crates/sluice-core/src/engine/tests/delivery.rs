@@ -33,6 +33,49 @@ async fn a_delivery_lands_under_the_roots_hex_and_a_full_quota_refuses_it() {
     );
 }
 
+/// A watcher of the listener sees a delivery start, report its receive, and end, all under one id.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_watcher_sees_a_delivery_start_progress_and_end() {
+    use crate::engine::Delivery;
+    let dir = tempfile::tempdir().unwrap();
+    let (client, listener, text) = delivery_at(&dir, "inbox", 1 << 20).await;
+    let mut watch = listener.deliveries();
+    assert_eq!(
+        deliver_named(&client, &listener, &text, Some("watched")).await,
+        Some(0x00)
+    );
+    let (mut started, mut progress, mut ended) = (None, 0, None);
+    while ended.is_none() {
+        let report = tokio::time::timeout(Duration::from_secs(30), watch.recv())
+            .await
+            .expect("the delivery never ended")
+            .unwrap();
+        match report {
+            Delivery::Started {
+                id,
+                from,
+                path,
+                size,
+            } => {
+                assert_eq!(from, *client.id().as_bytes());
+                assert_eq!(path, dir.path().join("inbox").join("watched"));
+                assert_eq!(size, b"delivered through the inbox".len() as u64);
+                started = Some(id);
+            }
+            Delivery::Progress { id, .. } => {
+                assert_eq!(Some(id), started);
+                progress += 1;
+            }
+            Delivery::Ended { id, error } => {
+                assert_eq!(Some(id), started);
+                assert_eq!(error, None);
+                ended = Some(id);
+            }
+        }
+    }
+    assert!(progress > 0, "the receive reported nothing");
+}
+
 /// A delivery that names its top-level entry lands under that name.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_named_delivery_lands_under_the_name() {

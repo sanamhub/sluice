@@ -29,6 +29,7 @@ use super::{
 use crate::device::{Devices, Grant};
 use crate::ticket::{Body, Ticket};
 use crate::{Error, Home};
+pub use deliver::Delivery;
 use deliver::{DeliverHandler, Deliverer, Inbox};
 
 mod attached;
@@ -43,6 +44,9 @@ use attached::{AttachedBlobs, AttachedSluice, Slots};
 /// How many connection reports the daemon holds for an attached send that has fallen behind. A
 /// report is a few bytes and a send reads them as they arrive, so this is far more than it needs.
 const REPORTS_BUFFER: usize = 256;
+/// How many delivery reports wait for a watcher that has fallen behind. A watcher that falls
+/// further behind misses progress, never the content.
+const DELIVERIES_BUFFER: usize = 1024;
 
 pub use deliver::Inbox as InboxFolder;
 
@@ -76,6 +80,8 @@ pub struct Listener {
     reports: broadcast::Sender<Receiver>,
     /// The task that reads the endpoint's reports and broadcasts them, stopped with the listener.
     _reports_task: AbortOnDropHandle<()>,
+    /// What each delivery into the inbox does, for a window or a log that shows it.
+    deliveries: broadcast::Sender<Delivery>,
     stopped: AtomicBool,
 }
 
@@ -146,6 +152,7 @@ impl Listener {
         let pairing = Arc::new(Pairing::new(devices.clone()));
         let held = Held::default();
         let slots = Slots::default();
+        let (deliveries, _) = broadcast::channel(DELIVERIES_BUFFER);
         let mut router = Router::builder(endpoint.clone())
             .accept(ALPN_BLOBS, AttachedBlobs(slots.clone()))
             .accept(ALPN, AttachedSluice(slots.clone()))
@@ -160,7 +167,7 @@ impl Listener {
         if let Some(inbox) = inbox {
             std::fs::create_dir_all(&inbox.path)
                 .map_err(|e| Error::Storage(format!("cannot create the inbox: {e}")))?;
-            let deliver = Arc::new(Deliverer::new(inbox, devices.clone()));
+            let deliver = Arc::new(Deliverer::new(inbox, devices.clone(), deliveries.clone()));
             router = router.accept(
                 ALPN_DELIVER,
                 DeliverHandler {
@@ -182,6 +189,7 @@ impl Listener {
             ids,
             reports,
             _reports_task: reports_task,
+            deliveries,
             stopped: AtomicBool::new(false),
         });
         Ok(listener)
@@ -269,6 +277,11 @@ impl Listener {
             .lock()
             .unwrap_or_else(|p| p.into_inner())
             .remove(&self.dir);
+    }
+
+    /// Every delivery from now on: when it starts, its progress, and how it ends.
+    pub fn deliveries(&self) -> broadcast::Receiver<Delivery> {
+        self.deliveries.subscribe()
     }
 
     /// The endpoint, for a caller that has to dial it in a test.

@@ -24,6 +24,24 @@ Receive works too.
 Closing the window while a transfer runs hides it to the tray, so a send keeps serving. With
 nothing running, closing quits. The tray icon opens the window or quits.
 
+## My devices
+
+Two of your own computers pair once and then send without a link
+([ADR 0039](../docs/adr/0039-paired-devices-and-remote-control.md)). A pairing goes one way:
+
+1. On the computer that should receive, My devices, **Let a device send here** shows a code and its
+   QR code. It works once, for ten minutes.
+2. On the computer that sends, My devices, **Computers I send to**, paste the code and pair.
+3. Send now has a **Send to** choice. Pick the computer, drop the files, and they land in its
+   received-files folder, in a folder named after the file.
+
+A paired device can deliver into that folder, up to 10 GB at a time, and do nothing else: it cannot
+read, list or start anything. Remove it from the list and it is refused from then on. While any
+device can send here, the app listens on its identity and stays in the tray when the window is
+closed, so a delivery can arrive while nobody is looking. Pairing for a `sluice daemon` works the
+same way from the command line, with `sluice pair` on the receiving side and `sluice pair --redeem`
+on the sending side, so the app can send to a home server and a laptop's CLI can send to the app.
+
 ## The sluice command and AI assistants
 
 The app ships the `sluice` command beside itself, built by `scripts/sidecar.mjs` before each Tauri

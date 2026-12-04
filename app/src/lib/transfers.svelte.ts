@@ -1,6 +1,6 @@
 // Every transfer the window knows about, updated from the engine's events.
 
-import { onTransfer, type EngineEvent, type Report } from './api'
+import { onArrival, onTransfer, type EngineEvent, type Report } from './api'
 
 export type Phase = 'waiting' | 'moving' | 'done' | 'failed' | 'cancelled'
 
@@ -20,7 +20,13 @@ export interface Row {
 
 export const rows = $state<Row[]>([])
 
-export function track(id: number, direction: Row['direction'], name: string, total = 0) {
+export function track(
+  id: number,
+  direction: Row['direction'],
+  name: string,
+  total = 0,
+  note?: string,
+) {
   rows.unshift({
     id,
     direction,
@@ -29,7 +35,7 @@ export function track(id: number, direction: Row['direction'], name: string, tot
     total,
     phase: direction === 'send' ? 'waiting' : 'moving',
     route: null,
-    note: direction === 'send' ? 'Waiting for the receiver to connect' : 'Connecting to the sender',
+    note: note ?? (direction === 'send' ? 'Waiting for the receiver to connect' : 'Connecting to the sender'),
     path: null,
     startedAt: Date.now(),
     seconds: 0,
@@ -98,4 +104,7 @@ export function listenOnce() {
   if (started) return
   started = true
   void onTransfer(handle)
+  void onArrival((arrival) =>
+    track(arrival.id, 'receive', `${arrival.name} from ${arrival.from}`, arrival.size, `${arrival.from} is sending`),
+  )
 }

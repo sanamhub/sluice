@@ -2,7 +2,8 @@
   import { onMount } from 'svelte'
   import { getCurrentWebview } from '@tauri-apps/api/webview'
   import { open } from '@tauri-apps/plugin-dialog'
-  import { send, failure, type Ready } from '../lib/api'
+  import { deliver, send, failure, type Ready } from '../lib/api'
+  import { paired, refresh } from '../lib/devices.svelte'
   import { track } from '../lib/transfers.svelte'
   import TicketCard from './TicketCard.svelte'
 
@@ -10,6 +11,10 @@
   let preparing = $state<string[] | null>(null)
   let ready = $state<Ready | null>(null)
   let error = $state<string | null>(null)
+  /** Empty for a link anyone can use; otherwise the id of a computer this app sends to. */
+  let to = $state('')
+  let sentTo = $state<string | null>(null)
+  const target = $derived(paired.targets.find((t) => t.id === to) ?? null)
 
   function label(paths: string[]) {
     const name = paths[0].split(/[\\/]/).pop() ?? paths[0]
@@ -20,11 +25,18 @@
     if (paths.length === 0 || preparing) return
     error = null
     ready = null
+    sentTo = null
     preparing = paths
     try {
-      const result = await send(paths)
-      track(result.id, 'send', label(paths))
-      ready = result
+      if (target) {
+        const id = await deliver(paths, target.id)
+        track(id, 'send', `${label(paths)} to ${target.name}`, 0, `Waiting for ${target.name} to connect`)
+        sentTo = target.name
+      } else {
+        const result = await send(paths)
+        track(result.id, 'send', label(paths))
+        ready = result
+      }
     } catch (e) {
       error = failure(e).message
     } finally {
@@ -39,6 +51,7 @@
   }
 
   onMount(() => {
+    void refresh()
     const unlisten = getCurrentWebview().onDragDropEvent((event) => {
       const kind = event.payload.type
       if (kind === 'enter' || kind === 'over') over = true
@@ -67,10 +80,24 @@
       <p class="hint">Every block is fingerprinted once, so the receiver can verify it.</p>
     {:else}
       <p class="lead">Drop files or a folder here</p>
+      {#if paired.targets.length > 0}
+        <label class="to">
+          <span>Send to</span>
+          <select bind:value={to}>
+            <option value="">Anyone with the link</option>
+            {#each paired.targets as t (t.id)}
+              <option value={t.id}>{t.name}</option>
+            {/each}
+          </select>
+        </label>
+      {/if}
       <div class="actions">
         <button class="gate" onclick={() => pick(false)}>Choose files</button>
         <button class="quiet" onclick={() => pick(true)}>Choose a folder</button>
       </div>
+    {/if}
+    {#if sentTo}
+      <p class="hint" role="status">{sentTo} accepted it. Progress is under Transfers.</p>
     {/if}
     {#if error}
       <p class="error" role="alert">{error}</p>
@@ -136,6 +163,21 @@
     flex-wrap: wrap;
     justify-content: center;
     gap: var(--space-1);
+  }
+  .to {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    color: var(--mist);
+    font-size: var(--step--1);
+  }
+  .to select {
+    padding: 0.35rem 0.6rem;
+    border: 1px solid var(--line-strong);
+    border-radius: var(--radius-s);
+    background: var(--basin-deep);
+    color: var(--ink);
+    font-size: var(--step-0);
   }
   .error {
     margin: 0;

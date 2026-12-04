@@ -106,7 +106,7 @@ Work that needs no new engine feature, done while 1.1 is built:
   the engine in the same process. Opening the app is the whole setup: no terminal, no `sluice ui`, no
   separate daemon to start. It stays in the tray while a transfer runs, opens `sluice://` and
   share links, ships the `sluice` command, and adds `sluice mcp` to Claude Desktop with one button.
-  Receiving from paired devices in the tray (ADR 0039) is next.
+  Paired devices (ADR 0039) send to it while it sits in the tray, and it sends to theirs.
 - **Installers that a beginner can open.** No signing certificate is bought:
   - Windows: the Microsoft Store, where the store signs the package, and `winget`.
   - macOS: a `.dmg` signed ad hoc and not notarized, with the "Open Anyway" steps on the download
