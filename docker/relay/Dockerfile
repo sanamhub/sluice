@@ -23,6 +23,9 @@ RUN cargo install --path /src/docker/guard --locked --root /out
 COPY crates/sluice-meet/Cargo.toml /src/crates/sluice-meet/
 COPY crates/sluice-meet/words.txt /src/crates/sluice-meet/
 COPY crates/sluice-meet/src /src/crates/sluice-meet/src
+# The hybrid key exchange the relay's TLS prefers (ADR 0044), a path dependency in the same way.
+COPY crates/sluice-pq/Cargo.toml /src/crates/sluice-pq/
+COPY crates/sluice-pq/src /src/crates/sluice-pq/src
 
 # The relay workspace, with its own lock. The tests are not copied: the image builds the binary.
 COPY docker/relay-server/Cargo.toml docker/relay-server/Cargo.lock /src/docker/relay-server/

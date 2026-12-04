@@ -22,16 +22,11 @@ crate-type = ["cdylib", "rlib"]
 [dependencies]
 iroh = { version = "1.6", default-features = false, features = ["tls-ring"] }
 iroh-blobs = { version = "0.105.0", default-features = false }
-# The post-quantum half of the hybrid key exchange. Pure Rust and `no_std`-capable, so it builds for
-# the target where `aws-lc-rs` has no build; `ring` supplies the classical half. `zeroize` wipes a
-# decapsulation key when it drops.
-ml-kem = { version = "0.3.4", default-features = false, features = ["alloc", "zeroize"] }
-# The provider the hybrid group joins, and the group's name. `ring`'s `wasm32_unknown_unknown_js`
-# feature is what gives it an entropy source in a tab: without it there is a provider and no random.
-rustls = { version = "0.23.46", default-features = false, features = ["std", "ring"] }
+# The hybrid group, `ring` plus RustCrypto's ML-KEM-768, shared with the relay image.
+sluice-pq = { path = "../sluice-pq" }
+# `ring`'s `wasm32_unknown_unknown_js` feature is what gives it an entropy source in a tab: without it
+# there is a provider and no random. The group itself is in `sluice-pq`.
 ring = { version = "0.17.14", features = ["wasm32_unknown_unknown_js"] }
-# The generator trait `ml-kem` takes, which `ring`'s entropy is wrapped in.
-rand_core = "0.10"
 # The timeout a fetch waits for its relay, which is the same one the native build uses and works on
 # the target as well as on the host.
 n0-future.workspace = true

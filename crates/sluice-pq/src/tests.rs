@@ -43,3 +43,17 @@ fn the_provider_offers_the_hybrid_alone() {
     let groups: Vec<_> = provider.kx_groups.iter().map(|g| g.name()).collect();
     assert_eq!(groups, [NamedGroup::X25519MLKEM768]);
 }
+
+/// The relay's provider puts the hybrid first and keeps `ring`'s groups after it, so a client that
+/// offers the hybrid gets it and one that cannot still connects.
+#[test]
+fn the_relay_prefers_the_hybrid_and_keeps_the_classical_groups() {
+    let provider = super::preferring(Probe::new());
+    let groups: Vec<_> = provider.kx_groups.iter().map(|g| g.name()).collect();
+    assert_eq!(groups[0], NamedGroup::X25519MLKEM768);
+    assert!(groups.contains(&NamedGroup::X25519));
+    assert_eq!(
+        groups.len(),
+        1 + rustls::crypto::ring::default_provider().kx_groups.len()
+    );
+}

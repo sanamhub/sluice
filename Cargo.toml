@@ -9,6 +9,7 @@ members = [
   "crates/sluice-delta",
   "crates/sluice-mount",
   "crates/sluice-wasm",
+  "crates/sluice-pq",
   "sdk/sluice-embed",
   "sdk/sluice-ffi",
   "sdk/sluice-uniffi",

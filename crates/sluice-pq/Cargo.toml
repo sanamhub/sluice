@@ -1,0 +1,33 @@
+[package]
+name = "sluice-pq"
+version = "0.1.1"
+edition = "2024"
+rust-version = "1.91"
+license = "Apache-2.0 OR MIT"
+description = "X25519MLKEM768 for rustls's ring provider, from RustCrypto's ml-kem: the browser build and the relay's TLS"
+homepage = "https://github.com/sanamhub/sluice"
+repository = "https://github.com/sanamhub/sluice"
+publish = false
+
+# Not a default member of the workspace: its `ring` feature of rustls would join the native build,
+# which passes `aws-lc-rs` explicitly and has its own hybrid group there. The browser build and the
+# relay image, which run on `ring`, are the two users (ADR 0040, ADR 0044). The versions are written
+# out rather than inherited, so the relay's own workspace can depend on this folder alone.
+[dependencies]
+# The post-quantum half. Pure Rust and `no_std`-capable, so it builds for wasm32 where `aws-lc-rs`
+# has no build. `zeroize` wipes a decapsulation key when it drops.
+ml-kem = { version = "0.3.4", default-features = false, features = ["alloc", "zeroize"] }
+rustls = { version = "0.23.46", default-features = false, features = ["std", "ring"] }
+ring = "0.17.14"
+# The generator trait `ml-kem` takes, which `ring`'s entropy is wrapped in.
+rand_core = "0.10"
+
+[lints.rust]
+unsafe_code = "forbid"
+missing_docs = "deny"
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }
+
+[package.metadata.dist]
+dist = false

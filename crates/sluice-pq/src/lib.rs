@@ -1,10 +1,20 @@
-//! `X25519MLKEM768` for the wasm build, and the probe that says which group a handshake agreed on.
+//! `X25519MLKEM768` for rustls's `ring` provider, and the probe that says which group a handshake
+//! agreed on.
 //!
-//! `ring` has no ML-KEM group, and a native peer refuses a connection that is not post-quantum
-//! (`SPEC.md` section 3, ADR 0018). This module gives the tab the hybrid group: RustCrypto's
-//! `ml-kem` 0.3 supplies ML-KEM-768, `ring` supplies X25519, and the two shares and the two secrets
-//! are concatenated in the order rustls uses for the same group. A tab offers this group and
-//! nothing else, so it can never agree on a classical exchange (ADR 0040).
+//! `ring` has no ML-KEM group. This crate adds the hybrid: RustCrypto's `ml-kem` 0.3 supplies
+//! ML-KEM-768, `ring` supplies X25519, and the two shares and the two secrets are concatenated in the
+//! order rustls uses for the same group. Two builds run on `ring` and use it:
+//!
+//! - The browser build offers this group and nothing else, so a tab can never agree on a classical
+//!   exchange, and passes the rule a native peer applies (`SPEC.md` section 3, ADR 0040):
+//!   [`provider`].
+//! - The relay image's HTTPS prefers it and still accepts a client that cannot do it, so the TLS that
+//!   carries a client's endpoint id to the relay is post-quantum whenever the client can be
+//!   (ADR 0044): [`preferring`].
+//!
+//! It stays a hybrid on purpose. The December 2026 results on structured lattices lowered long-term
+//! confidence in ML-KEM without breaking it; a secret that needs both halves is still X25519's at
+//! worst.
 //!
 //! The combiner is rustls's own, copied from
 //! `rustls-0.23.46/src/crypto/aws_lc_rs/pq/hybrid.rs` (Apache-2.0 OR ISC OR MIT): that module is
@@ -14,7 +24,7 @@
 //! ML-KEM-768 ciphertext (1088) then an X25519 public key (32), and the secret is the ML-KEM secret
 //! (32) then the X25519 secret (32).
 //!
-//! The spike that measured it is draft PR #25: the handshake costs 2 to 4 ms more than `X25519` in
+//! The spike that measured it in a browser is draft PR #25: the handshake costs 2 to 4 ms more than `X25519` in
 //! Chrome, Firefox and Node, the transfer rate is the same, and the module grows by 22 KB brotli.
 
 use std::sync::Arc;
@@ -124,6 +134,18 @@ pub fn provider_with(probe: &'static Probe) -> Arc<CryptoProvider> {
 pub fn provider() -> Arc<CryptoProvider> {
     static PROVIDER: std::sync::OnceLock<Arc<CryptoProvider>> = std::sync::OnceLock::new();
     Arc::clone(PROVIDER.get_or_init(|| provider_with(Probe::tab())))
+}
+
+/// `ring`'s provider with `X25519MLKEM768` first and `ring`'s own groups after it, recording into
+/// `probe`. A server picks the first group a client offers that is on this list, so every client
+/// that can do the hybrid gets it, and one that cannot still connects.
+pub fn preferring(probe: &'static Probe) -> Arc<CryptoProvider> {
+    let base = rustls::crypto::ring::default_provider();
+    let classical = rustls::crypto::ring::kx_group::X25519;
+    let hybrid: &'static dyn SupportedKxGroup = Box::leak(Box::new(Hybrid { classical, probe }));
+    let mut kx_groups = vec![hybrid];
+    kx_groups.extend(base.kx_groups.iter().map(|group| wrap(*group, probe)));
+    Arc::new(CryptoProvider { kx_groups, ..base })
 }
 
 /// A group with a probe behind it.

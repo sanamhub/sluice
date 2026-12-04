@@ -231,10 +231,15 @@ fn load_tls(config: &crate::config::Tls) -> Result<Arc<rustls::ServerConfig>> {
         .with_context(|| format!("cannot read {}", cert_path.display()))?;
     let key: PrivateKeyDer<'static> = PrivateKeyDer::from_pem_file(&key_path)
         .with_context(|| format!("cannot read {}", key_path.display()))?;
-    let provider = Arc::new(rustls::crypto::ring::default_provider());
+    // X25519MLKEM768 first, then `ring`'s own groups: a client that can do the hybrid gets it, so
+    // the endpoint id it presents to the relay is not exposed to a later quantum adversary, and one
+    // that cannot still connects (ADR 0044).
+    let provider = sluice_pq::preferring(sluice_pq::Probe::new());
     let server = rustls::ServerConfig::builder_with_provider(provider)
-        .with_safe_default_protocol_versions()
-        .context("the TLS provider has no safe protocol versions")?
+        // TLS 1.3 only, as the NSA's December 2026 advisory asks: the hybrid group needs it anyway,
+        // and every iroh client and browser speaks it.
+        .with_protocol_versions(&[&rustls::version::TLS13])
+        .context("the TLS provider cannot do TLS 1.3")?
         .with_no_client_auth()
         .with_single_cert(certs, key)
         .context("the certificate and key do not make a server config")?;
