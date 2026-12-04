@@ -1,0 +1,10 @@
+{
+  "name": "sluice-control-client-example",
+  "private": true,
+  "type": "module",
+  "description": "A Node client for a running Sluice daemon, generated from proto/sluice/v1 at load time",
+  "dependencies": {
+    "@grpc/grpc-js": "1.14.7",
+    "@grpc/proto-loader": "0.8.1"
+  }
+}

@@ -50,3 +50,6 @@ app/src-tauri/gen/
 app/src-tauri/binaries/
 sdk/dotnet/**/bin/
 sdk/dotnet/**/obj/
+
+# Generated from proto/sluice/v1 by grpcio-tools (sdk/clients/README.md).
+/sdk/clients/python/sluice/
