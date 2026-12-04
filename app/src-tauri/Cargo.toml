@@ -2,7 +2,7 @@
 name = "sluice-app"
 version = "0.1.1"
 edition = "2024"
-rust-version = "1.91"
+rust-version = "1.94"
 license = "Apache-2.0 OR MIT"
 description = "The Sluice desktop app: send and receive files with no terminal"
 repository = "https://github.com/sanamhub/sluice"
