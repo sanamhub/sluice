@@ -16,12 +16,14 @@ fn rules(text: &str) -> Vec<String> {
 }
 
 #[test]
-fn the_relay_build_lets_in_the_meeting_place_and_both_workspaces() {
+fn the_relay_build_lets_in_the_meeting_place_the_hybrid_group_and_both_workspaces() {
     let image = rules(&read(&relay_dir().join("Dockerfile.dockerignore")));
     assert_eq!(image.first().map(String::as_str), Some("*"), "an allowlist");
     for needed in [
         "!crates/sluice-meet/Cargo.toml",
         "!crates/sluice-meet/src",
+        "!crates/sluice-pq/Cargo.toml",
+        "!crates/sluice-pq/src",
         "!docker/guard/Cargo.toml",
         "!docker/guard/src",
         "!docker/relay-server/Cargo.toml",
@@ -101,6 +103,8 @@ fn each_dockerfile_copies_only_what_the_image_needs() {
         "COPY crates/sluice-meet/Cargo.toml /src/crates/sluice-meet/",
         "COPY crates/sluice-meet/words.txt /src/crates/sluice-meet/",
         "COPY crates/sluice-meet/src /src/crates/sluice-meet/src",
+        "COPY crates/sluice-pq/Cargo.toml /src/crates/sluice-pq/",
+        "COPY crates/sluice-pq/src /src/crates/sluice-pq/src",
         "COPY docker/relay-server/Cargo.toml docker/relay-server/Cargo.lock /src/docker/relay-server/",
         "COPY docker/relay-server/src /src/docker/relay-server/src",
         "COPY --from=build /out/release/sluice-relay /usr/local/bin/sluice-relay",
