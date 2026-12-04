@@ -16,6 +16,7 @@ use sluice_embed::{Client, ClientConfig, ReceiveConfig, SendConfig, Transfer};
 use tauri::{AppHandle, Emitter, Manager, State};
 
 mod settings;
+mod shell;
 
 use settings::Settings;
 
@@ -52,11 +53,13 @@ fn bug(message: impl ToString) -> Failure {
     }
 }
 
-/// A send that is ready: its id for events and cancel, its ticket, and the ticket as a QR code.
+/// A send that is ready: its id for events and cancel, its ticket, the link that opens it, and the
+/// link as a QR code, so a phone's camera lands on the receive page.
 #[derive(Serialize)]
 struct Ready {
     id: u64,
     ticket: String,
+    link: String,
     qr: String,
 }
 
@@ -64,9 +67,19 @@ struct Ready {
 #[derive(Clone, Serialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 enum Report {
-    Event { id: u64, event: serde_json::Value },
-    Ended { id: u64, outcome: serde_json::Value },
-    Failed { id: u64, kind: String, message: String },
+    Event {
+        id: u64,
+        event: serde_json::Value,
+    },
+    Ended {
+        id: u64,
+        outcome: serde_json::Value,
+    },
+    Failed {
+        id: u64,
+        kind: String,
+        message: String,
+    },
 }
 
 fn client_for(settings: &Settings) -> Result<Client, sluice_embed::Error> {
@@ -100,7 +113,11 @@ fn watch(app: AppHandle, id: u64, transfer: Arc<Transfer>) {
         };
         let _ = app.emit("transfer", report);
         if let Some(state) = app.try_state::<App>() {
-            state.transfers.lock().unwrap_or_else(|e| e.into_inner()).remove(&id);
+            state
+                .transfers
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .remove(&id);
         }
     });
 }
@@ -118,24 +135,44 @@ fn register(app: &AppHandle, state: &App, transfer: Transfer) -> (u64, Arc<Trans
 }
 
 fn current(state: &App) -> Arc<Client> {
-    state.client.lock().unwrap_or_else(|e| e.into_inner()).clone()
+    state
+        .client
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .clone()
 }
 
 #[tauri::command]
 async fn send(app: AppHandle, state: State<'_, App>, paths: Vec<String>) -> Result<Ready, Failure> {
     let client = current(&state);
-    let keep = state.settings.lock().unwrap_or_else(|e| e.into_inner()).keep;
+    let keep = state
+        .settings
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .keep;
     // Preparing reads and hashes every file, so it runs off the window's thread.
     let transfer = tauri::async_runtime::spawn_blocking(move || {
         let paths: Vec<PathBuf> = paths.into_iter().map(Into::into).collect();
-        client.send(&paths, &SendConfig { keep, expires_in: None })
+        client.send(
+            &paths,
+            &SendConfig {
+                keep,
+                expires_in: None,
+            },
+        )
     })
     .await
     .map_err(bug)??;
     let ticket = transfer.ticket().unwrap_or_default().to_string();
-    let qr = qr_svg(&ticket);
+    let link = format!("{}{ticket}", shell::SHARE_PAGE);
+    let qr = qr_svg(&link);
     let (id, _) = register(&app, &state, transfer);
-    Ok(Ready { id, ticket, qr })
+    Ok(Ready {
+        id,
+        ticket,
+        link,
+        qr,
+    })
 }
 
 #[derive(Deserialize)]
@@ -152,7 +189,11 @@ async fn receive(
 ) -> Result<u64, Failure> {
     let out = match request.out {
         Some(out) => PathBuf::from(out),
-        None => state.settings.lock().unwrap_or_else(|e| e.into_inner()).inbox(),
+        None => state
+            .settings
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .inbox(),
     };
     let transfer = current(&state).receive(
         &request.ticket,
@@ -177,14 +218,29 @@ async fn inspect(state: State<'_, App>, ticket: String) -> Result<serde_json::Va
 
 #[tauri::command]
 fn cancel(state: State<'_, App>, id: u64) {
-    if let Some(transfer) = state.transfers.lock().unwrap_or_else(|e| e.into_inner()).get(&id) {
+    if let Some(transfer) = state
+        .transfers
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .get(&id)
+    {
         transfer.cancel();
     }
 }
 
+/// The ticket a link opened the app with, once: the window asks when it loads.
+#[tauri::command]
+fn take_opened_ticket(pending: State<'_, shell::Pending>) -> Option<String> {
+    pending.0.lock().unwrap_or_else(|e| e.into_inner()).take()
+}
+
 #[tauri::command]
 fn get_settings(state: State<'_, App>) -> Settings {
-    state.settings.lock().unwrap_or_else(|e| e.into_inner()).clone()
+    state
+        .settings
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .clone()
 }
 
 #[tauri::command]
@@ -197,7 +253,7 @@ fn set_settings(app: AppHandle, state: State<'_, App>, settings: Settings) -> Re
     Ok(())
 }
 
-/// The ticket as an SVG QR code, drawn with the window's ink colour so it follows the theme.
+/// Text as an SVG QR code, drawn with the window's ink colour so it follows the theme.
 fn qr_svg(text: &str) -> String {
     use qrcodegen::{QrCode, QrCodeEcc};
     let Ok(code) = QrCode::encode_text(text, QrCodeEcc::Medium) else {
@@ -215,13 +271,20 @@ fn qr_svg(text: &str) -> String {
     }
     let full = size + border * 2;
     format!(
-        r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {full} {full}" shape-rendering="crispEdges" role="img" aria-label="QR code of the ticket"><path d="{path}" fill="currentColor"/></svg>"#
+        r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {full} {full}" shape-rendering="crispEdges" role="img" aria-label="QR code of the link"><path d="{path}" fill="currentColor"/></svg>"#
     )
 }
 
 /// Builds and runs the app.
 pub fn run() {
     tauri::Builder::default()
+        // A second launch, from a link or a double click, hands its link to this one and exits.
+        .plugin(tauri_plugin_single_instance::init(|app, args, _| {
+            let urls: Vec<_> = args.iter().filter_map(|a| a.parse().ok()).collect();
+            shell::open_links(app, &urls);
+            shell::show(app);
+        }))
+        .plugin(tauri_plugin_deep_link::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
         .setup(|app| {
@@ -233,13 +296,36 @@ pub fn run() {
                 next: AtomicU64::new(1),
                 settings: Mutex::new(settings),
             });
+            app.manage(shell::Pending::default());
+            shell::tray(app.handle())?;
+            use tauri_plugin_deep_link::DeepLinkExt;
+            // Installed builds register `sluice://` themselves; a development run registers it here.
+            #[cfg(any(windows, target_os = "linux"))]
+            let _ = app.deep_link().register_all();
+            if let Ok(Some(urls)) = app.deep_link().get_current() {
+                shell::open_links(app.handle(), &urls);
+            }
+            let handle = app.handle().clone();
+            app.deep_link()
+                .on_open_url(move |event| shell::open_links(&handle, &event.urls()));
             Ok(())
+        })
+        .on_window_event(|window, event| {
+            let busy = window.try_state::<App>().is_some_and(|state| {
+                !state
+                    .transfers
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner())
+                    .is_empty()
+            });
+            shell::on_window_event(window, event, busy);
         })
         .invoke_handler(tauri::generate_handler![
             send,
             receive,
             inspect,
             cancel,
+            take_opened_ticket,
             get_settings,
             set_settings
         ])

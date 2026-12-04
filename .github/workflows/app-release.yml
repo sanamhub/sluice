@@ -1,0 +1,79 @@
+name: app-release
+
+# The desktop app's installers, as a draft GitHub release a maintainer reviews and publishes
+# (docs/runbooks/releasing-the-app.md). A tag `app-v<version>` builds them; so does a manual run,
+# which needs the tag to exist. No signing certificate is bought (docs/roadmap.md, 1.2): the macOS
+# app is signed ad hoc, the Windows installers are unsigned, and the Microsoft Store signs what it
+# lists. The CLI keeps its own release (release.yml, tags `v<version>`).
+on:
+  push:
+    tags:
+      - "app-v[0-9]+.[0-9]+.[0-9]+"
+      - "app-v[0-9]+.[0-9]+.[0-9]+-*"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: app-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  installers:
+    permissions:
+      contents: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            args: ""
+          - os: macos-latest
+            args: "--target aarch64-apple-darwin"
+            targets: aarch64-apple-darwin
+          - os: macos-latest
+            args: "--target x86_64-apple-darwin"
+            targets: x86_64-apple-darwin
+          # The oldest Ubuntu the runners carry, so the AppImage and .deb run on older systems.
+          - os: ubuntu-22.04
+            args: ""
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install the webview packages
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
+      - run: rustup toolchain install --profile minimal
+      - if: matrix.targets
+        run: rustup target add ${{ matrix.targets }}
+      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
+        with:
+          workspaces: app/src-tauri
+          key: ${{ matrix.targets }}
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - working-directory: app
+        run: npm ci
+      - uses: tauri-apps/tauri-action@1deb371b0cd8bd54025b384f1cd735e725c4060f # v1.0.0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          projectPath: app
+          tagName: app-v__VERSION__
+          releaseName: "Sluice app __VERSION__"
+          releaseBody: >-
+            The desktop app. Windows: the .msi or the -setup.exe. macOS: the .dmg; the app is not
+            notarized, so the first open needs System Settings, Privacy & Security, Open Anyway.
+            Linux: the .AppImage or the .deb.
+          releaseDraft: true
+          prerelease: false
+          args: ${{ matrix.args }}

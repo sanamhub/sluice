@@ -1,0 +1,85 @@
+---
+// The page a shared link opens: https://sluicedrop.com/r#<ticket>. The ticket rides in the
+// fragment, which a browser never sends to a server, so this page is the same static file for
+// every link and the host never learns what was shared. The script reads the fragment and offers
+// the app, the command, and the download; without script the page says how to do it by hand.
+import { RELEASES } from "../data/links";
+import Base from "../layouts/Base.astro";
+---
+
+<Base
+    title="Sluice: someone sent you files"
+    description="Open the files someone sent you with Sluice."
+    noindex
+>
+    <section class="section notfound receive" aria-labelledby="receive-title">
+        <div class="wrap notfound-inner">
+            <h1 id="receive-title">Someone sent you files with Sluice.</h1>
+            <p class="lede" data-state="intro">
+                They go straight from their computer to yours, and every block is checked against
+                this link before it is saved.
+            </p>
+            <p class="lede" data-state="missing" hidden>
+                This link has no ticket in it. Ask the sender to copy the link again.
+            </p>
+
+            <div class="actions" data-state="ready" hidden>
+                <a class="button primary" data-open href="sluice://receive">Open in Sluice</a>
+                <a class="button" href={RELEASES}>Get the app</a>
+            </div>
+
+            <div class="receive-cli" data-state="ready" hidden>
+                <p>Or in a terminal, with the <code>sluice</code> command installed:</p>
+                <pre><code data-command>sluice recv</code></pre>
+                <button class="button" type="button" data-copy>Copy the command</button>
+            </div>
+
+            <noscript>
+                <p>
+                    Install Sluice from <a href={RELEASES}>its releases</a>, then paste everything
+                    after the <code>#</code> in this page's address into the app's Receive box.
+                </p>
+            </noscript>
+        </div>
+    </section>
+</Base>
+
+<script>
+    const ticket = decodeURIComponent(location.hash.slice(1)).trim();
+    const valid = /^sluice1[0-9a-z]{20,}$/i.test(ticket);
+    const show = (state: string) =>
+        document.querySelectorAll<HTMLElement>(`[data-state="${state}"]`).forEach((el) => {
+            el.hidden = false;
+        });
+    if (valid) {
+        show("ready");
+        const open = document.querySelector<HTMLAnchorElement>("[data-open]");
+        if (open) open.href = `sluice://receive#${ticket}`;
+        const command = `sluice recv ${ticket}`;
+        const shown = document.querySelector("[data-command]");
+        if (shown) shown.textContent = command;
+        const copy = document.querySelector<HTMLButtonElement>("[data-copy]");
+        copy?.addEventListener("click", async () => {
+            await navigator.clipboard.writeText(command);
+            copy.textContent = "Command copied";
+        });
+    } else {
+        document.querySelector<HTMLElement>('[data-state="intro"]')?.setAttribute("hidden", "");
+        show("missing");
+    }
+</script>
+
+<style>
+    .receive-cli {
+        display: grid;
+        gap: var(--space-1);
+        justify-items: start;
+        max-width: 100%;
+    }
+    .receive-cli pre {
+        max-width: min(100%, 60ch);
+        overflow-x: auto;
+        white-space: pre-wrap;
+        word-break: break-all;
+    }
+</style>

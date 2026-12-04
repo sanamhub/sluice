@@ -31,7 +31,10 @@ impl Default for Settings {
 
 impl Settings {
     fn path(app: &AppHandle) -> Option<PathBuf> {
-        app.path().app_config_dir().ok().map(|d| d.join("settings.json"))
+        app.path()
+            .app_config_dir()
+            .ok()
+            .map(|d| d.join("settings.json"))
     }
 
     /// The saved settings, or the defaults when there are none or they cannot be read.
