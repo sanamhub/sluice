@@ -35,6 +35,9 @@ n0-future.workspace = true
 wasm-bindgen = { workspace = true }
 # The version the lock resolves beside that `wasm-bindgen`, which is what an async export needs.
 wasm-bindgen-futures = "=0.4.79"
+# The page's writer and the bytes handed to it, for the fetch that writes as it goes. The version
+# the lock resolves beside that `wasm-bindgen`.
+js-sys = "0.3.106"
 
 # Runs the loopback test on the host, where the browser transport is not compiled in. The crate
 # itself has no async runtime of its own: a page's promise is the whole of its concurrency. It is

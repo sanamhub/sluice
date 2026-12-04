@@ -152,8 +152,12 @@ That is the whole fix, and it is the difference between a browser that can fetch
 
 - The page is a test page, not the app. The screens, the Svelte 5 UI, the PWA, the service worker,
   the content security policy and the budgets are all unwritten.
-- Receiving writes nothing yet: the 2 MiB sat in the tab's memory. Streaming to disk through the
-  File System Access API or OPFS, resume, and the manifest limits are the next part.
+- The module writes as it goes: `fetch_blob_to(relay, sender, root, size, write)` fetches 8 MiB
+  windows, verifies each against the root, and calls `write(bytes, offset)` in order, awaiting the
+  promise it returns before the next window, so a tab holds one window of a file of any size
+  (ADR 0040 point 4). The CI proof receives 20 MiB in three windows in Chromium and Firefox. What
+  the page's `write` does with them, a `FileSystemWritableFileStream` in Chromium or a service
+  worker's stream elsewhere, is the website's part, with resume and the manifest limits.
 - Sending from a tab is not started.
 - The run above is now a CI check: the `browsers` workflow runs `web/proof/ci.mjs` in Chromium and
   Firefox against a native send and fails unless the bytes match and the key exchange is

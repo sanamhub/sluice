@@ -37,15 +37,18 @@ try {
   line('sequence ' + sequence.length + ' bytes');
   const root = hex(sequence.slice(32));
   line('file root ' + root);
-  // Every block of this one is verified against that root before it arrives here.
-  const file = new Uint8Array(
-    await module.fetch_blob(
-      parts.get('relay'),
-      parts.get('sender'),
-      root,
-      Number(parts.get('size')),
-    ),
-  );
+  // The file is fetched a window at a time and written as it arrives, as a page writing to disk
+  // would (ADR 0040 point 4): each window is verified against that root before it is handed here,
+  // and the module holds one window at most. The page collects them only to hash the whole.
+  const size = Number(parts.get('size'));
+  const file = new Uint8Array(size);
+  let windows = 0;
+  await module.fetch_blob_to(parts.get('relay'), parts.get('sender'), root, size, (bytes, offset) => {
+    file.set(bytes, offset);
+    windows += 1;
+    return new Promise((done) => setTimeout(done, 0));
+  });
+  line('windows ' + windows);
   line(
     'file ' +
       file.length +

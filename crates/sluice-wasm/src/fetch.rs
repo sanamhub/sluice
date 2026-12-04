@@ -6,6 +6,7 @@ use iroh_blobs::{
     protocol::ChunkRangesExt, protocol::GetRequest, store::mem::MemStore,
 };
 use n0_future::time::timeout;
+use std::future::Future;
 
 use crate::{Bad, IDLE_WAIT, RELAY_WAIT};
 
@@ -104,4 +105,112 @@ pub(super) async fn fetch_direct(
         }
     };
     Ok(bytes.to_vec())
+}
+
+/// How many bytes a streaming fetch holds at once: one window is fetched, verified, handed on and
+/// dropped before the next is asked for. 8 MiB is a whole number of the 16 KiB chunk groups a proof
+/// covers, small beside a tab's memory and large beside the proof each window costs.
+pub(crate) const WINDOW: u64 = 8 << 20;
+
+/// Fetches `size` bytes of `hash` a window at a time and hands each window to `sink` in order, with
+/// its offset, once every byte of it is verified against the root. At most one window is held, so a
+/// tab that writes as it goes holds 8 MiB of a file of any size (ADR 0040 point 4).
+///
+/// The last window also asks for the blob's last chunk, which proves its true size: content longer
+/// than the ticket names costs one more chunk and is refused before the sink sees the last window,
+/// and content shorter is refused at the window it runs out in.
+pub(super) async fn fetch_windows<F, Fut>(
+    endpoint: &Endpoint,
+    sender: EndpointId,
+    hash: Hash,
+    size: u64,
+    window: u64,
+    mut sink: F,
+) -> Result<(), Bad>
+where
+    F: FnMut(u64, Vec<u8>) -> Fut,
+    Fut: Future<Output = Result<(), Bad>>,
+{
+    let mut offset = 0u64;
+    while offset < size {
+        let end = offset.saturating_add(window).min(size);
+        let last = end == size;
+        // A store of its own for each window, so the bytes of the last one are gone before the
+        // next arrives.
+        let store = MemStore::new();
+        let mut ranges = ChunkRanges::bytes(offset..end);
+        if last {
+            ranges |= ChunkRanges::last_chunk();
+        }
+        download(endpoint, sender, hash, &store, ranges).await?;
+        if last {
+            let proven = match store.blobs().status(hash).await {
+                Ok(BlobStatus::Complete { size: stored }) => Some(stored),
+                Ok(BlobStatus::Partial { size: stored }) => stored,
+                _ => None,
+            };
+            if proven != Some(size) {
+                return Err(Bad(match proven {
+                    Some(stored) => {
+                        format!("the content is {stored} bytes, and the ticket names {size}")
+                    }
+                    None => "the sender did not prove the content's size".to_string(),
+                }));
+            }
+        }
+        let bytes = store
+            .blobs()
+            .export_ranges(hash, offset..end)
+            .concatenate()
+            .await
+            .map_err(|e| Bad(format!("the fetched bytes cannot be read: {e}")))?;
+        if bytes.len() as u64 != end - offset {
+            return Err(Bad(format!(
+                "the content ends before the {size} bytes the ticket names"
+            )));
+        }
+        sink(offset, bytes).await?;
+        offset = end;
+    }
+    Ok(())
+}
+
+/// Downloads `ranges` of `hash` into `store`, with the same idle rule as a whole fetch: every
+/// attempt has [`IDLE_WAIT`] to make the store grow, and one that did not is the last.
+async fn download(
+    endpoint: &Endpoint,
+    sender: EndpointId,
+    hash: Hash,
+    store: &MemStore,
+    ranges: ChunkRanges,
+) -> Result<(), Bad> {
+    let mut reached = 0u64;
+    loop {
+        let request = GetRequest::blob_ranges(hash, ranges.clone());
+        let peers = Shuffled::new(vec![sender]);
+        match timeout(
+            IDLE_WAIT,
+            store.downloader(endpoint).download(request, peers),
+        )
+        .await
+        {
+            Ok(result) => {
+                return result.map_err(|e| Bad(format!("the fetch stopped: {e}")));
+            }
+            Err(_) => {
+                let stored = match store.blobs().status(hash).await {
+                    Ok(BlobStatus::Partial { size: stored }) => stored.unwrap_or(0),
+                    Ok(BlobStatus::Complete { size: stored }) => stored,
+                    _ => 0,
+                };
+                if stored <= reached {
+                    return Err(Bad(format!(
+                        "the fetch made no progress in {} s",
+                        IDLE_WAIT.as_secs()
+                    )));
+                }
+                reached = stored;
+            }
+        }
+    }
 }
