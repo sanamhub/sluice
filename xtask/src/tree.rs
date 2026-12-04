@@ -8,13 +8,12 @@
 
 use std::{collections::BTreeSet, path::Path, process::Command};
 
-/// The files a build writes into the folder it uses as its own: Cargo writes the first two at the
-/// root of a target folder, and a folder that holds build output usually carries a `CACHEDIR.TAG` so
-/// that a backup tool skips it. None of them is ever a source file.
+/// The files a build writes into its own folder: Cargo's two at a target folder's root, and the
+/// `CACHEDIR.TAG` that tells a backup tool to skip build output. None is ever a source file.
 const BUILD_FILES: [&str; 3] = ["CACHEDIR.TAG", ".rustc_info.json", ".cargo-lock"];
 
 /// Every top-level entry this repository has.
-const TOP_LEVEL: [&str; 35] = [
+const TOP_LEVEL: [&str; 36] = [
     ".cargo",
     ".config",
     ".dockerignore",
@@ -32,6 +31,7 @@ const TOP_LEVEL: [&str; 35] = [
     "README.md",
     "SECURITY.md",
     "SPEC.md",
+    "app",
     "assets",
     "bench",
     "buf.yaml",

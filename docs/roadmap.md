@@ -101,7 +101,8 @@ Work that needs no new engine feature, done while 1.1 is built:
 
 ## 1.2: for everyone
 
-- **The desktop app.** Tauri, on the Svelte UI of ADR 0009 that the daemon's page already uses, with
+- **The desktop app.** A first version is in `app/`: send by dropping files, receive by pasting a
+  ticket, progress, direct or relayed, and settings for the relay and the folder. Tauri, on the Svelte UI of ADR 0009 that the daemon's page already uses, with
   the engine in the same process. Opening the app is the whole setup: no terminal, no `sluice ui`, no
   separate daemon to start. It stays in the tray to receive from paired devices (ADR 0039), and it
   can add `sluice mcp` to a local AI assistant with one button.
