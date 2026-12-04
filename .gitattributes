@@ -1,4 +1,4 @@
 * text=auto eol=lf
-# Built from app/src by `npm run build:daemon`; the source is what a review reads.
+# Built from app/src by `bun run build:daemon`; the source is what a review reads.
 crates/sluice-cli/ui/app.js linguist-generated=true -diff
 crates/sluice-cli/ui/app.css linguist-generated=true -diff

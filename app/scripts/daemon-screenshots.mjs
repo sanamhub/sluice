@@ -1,7 +1,7 @@
 // Renders the daemon's page (`sluice daemon --ui`) from its built files in Chromium, light and
 // dark, with the daemon's JSON API answered by sample data, for the same review as the app's.
 //
-//   npm run build:daemon && node scripts/daemon-screenshots.mjs [out-dir]
+//   bun run build:daemon && bun scripts/daemon-screenshots.mjs [out-dir]
 
 import { mkdirSync, readFileSync } from 'node:fs'
 import { createServer } from 'node:http'

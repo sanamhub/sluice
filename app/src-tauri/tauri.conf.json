@@ -4,9 +4,9 @@
   "version": "0.1.1",
   "identifier": "dev.sluice.app",
   "build": {
-    "beforeDevCommand": "node scripts/sidecar.mjs && npm run dev",
+    "beforeDevCommand": "bun scripts/sidecar.mjs && bun run dev",
     "devUrl": "http://localhost:5174",
-    "beforeBuildCommand": "node scripts/sidecar.mjs && npm run build",
+    "beforeBuildCommand": "bun scripts/sidecar.mjs && bun run build",
     "frontendDist": "../dist"
   },
   "app": {

@@ -1,7 +1,7 @@
-// Drive a running Sluice daemon from Node, with a client generated at load time from
+// Drive a running Sluice daemon from JavaScript under Bun, with a client generated at load time from
 // proto/sluice/v1 by @grpc/proto-loader. With `sluice daemon --root <folder>` running:
 //
-//   npm ci --prefix sdk/clients/node && node sdk/clients/node/sluice-client.mjs
+//   bun install --cwd sdk/clients/js && bun sdk/clients/js/sluice-client.mjs
 //
 // The daemon listens on a Unix socket in its home, `$SLUICE_HOME/run/control.sock`, in a folder only
 // this user can open (ADR 0037). gRPC's `unix:` target dials it; nothing listens on a TCP port.

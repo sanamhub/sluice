@@ -40,32 +40,30 @@ jobs:
           workspaces: |
             .
             app/src-tauri
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
-          node-version: "24"
-          cache: npm
-          cache-dependency-path: app/package-lock.json
+          bun-version: "1.4.5"
       - working-directory: app
-        run: npm ci
+        run: bun install --frozen-lockfile
       - working-directory: app
-        run: npm run check
+        run: bun run check
       - working-directory: app
-        run: npm run build
+        run: bun run build
       # The daemon's page is built from the same source into the CLI's crate, and committed so the
-      # CLI builds without Node. A change to the source that was not rebuilt fails here.
+      # CLI builds without Bun. A change to the source that was not rebuilt fails here.
       - name: The daemon's page matches its source
         if: runner.os == 'Linux'
         working-directory: app
         run: |
-          npm run build:daemon
+          bun run build:daemon
           git diff --exit-code -- ../crates/sluice-cli/ui
       # The app bundles the sluice command, and Tauri's build script needs it before clippy runs.
       - working-directory: app
-        run: node scripts/sidecar.mjs
+        run: bun scripts/sidecar.mjs
         env:
           TAURI_ENV_DEBUG: "true"
       - working-directory: app/src-tauri
         run: cargo clippy --locked --all-targets -- -D warnings
       # The installers are built by the release workflow; this proves the bundle step works here.
       - working-directory: app
-        run: npx tauri build --debug --no-bundle
+        run: bunx tauri build --debug --no-bundle

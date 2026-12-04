@@ -8,7 +8,7 @@ already running, over a socket or pipe only its user can open. Nothing listens o
 | Language | How the client is made | Example |
 |---|---|---|
 | Python | `grpcio-tools` generates stubs from the schema | `python/sluice_client.py` |
-| Node | `@grpc/proto-loader` reads the schema at load time | `node/sluice-client.mjs` |
+| JavaScript (Bun) | `@grpc/proto-loader` reads the schema at load time | `js/sluice-client.mjs` |
 | Any other | `buf generate` or `protoc` with the language's gRPC plugin | Dial `unix:$SLUICE_HOME/run/control.sock` |
 
 Both examples call `Version`, `ListRoots` and `ListJobs` and print one JSON line. The `clients`
@@ -23,12 +23,12 @@ python -m grpc_tools.protoc -I proto --python_out=sdk/clients/python \
     --grpc_python_out=sdk/clients/python proto/sluice/v1/control.proto
 python sdk/clients/python/sluice_client.py
 
-npm ci --prefix sdk/clients/node
-node sdk/clients/node/sluice-client.mjs
+bun install --cwd sdk/clients/js
+bun sdk/clients/js/sluice-client.mjs
 ```
 
 The socket is `$SLUICE_HOME/run/control.sock`, or under `sluice`'s data folder when `SLUICE_HOME` is
-unset. On Windows the daemon listens on a named pipe instead, which gRPC's Python and Node clients
+unset. On Windows the daemon listens on a named pipe instead, which gRPC's Python and JavaScript clients
 cannot dial; use the in-process bindings there, or the CLI's `--json` output.
 
 The generated Python files (`sdk/clients/python/sluice/`) are not committed: the schema is the source.

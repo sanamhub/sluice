@@ -80,8 +80,8 @@ rustup target add wasm32-unknown-unknown
 cargo install wasm-bindgen-cli --version 0.2.129 --locked
 cargo xtask wasm-hash
 cd bench/wasm-hash/page
-npm ci
-npm run build
+bun install
+bun run build
 ```
 
 The `wasm-bindgen` CLI version has to equal the crate's. The task reads the crate's version from
@@ -102,7 +102,7 @@ load failure on an old Safari can be traced to a name in that list.
 
 ```
 cd bench/wasm-hash/page
-npm run preview -- --host
+bun run preview --host
 ```
 
 `--host` serves the built page on the LAN. Vite prints a `Network:` URL. Open it on the device, tap
@@ -117,7 +117,7 @@ Run, and keep the tab in the foreground.
 - **Query options.** `?mem_mib=` and `?blob_mib=` set the sizes (defaults 1024 and 256, at most
   4095), `?runs=` sets the counted runs (default 6), and `?autorun=1` starts without the button.
 
-`npm run dev` serves unbuilt modules, so measure with the preview. Close other tabs and applications
+`bun run dev` serves unbuilt modules, so measure with the preview. Close other tabs and applications
 first, and note the power mode. Throughput on a laptop on battery is a different number.
 
 ## Tests
@@ -130,8 +130,8 @@ The page has Playwright tests, in `page/tests/`:
 
 ```
 cd bench/wasm-hash/page
-npx playwright install chromium firefox webkit
-npx playwright test
+bunx playwright install chromium firefox webkit
+bunx playwright test
 ```
 
 Each test runs the page headless at 64 MiB and checks that both builds finish with matching roots,
@@ -142,5 +142,5 @@ Playwright's WebKit is not Safari, and the project is named `webkit-not-safari` 
 numbers from these runs, in CI or here, are not results. The only results are runs on the devices
 ADR 0014 names.
 
-The workflow `.github/workflows/wasm-hash.yml` runs the build, Biome, `npm audit --audit-level=high`
+The workflow `.github/workflows/wasm-hash.yml` runs the build, Biome, `bun audit`
 and these tests, and only for changes under `bench/wasm-hash/`, `xtask/` or the workflow.

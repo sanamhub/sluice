@@ -53,46 +53,44 @@ function readAllowlist() {
 }
 
 function runAudit() {
-  const windows = process.platform === "win32";
-  const command = windows ? (process.env.ComSpec ?? "cmd.exe") : "npm";
-  const args = windows ? ["/d", "/s", "/c", "npm audit --json"] : ["audit", "--json"];
-  const result = spawnSync(command, args, {
+  const result = spawnSync("bun", ["audit", "--json"], {
     cwd: pageDir,
     encoding: "utf8",
-    env: { ...process.env, NO_COLOR: "1", npm_config_update_notifier: "false" },
+    env: { ...process.env, NO_COLOR: "1" },
   });
-  if (result.error) throw new Error(`cannot run npm audit: ${result.error.message}`);
+  if (result.error) throw new Error(`cannot run bun audit: ${result.error.message}`);
   const stdout = (result.stdout ?? "").trim();
   if (stdout === "") {
     const stderr = (result.stderr ?? "").trim();
     throw new Error(
-      `npm audit wrote no JSON (exit ${result.status})${stderr ? `: ${stderr}` : ""}`,
+      `bun audit wrote no JSON (exit ${result.status})${stderr ? `: ${stderr}` : ""}`,
     );
   }
   let report;
   try {
     report = JSON.parse(stdout);
   } catch {
-    throw new Error(`npm audit did not write JSON: ${stdout.slice(0, 200)}`);
+    throw new Error(`bun audit did not write JSON: ${stdout.slice(0, 200)}`);
   }
-  if (report.error) {
-    throw new Error(
-      `npm audit failed: ${report.error.summary ?? report.error.code ?? "unknown error"}`,
-    );
+  if (report === null || typeof report !== "object" || Array.isArray(report)) {
+    throw new Error("bun audit wrote JSON that is not an object of packages");
   }
   return report;
 }
 
+// `bun audit --json` maps each vulnerable package to its advisories, in the registry's bulk
+// advisory form: `{ "<package>": [{ url, severity, title, vulnerable_versions }] }`, and `{}` when
+// nothing is found.
 function advisories(report) {
   const found = new Map();
-  for (const [packageName, vulnerability] of Object.entries(report.vulnerabilities ?? {})) {
-    for (const via of vulnerability.via ?? []) {
+  for (const [packageName, list] of Object.entries(report)) {
+    for (const via of Array.isArray(list) ? list : []) {
       if (typeof via !== "object" || via === null) continue;
       const match = ghsaPattern.exec(via.url ?? "");
       if (!match) {
         if (via.severity === "high" || via.severity === "critical") {
           throw new Error(
-            `npm reported a ${via.severity} advisory for ${packageName} without a GHSA url`,
+            `bun audit reported a ${via.severity} advisory for ${packageName} without a GHSA url`,
           );
         }
         continue;
@@ -101,10 +99,10 @@ function advisories(report) {
       const advisory = {
         id,
         key: id.toLowerCase(),
-        package: via.name ?? packageName,
-        severity: via.severity ?? vulnerability.severity,
+        package: packageName,
+        severity: via.severity,
         title: via.title ?? "(no title)",
-        range: via.range ?? "unknown",
+        range: via.vulnerable_versions ?? "unknown",
       };
       const previous = found.get(advisory.key);
       if (!previous || severityRank[advisory.severity] > severityRank[previous.severity]) {
@@ -122,11 +120,6 @@ function main() {
   const report = runAudit();
   const found = advisories(report);
   const today = new Date().toISOString().slice(0, 10);
-
-  const counts = report.metadata?.vulnerabilities ?? {};
-  if ((counts.high ?? 0) + (counts.critical ?? 0) > 0 && found.size === 0) {
-    throw new Error("npm audit reports high or critical vulnerabilities but no GHSA advisory");
-  }
 
   for (const entry of allowlist) {
     if (entry.recheck_by < today) {

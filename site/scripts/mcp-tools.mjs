@@ -2,7 +2,7 @@
 // agents page cannot describe tools the binary does not have. A test in `crates/sluice-cli` compares
 // the file with the same list, so a change to a tool name or description fails CI until both move.
 //
-//   node scripts/mcp-tools.mjs [--binary path/to/sluice]
+//   bun scripts/mcp-tools.mjs [--binary path/to/sluice]
 //
 // The server speaks JSON-RPC over standard input and output, one message per line.
 

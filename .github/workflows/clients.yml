@@ -1,7 +1,7 @@
 name: clients
 
 # The out-of-process clients of ADR 0017: a daemon on Linux, and a Python client generated from
-# proto/sluice/v1 and a Node one loaded from it, each calling it over the daemon's socket. A change
+# proto/sluice/v1 and a JavaScript one, run by Bun, loaded from it, each calling it over the daemon's socket. A change
 # to the schema, the daemon or the examples that breaks a generated client fails here.
 on:
   push:
@@ -63,16 +63,14 @@ jobs:
             --grpc_python_out=sdk/clients/python proto/sluice/v1/control.proto
           python sdk/clients/python/sluice_client.py | tee python.json
           python -c "import json; d=json.load(open('python.json')); assert d['protocol'] == 1 and d['roots'] == ['shared'], d"
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
-          node-version: "24"
-          cache: npm
-          cache-dependency-path: sdk/clients/node/package-lock.json
-      - name: Node, loaded from the schema
+          bun-version: "1.4.5"
+      - name: JavaScript on Bun, loaded from the schema
         run: |
-          npm ci --prefix sdk/clients/node
-          node sdk/clients/node/sluice-client.mjs | tee node.json
-          node -e "const d=JSON.parse(require('fs').readFileSync('node.json','utf8')); if (d.protocol !== 1 || d.roots.join() !== 'shared') { console.error(d); process.exit(1) }"
+          bun install --frozen-lockfile --cwd sdk/clients/js
+          bun sdk/clients/js/sluice-client.mjs | tee node.json
+          bun -e "const d=JSON.parse(require('fs').readFileSync('node.json','utf8')); if (d.protocol !== 1 || d.roots.join() !== 'shared') { console.error(d); process.exit(1) }"
       - name: The daemon's log
         if: always()
         run: cat "$RUNNER_TEMP/daemon.log"

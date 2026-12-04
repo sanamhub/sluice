@@ -10,8 +10,8 @@ each browser's bytes have the sender's SHA-256 and the page reports `key exchang
 The `browsers` workflow runs it; on a machine with the binaries built and the module in `web/`:
 
 ```sh
-cd web/proof && npm ci && npx playwright install chromium firefox
-SLUICE=<sluice> RELAY=<sluice-relay> node web/proof/ci.mjs   # from the repository root
+cd web/proof && bun install && bunx playwright install chromium firefox
+SLUICE=<sluice> RELAY=<sluice-relay> bun web/proof/ci.mjs   # from the repository root
 ```
 
 The CI run puts the whole ticket in the fragment (`#ticket=...&size=...`) and the tab reads it with
