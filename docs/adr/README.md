@@ -52,4 +52,4 @@ and testable. Consequences include what it costs and what would make us revisit 
 | [0041](0041-short-codes-meet-live-at-the-relay.md) | A short code is a live SPAKE2 meeting at the relay, and a wrong guess burns it | Accepted |
 | [0042](0042-bindings-share-one-rust-facade.md) | Every binding wraps one Rust facade, and values cross as text and JSON | Proposed, changes the layering of 0017 |
 | [0043](0043-mirrors-and-in-place-reads.md) | A receive can fetch from mirrors, and a ticket can be read in place | Proposed |
-| [0044](0044-the-december-2026-lattice-results-and-the-nsa-advisory.md) | Stay hybrid, make the relay's TLS post-quantum, and keep a cryptographic inventory | Proposed |
+| [0044](0044-the-december-2026-lattice-results-and-the-nsa-advisory.md) | Stay hybrid, make the relay's TLS post-quantum, and keep a cryptographic inventory | Accepted |

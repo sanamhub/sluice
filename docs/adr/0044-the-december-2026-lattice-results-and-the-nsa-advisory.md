@@ -1,6 +1,6 @@
 # 0044. Stay hybrid, make the relay's TLS post-quantum, and keep an inventory
 
-**Status:** Proposed **Date:** 2026-12-04 **Relates to:** ADR 0018, ADR 0040, ADR 0041
+**Status:** Accepted **Date:** 2026-12-04 **Approved by:** @sanamhub **Relates to:** ADR 0018, ADR 0040, ADR 0041
 
 ## Context
 
