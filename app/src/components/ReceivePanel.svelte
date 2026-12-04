@@ -97,10 +97,11 @@
     <p class="hint" aria-live="polite">Asking the sender what it offers…</p>
   {:else if offer}
     <div class="offer">
-      <p class="lead">
-        {files.length === 1 ? top[0] : `${files.length} files`}, {size(total)}
+      <p class="lead">{top.length === 1 ? top[0] : `${top.length} items`}</p>
+      <p class="sum">
+        {files.length === 1 ? size(total) : `${files.length} files, ${size(total)}`}
       </p>
-      {#if top.length > 1 || files.length > 1}
+      {#if top.length > 1}
         <ul>
           {#each top.slice(0, 4) as name (name)}<li>{name}</li>{/each}
           {#if top.length > 4}<li class="more">and {top.length - 4} more</li>{/if}
@@ -144,7 +145,7 @@
     padding: 0.6rem 0.75rem;
     border: 1px solid var(--line-strong);
     border-radius: var(--radius-s);
-    background: var(--basin-deep);
+    background: var(--field);
     color: var(--ink);
     font: var(--step--1) / 1.45 var(--mono);
     word-break: break-all;
@@ -153,6 +154,11 @@
     display: grid;
     gap: var(--space-1);
     justify-items: start;
+  }
+  .sum {
+    margin: -0.4rem 0 0;
+    color: var(--mist);
+    font-variant-numeric: tabular-nums;
   }
   .lead {
     margin: 0;
@@ -192,5 +198,11 @@
     background: var(--danger-soft);
     color: var(--danger);
     font-size: var(--step--1);
+  }
+  /* Stacked, a panel is as tall as what it holds: no empty block under the hint. */
+  @media (max-width: 760px) {
+    .lock {
+      min-height: 0;
+    }
   }
 </style>

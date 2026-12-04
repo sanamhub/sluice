@@ -24,6 +24,13 @@ between. It is built for large files, slow links and connections that drop, and 
 before it is written. There is no account, no hosted storage and no telemetry. A transfer goes
 directly when the two machines can reach each other, and through a relay you run when they cannot.
 
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/app-home-busy-wide-dark.png">
+    <img src="docs/screenshots/app-home-busy-wide-light.png" width="720" alt="The Sluice desktop app: a send ready with its link and QR code, and transfers in progress, finished and failed">
+  </picture>
+</p>
+
 ## Three ways in
 
 All three reach the same engine, and none is the main one. Pick the one that matches how you work.

@@ -10,6 +10,21 @@ runs inside the app through `sdk/sluice-embed`, so there is no daemon to start.
 - **Transfers** shows each one filling like a lock, whether it is direct or through a relay, and
   lets you stop it or open the folder it went to.
 
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="../docs/screenshots/app-home-busy-wide-dark.png">
+    <img src="../docs/screenshots/app-home-busy-wide-light.png" width="720" alt="The Sluice window: a send ready with its link and QR code, the receive panel, and transfers in progress, finished and failed">
+  </picture>
+  <br>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="../docs/screenshots/app-devices-invite-wide-dark.png">
+    <img src="../docs/screenshots/app-devices-invite-wide-light.png" width="720" alt="My devices: computers this one sends to, devices that can send here, and a pairing code with its QR code">
+  </picture>
+</p>
+
+The pictures are rendered from the real build with sample data by `npm run screenshots`, which draws
+every screen light and dark at 1180 and 720 pixels into `app/screenshots/` for review.
+
 A first run reaches the other computer through n0's public relays, which pass along encrypted bytes
 they cannot read. Settings switch to direct only, or to your own `sluice-relay`.
 

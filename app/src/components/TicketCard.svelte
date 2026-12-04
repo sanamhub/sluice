@@ -33,9 +33,9 @@
     <div class="actions">
       <button class="gate" onclick={() => copy('link')}>{copied === 'link' ? 'Link copied' : 'Copy link'}</button>
       <button class="quiet" onclick={() => copy('ticket')}>{copied === 'ticket' ? 'Ticket copied' : 'Copy ticket only'}</button>
-      <button class="quiet" onclick={onagain}>Send something else</button>
     </div>
     <p class="hint">{hint}</p>
+    <button class="again" onclick={onagain}>Send something else</button>
   </div>
 </div>
 
@@ -89,6 +89,18 @@
     margin: 0;
     color: var(--mist);
     font-size: var(--step--1);
+  }
+  /* Starting over is a step back, not one of the actions for this send. */
+  .again {
+    justify-self: start;
+    padding: 0.2rem 0;
+    border: 0;
+    background: none;
+    color: var(--water-deep);
+    font-weight: 600;
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+    cursor: pointer;
   }
   @media (max-width: 760px) {
     .card {

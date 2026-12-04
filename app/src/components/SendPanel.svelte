@@ -175,7 +175,7 @@
     padding: 0.35rem 0.6rem;
     border: 1px solid var(--line-strong);
     border-radius: var(--radius-s);
-    background: var(--basin-deep);
+    background: var(--field);
     color: var(--ink);
     font-size: var(--step-0);
   }
@@ -186,5 +186,11 @@
     background: var(--danger-soft);
     color: var(--danger);
     font-size: var(--step--1);
+  }
+  /* Stacked, a panel is as tall as what it holds: no empty block under the hint. */
+  @media (max-width: 760px) {
+    .lock {
+      min-height: 0;
+    }
   }
 </style>

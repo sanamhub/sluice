@@ -114,7 +114,7 @@
     padding: 0.55rem 0.7rem;
     border: 1px solid var(--line-strong);
     border-radius: var(--radius-s);
-    background: var(--basin-deep);
+    background: var(--field);
   }
   textarea {
     resize: vertical;

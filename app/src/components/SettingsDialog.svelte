@@ -154,7 +154,7 @@
     padding: 0.5rem 0.7rem;
     border: 1px solid var(--line-strong);
     border-radius: var(--radius-s);
-    background: var(--basin-deep);
+    background: var(--field);
     font-family: var(--mono);
   }
   .hint,
