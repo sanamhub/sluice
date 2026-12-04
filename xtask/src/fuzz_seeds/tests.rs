@@ -226,7 +226,7 @@ fn the_range_seeds_are_written_here_and_every_one_parses() {
 fn the_relay_config_seeds_are_the_shipped_configs_and_every_iroh_example() {
     let seeds = seeds(Target::RelayConfig, &vectors_dir()).unwrap();
     let files: Vec<String> = seeds.iter().filter_map(|seed| seed.file.clone()).collect();
-    assert_eq!(files.len(), 23, "{files:?}");
+    assert_eq!(files.len(), 24, "{files:?}");
     assert_eq!(
         files[..3],
         [
@@ -238,7 +238,7 @@ fn the_relay_config_seeds_are_the_shipped_configs_and_every_iroh_example() {
     assert!(
         files[3..]
             .iter()
-            .all(|f| f.starts_with("docker/guard/testdata/iroh-relay-1.4.1/")),
+            .all(|f| f.starts_with("docker/guard/testdata/iroh-relay-1.6.0/")),
         "{files:?}"
     );
     let relay = fs::read(vectors_dir().join("../../docker/relay/relay.toml")).unwrap();
