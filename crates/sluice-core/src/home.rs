@@ -327,7 +327,21 @@ fn tests_home() -> PathBuf {
         };
         let exe = env::current_exe().unwrap_or_default();
         let digest = blake3::hash(exe.to_string_lossy().as_bytes()).to_hex();
-        base.join("sluice-tests").join(&digest.as_str()[..16])
+        let home = base.join("sluice-tests").join(&digest.as_str()[..16]);
+        // A test runner starts many processes of one binary at once, and each may be the first to
+        // make this folder. The one that loses is refused because something appeared in the folder
+        // while it made it private, which is the right answer for a person's home and a race here.
+        // Opening it once per process, and again after that refusal, settles it before a test uses
+        // it; any other answer, such as another process holding the lock, means it is made.
+        for _ in 0..40 {
+            match Home::open(&home) {
+                Err(Error::Policy(message)) if message.contains("appeared") => {
+                    std::thread::sleep(std::time::Duration::from_millis(25));
+                }
+                _ => break,
+            }
+        }
+        home
     })
     .clone()
 }
