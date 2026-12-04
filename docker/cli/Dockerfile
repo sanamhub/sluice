@@ -27,6 +27,11 @@ COPY crates/sluice-live/Cargo.toml crates/sluice-live/
 COPY crates/sluice-api/Cargo.toml crates/sluice-api/
 COPY crates/sluice-delta/Cargo.toml crates/sluice-delta/
 COPY crates/sluice-wasm/Cargo.toml crates/sluice-wasm/
+COPY crates/sluice-mount/Cargo.toml crates/sluice-mount/
+COPY sdk/sluice-embed/Cargo.toml sdk/sluice-embed/
+COPY sdk/sluice-ffi/Cargo.toml sdk/sluice-ffi/
+COPY sdk/sluice-uniffi/Cargo.toml sdk/sluice-uniffi/
+COPY sdk/node/Cargo.toml sdk/node/build.rs sdk/node/
 COPY bench/probe/Cargo.toml bench/probe/
 COPY bench/harness/Cargo.toml bench/harness/
 COPY bench/wasm-hash/Cargo.toml bench/wasm-hash/
@@ -42,6 +47,11 @@ COPY crates/sluice-live/src crates/sluice-live/src
 COPY crates/sluice-api/src crates/sluice-api/src
 COPY crates/sluice-delta/src crates/sluice-delta/src
 COPY crates/sluice-wasm/src crates/sluice-wasm/src
+COPY crates/sluice-mount/src crates/sluice-mount/src
+COPY sdk/sluice-embed/src sdk/sluice-embed/src
+COPY sdk/sluice-ffi/src sdk/sluice-ffi/src
+COPY sdk/sluice-uniffi/src sdk/sluice-uniffi/src
+COPY sdk/node/src sdk/node/src
 COPY bench/probe/build.rs bench/probe/
 COPY bench/probe/src bench/probe/src
 COPY bench/harness/src bench/harness/src
