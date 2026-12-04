@@ -1,0 +1,78 @@
+name: clients
+
+# The out-of-process clients of ADR 0017: a daemon on Linux, and a Python client generated from
+# proto/sluice/v1 and a Node one loaded from it, each calling it over the daemon's socket. A change
+# to the schema, the daemon or the examples that breaks a generated client fails here.
+on:
+  push:
+    branches: [main]
+    paths:
+      - proto/**
+      - sdk/clients/**
+      - crates/sluice-api/**
+      - crates/sluice-cli/**
+      - Cargo.lock
+      - .github/workflows/clients.yml
+  pull_request:
+    paths:
+      - proto/**
+      - sdk/clients/**
+      - crates/sluice-api/**
+      - crates/sluice-cli/**
+      - Cargo.lock
+      - .github/workflows/clients.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: clients-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  daemon:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      SLUICE_HOME: ${{ runner.temp }}/home
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install --profile minimal
+      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
+      - run: cargo build --locked -p sluice-cli --bin sluice
+      - name: Start a daemon with one root
+        run: |
+          mkdir -p "$RUNNER_TEMP/shared"
+          nohup target/debug/sluice daemon --root "$RUNNER_TEMP/shared" > "$RUNNER_TEMP/daemon.log" 2>&1 &
+          for _ in $(seq 1 60); do
+            [ -S "$SLUICE_HOME/run/control.sock" ] && exit 0
+            sleep 0.5
+          done
+          cat "$RUNNER_TEMP/daemon.log"
+          exit 1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - name: Python, from generated stubs
+        run: |
+          python -m pip install -r sdk/clients/python/requirements.txt
+          python -m grpc_tools.protoc -I proto --python_out=sdk/clients/python \
+            --grpc_python_out=sdk/clients/python proto/sluice/v1/control.proto
+          python sdk/clients/python/sluice_client.py | tee python.json
+          python -c "import json; d=json.load(open('python.json')); assert d['protocol'] == 1 and d['roots'] == ['shared'], d"
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: sdk/clients/node/package-lock.json
+      - name: Node, loaded from the schema
+        run: |
+          npm ci --prefix sdk/clients/node
+          node sdk/clients/node/sluice-client.mjs | tee node.json
+          node -e "const d=JSON.parse(require('fs').readFileSync('node.json','utf8')); if (d.protocol !== 1 || d.roots.join() !== 'shared') { console.error(d); process.exit(1) }"
+      - name: The daemon's log
+        if: always()
+        run: cat "$RUNNER_TEMP/daemon.log"

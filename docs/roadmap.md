@@ -137,7 +137,8 @@ Work that needs no new engine feature, done while 1.1 is built:
 ## 1.3: reach
 
 - Go and C# bindings over the C ABI: in `sdk/go` and `sdk/dotnet`, each running a transfer in CI.
-  Generated clients for the remaining languages are next.
+  Clients for every other language are generated from `proto/sluice/v1` and drive a running daemon
+  over its socket: `sdk/clients/` has Python and Node examples, run against a daemon in CI.
 - A Helm chart for the relay: in `docker/relay/chart`, linted and rendered in CI.
 
 ## Later, if measurements ask for it
