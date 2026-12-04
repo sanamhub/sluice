@@ -15,6 +15,7 @@ use serde::{Deserialize, Serialize};
 use sluice_embed::{Client, ClientConfig, ReceiveConfig, SendConfig, Transfer};
 use tauri::{AppHandle, Emitter, Manager, State};
 
+mod assistant;
 mod settings;
 mod shell;
 
@@ -228,6 +229,35 @@ fn cancel(state: State<'_, App>, id: u64) {
     }
 }
 
+/// The folder an assistant may work in: the inbox, made if it is not there yet.
+fn assistant_root(state: &App) -> Result<PathBuf, Failure> {
+    let root = state
+        .settings
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .inbox();
+    std::fs::create_dir_all(&root).map_err(bug)?;
+    Ok(root)
+}
+
+/// The command lines that give an assistant Sluice, and whether Claude Desktop has it already.
+#[tauri::command]
+fn assistants(state: State<'_, App>) -> Result<assistant::Assistants, Failure> {
+    Ok(assistant::describe(&assistant_root(&state)?))
+}
+
+/// Adds Sluice to Claude Desktop, working in the inbox. Returns the config file it changed.
+#[tauri::command]
+fn add_to_claude_desktop(state: State<'_, App>) -> Result<String, Failure> {
+    let root = assistant_root(&state)?;
+    assistant::add_to_claude_desktop(&root)
+        .map(|path| path.display().to_string())
+        .map_err(|message| Failure {
+            kind: "policy".to_string(),
+            message,
+        })
+}
+
 /// The ticket a link opened the app with, once: the window asks when it loads.
 #[tauri::command]
 fn take_opened_ticket(pending: State<'_, shell::Pending>) -> Option<String> {
@@ -326,6 +356,8 @@ pub fn run() {
             inspect,
             cancel,
             take_opened_ticket,
+            assistants,
+            add_to_claude_desktop,
             get_settings,
             set_settings
         ])

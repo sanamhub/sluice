@@ -1,7 +1,15 @@
 <script lang="ts">
   import { onMount } from 'svelte'
   import { open } from '@tauri-apps/plugin-dialog'
-  import { getSettings, setSettings, failure, type Settings } from '../lib/api'
+  import {
+    addToClaudeDesktop,
+    assistants,
+    failure,
+    getSettings,
+    setSettings,
+    type Assistants,
+    type Settings,
+  } from '../lib/api'
 
   let { onclose }: { onclose: () => void } = $props()
   let dialog: HTMLDialogElement
@@ -9,6 +17,9 @@
   let mode = $state<'n0' | 'none' | 'own'>('n0')
   let url = $state('')
   let error = $state<string | null>(null)
+  let ai = $state<Assistants | null>(null)
+  let aiNote = $state<string | null>(null)
+  let copiedLine = $state(false)
 
   onMount(async () => {
     dialog.showModal()
@@ -16,7 +27,25 @@
     mode = loaded.relay === 'n0' || loaded.relay === 'none' ? loaded.relay : 'own'
     url = mode === 'own' ? loaded.relay : ''
     settings = loaded
+    ai = await assistants().catch(() => null)
   })
+
+  async function addClaude() {
+    aiNote = null
+    try {
+      const path = await addToClaudeDesktop()
+      aiNote = `Added to ${path}. Restart Claude Desktop to use it.`
+      ai = await assistants()
+    } catch (e) {
+      aiNote = failure(e).message
+    }
+  }
+
+  async function copyLine(line: string) {
+    await navigator.clipboard.writeText(line)
+    copiedLine = true
+    setTimeout(() => (copiedLine = false), 2000)
+  }
 
   async function chooseInbox() {
     const chosen = await open({ directory: true })
@@ -60,6 +89,26 @@
       <label><input type="radio" bind:group={settings.keep} value={null} /> After the first person has it</label>
       <label><input type="radio" bind:group={settings.keep} value={0} /> When I stop it, so several people can take it</label>
     </fieldset>
+
+    {#if ai?.command}
+      <fieldset>
+        <legend>AI assistants</legend>
+        <p class="hint">
+          An assistant can send and receive for you, inside your received-files folder only.
+        </p>
+        <div class="row">
+          <button class="quiet" onclick={addClaude}>
+            {ai.claude_desktop ? 'Update in Claude Desktop' : 'Add to Claude Desktop'}
+          </button>
+          {#if ai.claude_code}
+            <button class="quiet" onclick={() => copyLine(ai!.claude_code!)}>
+              {copiedLine ? 'Command copied' : 'Copy the Claude Code command'}
+            </button>
+          {/if}
+        </div>
+        {#if aiNote}<p class="hint" role="status">{aiNote}</p>{/if}
+      </fieldset>
+    {/if}
 
     {#if error}<p class="error" role="alert">{error}</p>{/if}
     <div class="actions">
@@ -124,5 +173,10 @@
   }
   fieldset > .quiet {
     justify-self: start;
+  }
+  .row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1);
   }
 </style>

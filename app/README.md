@@ -24,6 +24,13 @@ Receive works too.
 Closing the window while a transfer runs hides it to the tray, so a send keeps serving. With
 nothing running, closing quits. The tray icon opens the window or quits.
 
+## The sluice command and AI assistants
+
+The app ships the `sluice` command beside itself, built by `scripts/sidecar.mjs` before each Tauri
+build. Settings, AI assistants, adds `sluice mcp --root <received-files folder>` to Claude Desktop's
+config with one button, keeping the rest of that file, and copies the `claude mcp add` line for
+Claude Code. The assistant can send and receive inside that folder only.
+
 Installers come from `app-release.yml`; [the runbook](../docs/runbooks/releasing-the-app.md) has
 the steps.
 
