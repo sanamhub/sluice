@@ -5253,7 +5253,7 @@ dependencies = [
 
 [[package]]
 name = "sluice-app"
-version = "0.1.1"
+version = "0.2.0"
 dependencies = [
  "dirs 6.0.0",
  "qrcodegen",
@@ -5272,7 +5272,7 @@ dependencies = [
 
 [[package]]
 name = "sluice-core"
-version = "0.1.1"
+version = "0.2.0"
 dependencies = [
  "blake3",
  "bytes",
@@ -5292,6 +5292,7 @@ dependencies = [
  "serde_json",
  "sluice-delta",
  "sluice-live",
+ "sluice-ticket",
  "subtle",
  "thiserror 2.0.21",
  "tokio",
@@ -5305,14 +5306,14 @@ dependencies = [
 
 [[package]]
 name = "sluice-delta"
-version = "0.1.1"
+version = "0.2.0"
 dependencies = [
  "blake3",
 ]
 
 [[package]]
 name = "sluice-embed"
-version = "0.1.1"
+version = "0.2.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -5322,11 +5323,22 @@ dependencies = [
 
 [[package]]
 name = "sluice-live"
-version = "0.1.1"
+version = "0.2.0"
 dependencies = [
  "blake3",
  "ed25519-dalek",
  "thiserror 2.0.21",
+]
+
+[[package]]
+name = "sluice-ticket"
+version = "0.2.0"
+dependencies = [
+ "ed25519-dalek",
+ "postcard",
+ "serde",
+ "thiserror 2.0.21",
+ "url",
 ]
 
 [[package]]

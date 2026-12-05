@@ -6,6 +6,56 @@ All notable changes to Sluice are in this file. The format follows
 
 ## [Unreleased]
 
+## [0.2.0](https://github.com/sanamhub/sluice/compare/v0.1.1...v0.2.0) - 2026-12-05
+
+Sluice becomes programmable and gets a desktop app. Upgrade both sides of a transfer.
+
+### Added
+
+- **A daemon and a control API.** `sluice daemon` serves `proto/sluice/v1` over a socket or pipe
+  only its user can open, sending from and receiving into the `--root` folders it was given and
+  nowhere else (ADR 0037, ADR 0038). `sluice daemon status` and `stop` call it, and `sluice ui`
+  opens a page on a loopback port that drives it (ADR 0036).
+- **`sluice mcp`**, the same operations as tools for an AI assistant over standard input and output.
+- **Delta transfers.** `recv --delta-from` rebuilds a file from an older copy and fetches only what
+  changed (ADR 0005, ADR 0035).
+- **Short codes.** `sluice send --code` and `sluice recv <code>` meet at the relay with SPAKE2, and a
+  wrong guess burns the code (ADR 0041).
+- **Signed receipts.** A receiver can sign a commitment to what it received, and `sluice receipt
+  verify` checks one (`SPEC.md` section 10).
+- **Paired devices.** `sluice pair` and `sluice deliver`: a computer paired once delivers into
+  another's inbox without a ticket, under a `deliver` or `control` grant (ADR 0039).
+- **Mirrors and in-place reads.** `recv --mirror` fetches from several senders of the same content,
+  and `sluice mount` shows a ticket as a folder whose files are fetched as they are read, on Linux
+  (FUSE) and Windows (Cloud Files) (ADR 0043).
+- **`send --qr`** draws the ticket as a QR code on the terminal.
+- **Bindings.** Python, Node, C, Go and C# run transfers in process over one Rust facade, and
+  Kotlin and Swift sources are generated (ADR 0042). Clients for every other language are generated
+  from the control API; `sdk/clients/` has Python and Node.
+- **The desktop app** (`app/`, released separately as `app-v0.2.0`): send by dropping files, receive
+  by pasting a ticket or opening a link, share links with a QR code, the tray, paired devices, the
+  `sluice` command, and `sluice mcp` added to Claude Desktop in one click.
+- **The browser build.** A tab reads a ticket and receives over the relay, writing a window at a
+  time, with the same post-quantum key exchange as the native build (ADR 0040).
+- **A Helm chart** for the relay, in `docker/relay/chart`.
+
+### Changed
+
+- iroh 1.6 and iroh-relay 1.6. The relay offers protocol v3 when it knows its own URL (`relay_urls`).
+- The relay serves `/meet` for short codes, and `/ping` and `/generate_204` on plain HTTP, so a
+  client's net report can choose it.
+
+### Security
+
+- The key exchange stays the hybrid `X25519MLKEM768` everywhere, after the December 2026 results on
+  structured lattices and the NSA's advisory (ADR 0044). A browser tab offers that group alone.
+- The relay image's TLS prefers `X25519MLKEM768` and is TLS 1.3 only, so the connection that carries
+  a client's endpoint id to the relay is post-quantum whenever the client can be.
+- `docs/crypto-inventory.md` lists every primitive, its quantum status and its plan.
+- A confined send lists, opens, hashes and copies through the handles it proved, so a path swapped
+  for a link during a send cannot lead outside its root.
+- `url` 2.5.9 and `curve25519-dalek` 5.1.0, for two advisories.
+
 ## [0.1.1](https://github.com/sanamhub/sluice/compare/v0.1.0...v0.1.1) - 2026-11-12
 
 A security release. Upgrade both sides of a transfer.
