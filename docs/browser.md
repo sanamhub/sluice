@@ -1,8 +1,8 @@
 # The browser build
 
 What a browser build of Sluice needs, what its first step established, and what it has not done yet.
-The design is ADR 0009 (one Svelte 5 UI), ADR 0011 (a browser endpoint is always relayed) and ADR
-0014 (one hashing thread and no special response headers).
+The design is ADR 0009 (the browser pages are Svelte 5), ADR 0011 (a browser endpoint is always
+relayed) and ADR 0014 (one hashing thread and no special response headers).
 
 ## What is settled
 
