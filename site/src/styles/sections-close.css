@@ -17,6 +17,7 @@
 
 .relay-body {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-3);
 }
 
@@ -191,7 +192,9 @@
   .install-grid,
   .faq-grid,
   .security-grid {
-    grid-template-columns: 1fr;
+    /* minmax(0, ...) and not 1fr, whose minimum is the content's width: a long command line in a
+       scrolling block would otherwise widen the page past a phone's screen. */
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .how-head {
@@ -210,7 +213,7 @@
 @media (max-width: 36rem) {
   .task-list,
   .relay-modes {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .how-steps {

@@ -166,6 +166,16 @@ table {
   color: var(--mist);
 }
 
+/* `hidden` wins over any display a class gives, so a block a script has not shown stays hidden. */
+[hidden] {
+  display: none !important;
+}
+
+/* A button set in the page's type, like a link styled as one. */
+button {
+  font: inherit;
+}
+
 .button {
   display: inline-flex;
   align-items: center;
