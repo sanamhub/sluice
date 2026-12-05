@@ -1,4 +1,4 @@
-//! `sluice-relay-guard`: the entry point of the `relay` image (ADR 0019, ADR 0020). It checks the
+//! `sluice-relay-guard`: the entry point of the `relay` image (ADR 0019). It checks the
 //! config that `iroh-relay` is about to start with, and refuses one that would open more than the
 //! operator wrote.
 //!
@@ -11,7 +11,7 @@
 //!
 //! It owns the check and the handover, and nothing else. It never prints a value from the config,
 //! since a token may be one, and it never changes the config it was given. What iroh-relay reads is
-//! a sealed copy of the bytes that were checked (ADR 0021).
+//! a sealed copy of the bytes that were checked (ADR 0019).
 
 use std::fmt;
 

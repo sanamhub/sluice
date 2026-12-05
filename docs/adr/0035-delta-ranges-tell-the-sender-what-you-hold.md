@@ -1,13 +1,12 @@
 # 0035. A delta tells the sender which parts of the candidate you hold
 
-**Status:** Proposed **Date:** 2026-11-12 **Corrects:** the consequence of ADR 0005 that the requester reveals nothing about its local files
+**Status:** Proposed **Date:** 2026-12-05
 
 ## Context
 
-ADR 0005 keeps delta a hint and sends signatures from the provider to the requester. It lists as a
-consequence that "the requester reveals nothing about its local files". The engine that builds
-the feature shows that consequence is not true, and the cause is in the design and not in a mistake
-of the code.
+ADR 0005 keeps delta a hint and sends signatures from the provider to the requester, so the
+requester sends no signature of its own files. It still discloses something, and the cause is in
+the design, not in the code.
 
 A requester that rebuilds a file from a candidate fetches the rest. The ranges it fetches, and the
 `NeedRanges` message of `SPEC.md` section 7 that names them, say which parts of the target it did
@@ -26,9 +25,8 @@ choose it.
 ## Decision
 
 1. **The requester discloses which parts of the candidate it holds, to the sender it fetches from,
-   when it sends `NeedRanges`, and about the one file it was given.** `SPEC.md` section 7 and
-   `docs/threat-model.md` say so. The sentence of ADR 0005 that the requester reveals nothing is
-   corrected by this ADR; ADR 0005 itself is not edited.
+   when it sends `NeedRanges`, and about the one file it was given.** `SPEC.md` section 7,
+   `docs/threat-model.md` and ADR 0005 say so.
 2. **The candidate is only a path the user named.** `sluice recv --delta-from PATH` names a file, or
    a folder whose files are matched by the ticket's own paths. No implicit candidate is ever
    chosen: not an output of the same name that exists, not a file with the same hash in a cache,

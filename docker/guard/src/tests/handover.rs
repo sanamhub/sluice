@@ -29,7 +29,7 @@ mod on_linux {
         dir
     }
 
-    /// The seals ADR 0021 names: no write, no growth, no shrink, and no more seals.
+    /// The seals ADR 0019 names: no write, no growth, no shrink, and no more seals.
     #[test]
     fn the_copy_carries_the_four_seals() {
         let copy = sealed_copy(TEXT).unwrap();

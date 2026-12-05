@@ -83,7 +83,7 @@ jobs:
       - if: matrix.image == 'cli'
         run: docker run --rm "$PACKAGE:ci" --version
       # The relay starts with a read-only root, and its guard refuses each config that would open
-      # more than it says, so a guard that lets a mistake through fails here (ADR 0019, ADR 0020).
+      # more than it says, so a guard that lets a mistake through fails here (ADR 0019).
       - if: matrix.image == 'relay'
         run: bash docker/smoke-test.sh relay "$PACKAGE:ci"
       # The tool image is checked with the commands a user runs, and a transfer between two

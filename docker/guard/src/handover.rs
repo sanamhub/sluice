@@ -5,7 +5,7 @@
 //! file nobody checked, and a write that truncates the file in place leaves an empty one, which
 //! iroh-relay reads as its open default. So the guard copies the checked bytes into a `memfd`,
 //! seals it against writes and size changes, puts that copy on descriptor 0 itself, and starts
-//! iroh-relay with `--config-path=/proc/self/fd/0` (ADR 0021).
+//! iroh-relay with `--config-path=/proc/self/fd/0` (ADR 0019).
 //!
 //! iroh-relay tests its config path with `exists()`, which is false on any error, and then runs
 //! its open default. So before the guard replaces itself it proves that `/proc/self/fd/0` names
@@ -68,7 +68,7 @@ mod linux {
         .union(SealFlags::SHRINK)
         .union(SealFlags::SEAL);
 
-    /// ADR 0021's handover, in its order: copy the checked bytes into a sealed `memfd`, put that
+    /// ADR 0019's handover, in its order: copy the checked bytes into a sealed `memfd`, put that
     /// copy on descriptor 0, close the file the guard opened, and prove that `/proc/self/fd/0`
     /// names the copy and reads back the checked bytes. Any failure is a refusal that says which
     /// step failed, and nothing is started.

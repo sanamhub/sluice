@@ -11,15 +11,15 @@ in a browser that is already open; the desktop app ships its own window.
 The first-load budget for a page is 60 KB of JavaScript (`docs/performance.md`). React's runtime is
 roughly 45 KB compressed; Svelte 5's is 2 to 3 KB.
 
-The desktop app was first a Tauri 2 shell around the same Svelte code. Measured on one Windows 11
-machine (i5-12500H, 32 GB), idle with the main window open:
+A Tauri 2 shell around the pages' Svelte code and a Slint window with the same widgets were
+measured on one Windows 11 machine (i5-12500H, 32 GB), idle with the main window open:
 
 | Build | Processes | Private bytes | Working set | Idle CPU |
 |---|---|---|---|---|
 | Tauri 2 app (debug) | app + 6 WebView2 | 183 MB | 430 MB | WebView2 timers |
 | Slint 1.19.1, software renderer, the same widgets (release) | 1 | 4.3 MB | 21 MB | 0 ms over 10 s |
 
-The webview is most of the Tauri figure, and a release build does not shrink it. Its installers were
+The webview is most of the Tauri figure, and a release build does not shrink it. Its installers are
 16 to 28 MB, and the AppImage 100 MB because it carries WebKitGTK.
 
 The desktop toolkits compared, at their latest stable versions on 2026-12-05:
@@ -62,8 +62,8 @@ license, so its choices carry over.
 
 ## Consequences
 
-- The desktop app is one process with a few megabytes of private memory, and the `.deb` no longer
-  depends on WebKitGTK.
+- The desktop app is one process with a few megabytes of private memory, and the `.deb` does not
+  depend on WebKitGTK.
 - The site and the app share a palette, not code: a change to the transfer list's look is made in
   Svelte for the pages and in Slint for the app.
 - A screen reader reads the app through AccessKit. Slint has no live region, so a row's accessible

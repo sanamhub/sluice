@@ -1,4 +1,4 @@
-//! The checks of ADR 0019 and ADR 0020 on a config's text: it parses with every key known, every
+//! The checks of ADR 0019 on a config's text: it parses with every key known, every
 //! setting that would open something by default is written out, and the config is what its mode
 //! says. A closed relay has a closed `access`, and an open one has `--open` and a per-client byte
 //! limit. The relay half is always on, because this image carries traffic.

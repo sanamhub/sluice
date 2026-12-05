@@ -43,7 +43,7 @@ fn each_example_is_closed_open_or_refused_for_its_ids() {
         };
         // The examples are checked for their access rules, not for `[tls]`: one without it is a
         // relay behind a proxy, so it gets the flag rather than a refusal for the rule under test
-        // here. ADR 0021's rule has tests of its own.
+        // here. The `[tls]` rule has tests of its own.
         let behind_proxy = !text.contains("[tls]");
         let closed = check_config(&text, Mode::Closed, None, behind_proxy).is_ok();
         let rated = match text.contains("[limits.client.rx]") {
@@ -54,7 +54,7 @@ fn each_example_is_closed_open_or_refused_for_its_ids() {
         let want = match name.as_str() {
             // The README's placeholder is not an id, in either list.
             "readme-allowlist" | "readme-denylist" => (false, false),
-            // Their URL has a query, `?boo=baz`, which iroh-relay would log (ADR 0020).
+            // Their URL has a query, `?boo=baz`, which iroh-relay would log (ADR 0019).
             "access-http-bearer" | "access-http-url" => (false, false),
             // iroh-relay refuses these two at start, as its own test_access_token_empty_is_rejected
             // shows (main.rs:1114-1133), and the guard now refuses them first.

@@ -1,6 +1,6 @@
 # 0022. The landing page lives in `site/`, on Cloudflare Workers
 
-**Status:** Accepted **Date:** 2026-10-25 **Approved by:** @sanamhub **Relates to:** ADR 0002
+**Status:** Accepted **Date:** 2026-12-05 **Approved by:** @sanamhub
 
 ## Context
 
@@ -8,19 +8,22 @@ The repository is public before 1.0. A README explains the project to someone wh
 a landing page has to do that for someone who has not, in one screen, and send them to the spec or
 the repository.
 
-The page is static: copy, one terminal, small drawings, no form and no account. It has no server
-work to do. There is no domain yet, and no Cloudflare token should be stored in GitHub. The
-maintainer already deploys another project the same way, so the operational cost is known.
+The site is static: copy, one terminal, small drawings, no form and no account. The page a shared
+link opens reads the ticket from the URL fragment in the visitor's tab, so it has no server work to
+do either. No Cloudflare token should be stored in GitHub. The maintainer already deploys another
+project the same way, so the operational cost is known.
 
 ## Decision
 
-The page is an Astro project in `site/`, static output, one landing page and a 404. The docs stay in
-the repository, and every docs link goes to GitHub. There is no docs framework.
+The site is an Astro project in `site/`, static output: the landing page, pages for developers and
+for AI agents, the receive page a shared link opens (`/r`), and a 404. The docs stay in the
+repository, and every docs link goes to GitHub. There is no docs framework.
 
 Cloudflare Workers static assets serve `dist/` through `site/wrangler.jsonc`, with no Worker code.
-There is no domain yet, so `workers_dev` is true and there are no `routes`. The site URL is one
-constant in `site/src/site.ts`; a domain change edits it and adds one route. Workers Builds deploys
-from the repository, so no Cloudflare token goes into GitHub.
+The site lives at `sluicedrop.com`, a custom domain on the Worker; `workers_dev` is false, so the
+site has one public home, and every version gets a preview URL. The site URL is one constant in
+`site/src/site.ts`. Workers Builds deploys from the repository, so no Cloudflare token goes into
+GitHub.
 
 The page sets no cookie, runs no analytics, sends no telemetry, and requests nothing from another
 origin. Fonts are self-hosted from pinned packages. A GitHub workflow installs the committed lock

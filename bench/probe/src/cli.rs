@@ -150,7 +150,7 @@ pub enum PortMapping {
     On,
 }
 
-/// A rendezvous server: `iroh-relay` with its relay half off (ADR 0013).
+/// A rendezvous server: `iroh-relay` with its relay half off (ADR 0028).
 #[derive(Clone, Debug)]
 pub struct Rendezvous {
     /// What the user typed, which also names the host.

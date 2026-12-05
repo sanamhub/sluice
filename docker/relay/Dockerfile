@@ -1,6 +1,6 @@
 # The relay server: iroh-relay's `/relay` and the short-code meeting place at `/meet` on one TLS
 # listener (ADR 0041). It starts through sluice-relay-guard, which refuses a config that would open
-# the relay by mistake (ADR 0019, ADR 0020, ../guard/README.md).
+# the relay by mistake (ADR 0019, ../guard/README.md).
 #
 # Build from the repository root, which holds `crates/sluice-meet` as well as the two workspaces:
 #   docker build -f docker/relay/Dockerfile -t sluice-relay .

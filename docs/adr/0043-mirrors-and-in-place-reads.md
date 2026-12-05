@@ -1,13 +1,12 @@
 # 0043. A receive can fetch from mirrors, and a ticket can be read in place
 
-**Status:** Proposed **Date:** 2026-12-04 **Relates to:** ADR 0005, ADR 0031, ADR 0042
+**Status:** Proposed **Date:** 2026-12-05
 
 ## Context
 
-Two items of the 1.1 roadmap need the same thing from the engine. Fetching from several providers
-at once and mounting a ticket both have to fetch a chosen byte range of a chosen blob, verify it, and
-keep it. Until now only the whole-transfer receive and the one-file `--range` receive fetched
-anything, and each was a single connection writing to a file.
+Fetching from several providers at once and mounting a ticket need the same thing from the engine:
+fetch a chosen byte range of a chosen blob, verify it, and keep it. The whole-transfer receive and
+the one-file `--range` receive each use a single connection writing to a file, so neither does it.
 
 A ticket names exactly one provider, and its text is fixed by SPEC section 4. Two senders of the
 same file produce the same body: same root, size and format. Only the endpoint differs.
@@ -33,8 +32,8 @@ same file produce the same body: same root, size and format. Only the endpoint d
    is a Cloud Files sync root, the API OneDrive uses, which needs no driver: every entry is made at
    mount time as a read-only placeholder, Windows asks for the 4 KiB pages a read misses, and
    stopping removes the registration and the entries. WinFsp was the other choice; its Rust
-   bindings are GPL-3.0, which this project cannot ship. macOS (FSKit or macFUSE) follows; until
-   then the command says so there.
+   bindings are GPL-3.0, which this project cannot ship. On macOS the command says mount is not
+   supported there; FSKit or macFUSE is the open choice.
 
 Nothing in this changes the wire or the ticket.
 

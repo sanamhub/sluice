@@ -1,6 +1,6 @@
 # 0037. The control interface is gRPC on a socket or pipe only this user can reach
 
-**Status:** Proposed **Date:** 2026-11-12 **Relates to:** ADR 0003, ADR 0017
+**Status:** Proposed **Date:** 2026-11-12
 
 ## Context
 
