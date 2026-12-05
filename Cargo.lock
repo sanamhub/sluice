@@ -4960,7 +4960,7 @@ dependencies = [
 
 [[package]]
 name = "sluice-api"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "blake3",
  "getrandom 0.4.3",
@@ -4984,7 +4984,7 @@ dependencies = [
 
 [[package]]
 name = "sluice-bench"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "anyhow",
  "clap",
@@ -4996,7 +4996,7 @@ dependencies = [
 
 [[package]]
 name = "sluice-cli"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "anstream",
  "assert_cmd",
@@ -5039,7 +5039,7 @@ dependencies = [
 
 [[package]]
 name = "sluice-core"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "blake3",
  "bytes",
@@ -5075,7 +5075,7 @@ dependencies = [
 
 [[package]]
 name = "sluice-delta"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "blake3",
  "proptest",
@@ -5083,7 +5083,7 @@ dependencies = [
 
 [[package]]
 name = "sluice-embed"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "serde",
  "serde_json",
@@ -5094,7 +5094,7 @@ dependencies = [
 
 [[package]]
 name = "sluice-ffi"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "cbindgen",
  "serde",
@@ -5105,7 +5105,7 @@ dependencies = [
 
 [[package]]
 name = "sluice-live"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "blake3",
  "ed25519-dalek",
@@ -5116,7 +5116,7 @@ dependencies = [
 
 [[package]]
 name = "sluice-meet"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "proptest",
  "ring",
@@ -5129,7 +5129,7 @@ dependencies = [
 
 [[package]]
 name = "sluice-mount"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "blake3",
  "cloud-filter",
@@ -5142,7 +5142,7 @@ dependencies = [
 
 [[package]]
 name = "sluice-node"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "napi",
  "napi-build",
@@ -5153,7 +5153,7 @@ dependencies = [
 
 [[package]]
 name = "sluice-pq"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "ml-kem",
  "rand_core 0.10.1",
@@ -5163,7 +5163,7 @@ dependencies = [
 
 [[package]]
 name = "sluice-probe"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "anyhow",
  "blake3",
@@ -5185,7 +5185,7 @@ dependencies = [
 
 [[package]]
 name = "sluice-ticket"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "ed25519-dalek",
  "postcard",
@@ -5197,7 +5197,7 @@ dependencies = [
 
 [[package]]
 name = "sluice-uniffi"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "sluice-embed",
  "thiserror 2.0.21",
@@ -5206,7 +5206,7 @@ dependencies = [
 
 [[package]]
 name = "sluice-wasm"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "iroh",
  "iroh-blobs",
@@ -5223,7 +5223,7 @@ dependencies = [
 
 [[package]]
 name = "sluice-wasm-hash"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "blake3",
  "wasm-bindgen",
@@ -6818,7 +6818,7 @@ dependencies = [
 
 [[package]]
 name = "xtask"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "anyhow",
  "blake3",

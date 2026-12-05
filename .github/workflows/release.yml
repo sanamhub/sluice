@@ -318,7 +318,7 @@ jobs:
           docker build --provenance=false --sbom=false --tag "sluice-relay:$ARCH" \
             --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
             --label "org.opencontainers.image.version=${TAG#v}" \
-            --file docker/relay/Dockerfile docker
+            --file docker/relay/Dockerfile .
       # The distroless image has no shell, so the binary is run directly.
       - name: Relay smoke test
         run: docker run --rm --entrypoint /usr/local/bin/iroh-relay "sluice-relay:$ARCH" --version
@@ -417,7 +417,7 @@ jobs:
           docker build --provenance=false --sbom=false --tag "sluice-relay:$ARCH" \
             --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
             --label "org.opencontainers.image.version=${TAG#v}" \
-            --file docker/relay/Dockerfile docker
+            --file docker/relay/Dockerfile .
       - name: Relay smoke test
         run: docker run --rm --entrypoint /usr/local/bin/iroh-relay "sluice-relay:$ARCH" --version
       - name: Guard smoke test
