@@ -34,14 +34,15 @@ jobs:
   daemon:
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    env:
-      SLUICE_HOME: ${{ runner.temp }}/home
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - run: rustup toolchain install --profile minimal
       - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
+      # A home of its own under the runner's temporary folder, for the daemon and both clients. The
+      # job's env cannot read `runner`, so the first step writes it for the rest.
+      - run: echo "SLUICE_HOME=$RUNNER_TEMP/home" >> "$GITHUB_ENV"
       - run: cargo build --locked -p sluice-cli --bin sluice
       - name: Start a daemon with one root
         run: |
