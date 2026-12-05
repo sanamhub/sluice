@@ -14,7 +14,10 @@ and [releasing.md](releasing.md).
    - Linux: an `.AppImage` and a `.deb`.
 3. Install each one on a clean machine, send a folder to the CLI and back, open a
    `https://sluicedrop.com/r#…` link and check the app opens with the ticket filled in.
-4. Publish the draft.
+4. Publish the draft with **Set as the latest release** off:
+   `gh release edit app-v<version> --draft=false --latest=false`. The CLI's installers download
+   from `releases/latest/download/`, so the latest release has to stay the CLI's `v<version>`; an app
+   release marked latest would turn every install command on the site and in the README into a 404.
 
 ## The stores
 
