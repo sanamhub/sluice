@@ -22,6 +22,9 @@ import Base from "../layouts/Base.astro";
             <p class="lede" data-state="missing" hidden>
                 This link has no ticket in it. Ask the sender to copy the link again.
             </p>
+            <div class="actions" data-state="missing" hidden>
+                <a class="button" href={RELEASES}>Get the app</a>
+            </div>
 
             <div class="actions" data-state="ready" hidden>
                 <a class="button primary" data-open href="sluice://receive">Open in Sluice</a>
