@@ -1,6 +1,6 @@
 # 0034. The container codecs move into a crate with no IO, for the browser to share
 
-**Status:** Accepted **Date:** 2026-11-11 **Approved by:** @sanamhub **Relates to:** ADR 0008, ADR 0009, ADR 0014
+**Status:** Accepted **Date:** 2026-11-11 **Approved by:** @sanamhub
 
 ## Context
 
@@ -50,8 +50,8 @@ crates with no IO for that reason (ADR 0008).
   function call and compiled for a tab.
 - A new workspace member to keep under the size and documentation rules, excluded from `dist` like
   `sluice-live`, `sluice-delta` and the wasm crate.
-- A large move: every `use` path inside the core changes, the error type changes home, and the public re-exports have to keep
-  their docs and their examples. The conformance run and the doc tests are what says the move was
+- A large move: every `use` path inside the core changes, the error type changes home, and the
+  public re-exports have to keep their docs and their examples. The conformance run and the doc tests are what says the move was
   faithful, and it lands as its own commit so the diff can be read as a move rather than a rewrite.
 - The core's manifest module becomes a thin re-export, which is one more hop for a reader to follow;
   the crate's documentation says why the rule lives where it does.

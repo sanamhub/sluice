@@ -1,6 +1,6 @@
 # 0005. Delta is a hint layer and never decides correctness
 
-**Status:** Accepted **Date:** 2026-10-19 **Approved by:** @sanamhub
+**Status:** Accepted **Date:** 2026-12-05 **Approved by:** @sanamhub
 
 ## Context
 
@@ -23,6 +23,8 @@ tells the sender what the receiver has on disk.
 ## Consequences
 
 - A wrong hint costs wasted work, never a corrupt file.
-- The requester reveals nothing about its local files.
+- The requester sends no signature of its own files. The ranges it then fetches do tell the sender
+  which parts of the candidate it holds, so the candidate is only a file the user names
+  (ADR 0035).
 - Chunk signatures add traffic before the transfer starts, so delta is opt-in per transfer, through
   the `DELTA` capability.

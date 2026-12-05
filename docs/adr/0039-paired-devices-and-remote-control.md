@@ -1,6 +1,6 @@
 # 0039. A paired device holds a grant, and remote control serves the same service over iroh
 
-**Status:** Accepted **Date:** 2026-11-17 **Approved by:** @sanamhub **Relates to:** ADR 0018, ADR 0036, ADR 0037, ADR 0038
+**Status:** Accepted **Date:** 2026-12-05 **Approved by:** @sanamhub
 
 ## Context
 
@@ -222,14 +222,14 @@ is an application, not a library, so nothing here depends on it.
 
 ## Open questions, with a recommendation
 
-**Is remote control in 1.1, or does 1.1 ship only `deliver`?**
+**Does remote control ship with `deliver`?**
 
-Recommendation: 1.1 ships `deliver`, and `control` ships in 1.2 next to the PWA and the Tauri app.
-`deliver` is one direction and one request, and its failure lands in a folder a person can look at.
-`control` is a remote administrator: the whole interface, on a device with no window into what it
-can do until 1.2's clients exist. The wire is defined now for both, and a daemon that serves only
-`deliver` has no control listener, so shipping `control` later breaks nothing. The cost of waiting
-is a second laptop that cannot drive a NAS until 1.2; it can still send into the inbox.
+Recommendation: `deliver` ships first, and the `control` listener is served once a client exists
+that shows a remote daemon's jobs. `deliver` is one direction and one request, and its failure lands
+in a folder a person can look at. `control` is a remote administrator: the whole interface, on a
+device with no window into what it can do. The wire is defined for both, and a daemon that serves
+only `deliver` has no control listener, so serving `control` later breaks nothing. Until then a
+second laptop cannot drive a NAS; it can still send into the inbox.
 
 **Inbox behaviour for `deliver`.**
 
@@ -285,7 +285,7 @@ snapshot on the wire.
 - The daemon's endpoint id becomes stable and appears in every pairing ticket. It was never secret,
   which the threat model already says, and the grant list is what admits a device.
 - The daemon holds one endpoint for its whole life for its identity and its listeners, and its
-  sends attach to it, where every job binds an endpoint of its own today. A receive still binds one,
+  sends attach to it rather than each binding an endpoint of its own. A receive still binds one,
   so the id a provider sees for a fetch is not the daemon's, and the identity has one set of
   addresses whatever is running.
 - Two new files in the home, `$SLUICE_HOME/devices.json` for the grants and
@@ -295,7 +295,7 @@ snapshot on the wire.
   changes with them in the change that implements this.
 - A `control` device is as powerful as the person at the keyboard. The ticket that makes one and the
   device list must both say so.
-- 1.1 ships `deliver`; `control` waits for 1.2. A daemon with only `deliver` grants runs no control
+- `deliver` is served. The control ALPN is defined and not registered, so no daemon runs a control
   listener.
 - The inbox can hold 10 GiB that the daemon never cleans. The quota stops it growing, and the user
   decides what to delete.

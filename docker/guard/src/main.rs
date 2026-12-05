@@ -35,7 +35,7 @@ fn checked(args: &[OsString]) -> Result<(File, String), Refusal> {
 }
 
 /// Replaces this process with iroh-relay, whose descriptor 0 holds the sealed copy of the bytes the
-/// guard checked (ADR 0021), so iroh-relay is PID 1 in the container and gets its signals
+/// guard checked (ADR 0019), so iroh-relay is PID 1 in the container and gets its signals
 /// directly. Before it does, the handover proves that `/proc/self/fd/0` is that copy: iroh-relay
 /// runs open when it finds no config, so a runtime without a usable `/proc` must stop here and not
 /// there.

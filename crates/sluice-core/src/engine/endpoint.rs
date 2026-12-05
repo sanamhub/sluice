@@ -33,7 +33,7 @@ use crate::Error;
 pub const N0_WARNING: &str = "warning: --n0-relays uses n0's public relays and DNS discovery, which this project does not run";
 
 /// The congestion controller of a transfer. Cubic is the default until a noq release carries the
-/// BBRv3 maximum-bandwidth fix (ADR 0023); BBRv3 stays selectable as ADR 0015 promised.
+/// BBRv3 maximum-bandwidth fix, and BBRv3 stays selectable (ADR 0023).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Congestion {

@@ -1,6 +1,6 @@
 # 0017. Bindings for every language, generated, in this repository
 
-**Status:** Accepted **Date:** 2026-10-19 **Approved by:** @sanamhub **Relates to:** ADR 0003
+**Status:** Accepted **Date:** 2026-12-05 **Approved by:** @sanamhub
 
 ## Context
 
@@ -25,11 +25,12 @@ Two package managers constrain a single repository:
 
 Two binding surfaces, both under `sdk/` in this repository:
 
-1. **In process.**
-   - `sluice-ffi`, a hand-written C ABI with a `cbindgen` header, for C and C++.
-   - `sluice-uniffi`, a UniFFI facade over it, for Python, Kotlin, Swift, Ruby, Go and C#.
+1. **In process.** Each binding wraps the one Rust facade, `sdk/sluice-embed` (ADR 0042).
+   - `sluice-ffi`, a hand-written C ABI with a `cbindgen` header, for C and C++, and for Go and C#
+     over it.
+   - `sluice-uniffi` for Python, Kotlin and Swift.
    - `sluice-node` with napi-rs.
-   - `sluice-wasm` with wasm-bindgen.
+   - `sluice-wasm` with wasm-bindgen, for the browser.
 2. **Out of process.** Clients generated from `proto/sluice/v1` for every other language, talking to
    a running daemon.
 
@@ -44,9 +45,10 @@ The layout:
 
 ## Consequences
 
-- Python, Node, Swift and Kotlin ship first (1.1), then Go and C# (1.2), then generated clients.
-- `sluice-ffi` stays hand-written and hand-reviewed. The UniFFI facade lives in its own crate, so
-  generated code never mixes with it.
+- Python, Node, C, Go and C# run transfers in process; Kotlin and Swift sources are generated in CI
+  and packaged with a release. `sdk/clients/` has generated Python and Node clients.
+- `sluice-ffi` stays hand-written and hand-reviewed, and is the only binding with `unsafe`. The
+  UniFFI crate lives apart from it, so generated code never mixes with it.
 - Third-party UniFFI generators can lag the core UniFFI version. A binding that falls behind is held
   back, not allowed to block a release.
 - Revisit separate repositories for Swift or Go if their packaging constraints cost more than one

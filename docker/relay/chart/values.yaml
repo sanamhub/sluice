@@ -1,4 +1,4 @@
-# The relay image of ADR 0013. The guard checks the config, then starts sluice-relay.
+# The relay image of ADR 0028. The guard checks the config, then starts sluice-relay.
 image:
   repository: ghcr.io/sanamhub/sluice-relay
   # Empty is the chart's appVersion. Pin a digest in production.

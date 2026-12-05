@@ -83,7 +83,7 @@ fn transport_config(shared: &Shared) -> QuicTransportConfig {
     builder.build()
 }
 
-/// Binds an endpoint with the `aws-lc-rs` provider passed explicitly (ADR 0012). Without address
+/// Binds an endpoint with the `aws-lc-rs` provider passed explicitly (ADR 0018). Without address
 /// lookup, and with relay mode taken from `shared`, so nothing reaches a relay unasked (ADR 0011).
 /// A rendezvous server goes in as a relay map entry whose QUIC address discovery port is set. The
 /// relay half of it is not running, and iroh keeps trying to reach it (README.md).
@@ -138,7 +138,7 @@ pub async fn dialable_addr(endpoint: &Endpoint, relay: &Relay) -> Result<Endpoin
         .context("no direct address appeared, is any network interface up?")?
 }
 
-/// The key exchange group the handshake settled on (ADR 0012).
+/// The key exchange group the handshake settled on (ADR 0018).
 pub fn key_exchange_group(conn: &Connection) -> Result<NamedGroup> {
     let data = conn
         .handshake_data()

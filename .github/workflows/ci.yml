@@ -155,7 +155,7 @@ jobs:
           tool: cargo-deny
       - run: cargo deny check
 
-  # The images' entry point (ADR 0019, ADR 0020) is a project of its own, outside the workspace, so
+  # The images' entry point (ADR 0019) is a project of its own, outside the workspace, so
   # the jobs above never build it. It gets the same gates here. cargo-deny reads deny.toml from the
   # folder it runs in, which is the root, so the guard is held to the same advisories and licenses.
   relay-guard:

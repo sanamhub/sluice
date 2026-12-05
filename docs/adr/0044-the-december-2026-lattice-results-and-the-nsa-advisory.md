@@ -1,6 +1,6 @@
 # 0044. Stay hybrid, make the relay's TLS post-quantum, and keep an inventory
 
-**Status:** Accepted **Date:** 2026-12-04 **Approved by:** @sanamhub **Relates to:** ADR 0018, ADR 0040, ADR 0041
+**Status:** Accepted **Date:** 2026-12-04 **Approved by:** @sanamhub
 
 ## Context
 
@@ -34,15 +34,14 @@ offers that group alone (ADR 0040), and every signature is Ed25519.
    structured lattices costs the post-quantum half and not the connection. The December results are
    the case this protects against. A pure `MLKEM768` or `MLKEM1024` group is refused even where a
    library offers it.
-2. **The relay image's TLS prefers the hybrid.** Its HTTPS and QUIC ran on `ring`'s classical groups,
-   so the TLS that carries a client's endpoint id and relay traffic to the relay could be recorded
-   and opened later. It now runs on `sluice-pq`'s provider: `X25519MLKEM768` first, `ring`'s own
+2. **The relay image's TLS prefers the hybrid.** On `ring`'s classical groups alone, the TLS that
+   carries a client's endpoint id and relay traffic to the relay could be recorded and opened later.
+   The relay's HTTPS and QUIC run on `sluice-pq`'s provider: `X25519MLKEM768` first, `ring`'s own
    groups after, so every client that can do the hybrid gets it and one that cannot still connects.
-   The content inside was always end-to-end post-quantum; this covers the metadata around it. The
-   relay's TLS is 1.3 only, which the hybrid needs and the advisory asks for.
-3. **One crate holds the hybrid for every `ring` build.** `crates/sluice-pq` is the group the
-   browser build offered, moved out of `sluice-wasm` so the relay uses the same code and the same
-   interop test covers both.
+   The content inside is end-to-end post-quantum either way; this covers the metadata around it.
+   The relay's TLS is 1.3 only, which the hybrid needs and the advisory asks for.
+3. **One crate holds the hybrid for every `ring` build.** `crates/sluice-pq` holds the group, and
+   both the browser build and the relay use it, so one interop test covers both.
 4. **The inventory is a file, and it is kept.** `docs/crypto-inventory.md` lists every primitive,
    where it is used, what a quantum adversary does to it, and the plan. A change that adds or
    changes a primitive changes the file in the same pull request.

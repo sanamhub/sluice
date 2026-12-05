@@ -12,6 +12,7 @@
     type Listed,
   } from '../lib/api'
   import { track } from '../lib/transfers.svelte'
+  import { retryable } from '../lib/rows.svelte'
 
   let text = $state('')
   let checking = $state(false)
@@ -63,8 +64,18 @@
     if (!offer) return
     error = null
     try {
-      const id = await receive(text, out ?? undefined)
-      track(id, 'receive', top.length === 1 ? top[0] : `${top.length} items`, total)
+      const ticket = text
+      const into = out ?? undefined
+      const name = top.length === 1 ? top[0] : `${top.length} items`
+      const size = total
+      const start = async (): Promise<number> => {
+        const id = await receive(ticket, into)
+        track(id, 'receive', name, size)
+        // A receive resumes from what it already holds, so trying again costs only what is missing.
+        retryable(id, start)
+        return id
+      }
+      await start()
       text = ''
       offer = null
     } catch (e) {

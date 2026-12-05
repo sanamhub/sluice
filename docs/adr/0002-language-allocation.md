@@ -1,22 +1,23 @@
-# 0002. Rust for the engine, TypeScript for the UI, nothing else in the product
+# 0002. Rust for the engine and the app, TypeScript for the pages, nothing else in the product
 
 **Status:** Accepted **Date:** 2026-10-19 **Approved by:** @sanamhub
 
 ## Context
 
-The engine depends on iroh, which is Rust (ADR 0001). The UI has to run in a browser tab and in a
-desktop shell. Every additional language in the product adds a toolchain that contributors must
-install and that CI must build on three operating systems.
+The engine depends on iroh, which is Rust (ADR 0001). Two pages run in a browser tab, and the
+desktop app has a window of its own (ADR 0009). Every additional language in the product adds a
+toolchain that contributors must install and that CI must build on three operating systems.
 
-An optional multi-user service with policy and audit was considered for the first releases. It would
-have been a third language and a second deployable unit before anyone has used the CLI.
+An optional multi-user service with policy and audit would be a third language and a second
+deployable unit.
 
 ## Decision
 
 The product is two languages:
 
-- Rust for the engine, the CLI, the bindings layer and the WASM build.
-- TypeScript for the one UI.
+- Rust for the engine, the CLI, the bindings layer, the WASM build and the desktop app, whose window
+  is Slint markup compiled into the same crate.
+- TypeScript for the browser pages.
 
 Bindings for other languages are generated (ADR 0017), so Python, Go, Swift and the rest do not add
 code a maintainer writes by hand.
@@ -29,6 +30,6 @@ every Go transfer tool we compared sits below the speed tier we are aiming for.
 ## Consequences
 
 - `cargo nextest run` works on a clean clone with only a Rust toolchain.
-- The UI needs Node for development and nothing else.
-- Remote control and multi-user policy wait for the control API (1.1) and for the separate proposal.
+- The pages need Bun for development and nothing else; the desktop app needs only Rust.
+- Remote control of a daemon is ADR 0039; multi-user policy waits for its own proposal.
 - Revisit if the control API is not enough for team deployments that ask for it.

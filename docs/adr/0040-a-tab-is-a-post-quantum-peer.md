@@ -1,19 +1,17 @@
 # 0040. A tab is a peer with the same post-quantum handshake, through one relay the website names
 
-**Status:** Accepted **Date:** 2026-11-17 **Approved by:** @sanamhub **Relates to:** ADR 0011, ADR 0014, ADR 0018, ADR 0036
-**Supersedes:** ADR 0018's point 5
+**Status:** Accepted **Date:** 2026-12-05 **Approved by:** @sanamhub
 
 ## Context
 
 ADR 0018 closes every connection that does not negotiate `X25519MLKEM768`. The browser build uses
-`ring`, which has no ML-KEM, so a tab could not pass that check, and ADR 0036 made the page a remote
-control for a local daemon instead of a peer. ADR 0018 point 5 left open how a native peer would
-accept a classical handshake from a browser, and only from one.
+`ring`, which has no ML-KEM, so a tab on `ring` alone cannot pass that check. The choice is a
+classical exception for browsers or a hybrid group the browser build can offer.
 
-A spike settled the question the other way. The browser build's `ring` provider gains one key
-exchange group: `ring`'s X25519 and RustCrypto's `ml-kem` 0.3.4, combined as rustls combines them
-for `X25519MLKEM768`, the post-quantum share first, 1184 + 32 bytes from the client and 1088 + 32
-from the server. Against an unmodified `aws-lc-rs` peer, both ends reported `X25519MLKEM768` in Node
+A spike measured the second. The browser build adds one key exchange group to `ring`'s provider:
+`ring`'s X25519 and RustCrypto's `ml-kem` 0.3.4, combined as rustls combines them for
+`X25519MLKEM768`, the post-quantum share first, 1184 + 32 bytes from the client and 1088 + 32 from
+the server. Against an unmodified `aws-lc-rs` peer, both ends reported `X25519MLKEM768` in Node
 26, Chrome 157 and Firefox 159. Through a relay on the same machine:
 
 | | Handshake, median of 50 | 256 MiB, median of 5 |
@@ -34,7 +32,7 @@ A tab cannot open a UDP socket, so it reaches every peer through a relay for the
 1. **The browser build negotiates `X25519MLKEM768` and nothing else.** It offers only the hybrid
    group, reads the negotiated group after the handshake as the native build does, and closes the
    connection with the same `Policy` error otherwise. No peer anywhere accepts a classical
-   handshake, from a browser or not. ADR 0018 point 5 is superseded: there is no second profile.
+   handshake, from a browser or not. There is no second profile.
 2. **A tab is an ordinary peer.** Its endpoint id is authenticated at the handshake, the content it
    receives is verified against the ticket's root, and the rules of `SPEC.md` apply to it unchanged.
    Its key is made when the page loads and kept in memory only, never in browser storage, so a tab
@@ -53,9 +51,8 @@ A tab cannot open a UDP socket, so it reaches every peer through a relay for the
 
 ## Alternatives
 
-- **A classical handshake for browser peers only**, as ADR 0018 point 5 anticipated. Refused: the
-  spike shows the hybrid group costs 2 to 4 ms per connection and no throughput, so there is nothing
-  to trade the guarantee for.
+- **A classical handshake for browser peers only.** Refused: the spike shows the hybrid group costs
+  2 to 4 ms per connection and no throughput, so there is nothing to trade the guarantee for.
 - **`rustls-rustcrypto`** as the whole provider. Refused: its 0.1.0-pre.0 has no ML-KEM and is a
   pre-release.
 - **`rustls-post-quantum`.** Refused: every release depends on `aws-lc-rs`, which has no build for
@@ -63,8 +60,8 @@ A tab cannot open a UDP socket, so it reaches every peer through a relay for the
 - **n0's public relays for the website.** Refused: n0 documents them for development and hobby use,
   with shared rate limits and no service level, and ADR 0011 does not inherit a relay the project
   does not run.
-- **The page as a remote control only**, as ADR 0036 stands. Kept for a computer that has the app or
-  the daemon, and no longer the only way: a visitor with nothing installed needs a peer.
+- **The page as a remote control only** (ADR 0036). Kept for a computer that runs the daemon, but
+  it is not enough: a visitor with nothing installed needs a peer.
 
 ## Consequences
 
@@ -72,8 +69,9 @@ A tab cannot open a UDP socket, so it reaches every peer through a relay for the
   `keccak`, `shake`, `sponge-cursor`), Apache-2.0 or MIT. None has an independent audit; `ml-kem`
   carries the FIPS 203 known-answer tests. The native build keeps `aws-lc-rs`. The threat model
   names the difference.
-- rustls's own combiner is not public, so the browser build writes the order and the sizes out, and
-  a host test runs it against `aws-lc-rs` on every CI run.
+- rustls's own combiner is not public, so `crates/sluice-pq` writes the order and the sizes out, and
+  a host test runs it against `aws-lc-rs` on every CI run. The relay's TLS uses the same crate
+  (ADR 0044).
 - The project runs one relay. Its egress is the cost of the website, its caps are what keep it free,
   and it stores nothing and logs no transfer. The roadmap's "no hosted service" stays true in that
   sense and says so.

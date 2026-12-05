@@ -55,7 +55,7 @@ sender, at the point where it decides whether a request is served.
 
 ## Consequences
 
-- A sender that expects several receivers can now say how many endpoint ids it will serve, and sees
+- A sender that expects several receivers can say how many endpoint ids it will serve, and sees
   each of them take a place and finish. A receiver nobody expected is visible while it is connected,
   and Ctrl-C stops the send.
 - The count is a bound on endpoint ids served, not on connections or on completed transfers: a
@@ -67,5 +67,5 @@ sender, at the point where it decides whether a request is served.
 - A person who runs `recv` again after a failure is a second endpoint id to the sender, and takes a
   second place. The line that names them names one run, not one person; nothing in the format links
   two runs, which is the property the fresh key is there for.
-- The provider now holds one channel of connection reports, and a connection is remembered for a
+- The provider holds one channel of connection reports, and a connection is remembered for a
   moment after it closes so its report is credited to it and not to the next connection.

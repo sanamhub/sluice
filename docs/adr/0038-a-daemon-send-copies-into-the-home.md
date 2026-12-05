@@ -1,6 +1,6 @@
 # 0038. A daemon send copies the content into the home
 
-**Status:** Proposed **Date:** 2026-11-13 **Relates to:** ADR 0006, ADR 0030, ADR 0037
+**Status:** Proposed **Date:** 2026-11-13
 
 ## Context
 

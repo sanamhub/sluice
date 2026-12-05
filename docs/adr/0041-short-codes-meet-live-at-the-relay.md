@@ -1,6 +1,6 @@
 # 0041. A short code is a live meeting at the relay, and a wrong guess burns it
 
-**Status:** Accepted **Date:** 2026-11-18 **Approved by:** @sanamhub **Relates to:** ADR 0001, ADR 0011, ADR 0019, ADR 0028, ADR 0032, ADR 0039, ADR 0040
+**Status:** Accepted **Date:** 2026-11-18 **Approved by:** @sanamhub
 
 ## Context
 
@@ -8,9 +8,10 @@
 password, and that "the relay stores only the ciphertext and MUST rate-limit attempts per code".
 No component can do that today:
 
-- `iroh-relay` 1.4 forwards packets between endpoint ids and stores nothing. It has no mailbox, no
+- `iroh-relay` forwards packets between endpoint ids and stores nothing. It has no mailbox, no
   code, and no per-code counter.
-- The `rendezvous` image is gone (ADR 0032). There is no second server to put a mailbox in.
+- The relay image is the only server Sluice ships (ADR 0028). There is no second server to put a
+  mailbox in.
 - ADR 0040 says the project's own relay "stores nothing and logs no transfer". A stored ciphertext
   mailbox would make that sentence false, and would make the relay a place where a ticket outlives
   the connection that published it.

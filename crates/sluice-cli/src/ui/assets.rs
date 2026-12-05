@@ -1,9 +1,9 @@
 //! The page, embedded in the binary at build time. It loads nothing from anywhere else, and each of
 //! its answers carries the headers of ADR 0036 section 5.
 //!
-//! `ui/` is built from the app's Svelte source by `bun run build:daemon` in `app/`, so the daemon's
-//! page and the desktop app are one UI (ADR 0009). The built files are committed, so building the
-//! CLI needs no Node, and CI rebuilds them and fails if they differ from the source.
+//! `ui/` is built from the daemon page's Svelte source by `bun run build:daemon` in `app/`
+//! (ADR 0009). The built files are committed, so building the CLI needs no Node, and CI rebuilds
+//! them and fails if they differ from the source.
 
 /// The page and what it loads, by the path it is served at: the content type and the text.
 pub const ASSETS: [(&str, &str, &str); 4] = [

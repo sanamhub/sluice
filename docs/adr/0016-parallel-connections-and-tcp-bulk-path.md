@@ -1,7 +1,6 @@
 # 0016. Shard large transfers across connections, with a TCP bulk path for direct peers
 
-**Status:** Accepted **Date:** 2026-10-19 **Approved by:** @sanamhub **Relates to:** ADR 0010, ADR
-0015
+**Status:** Accepted **Date:** 2026-10-19 **Approved by:** @sanamhub
 
 ## Context
 

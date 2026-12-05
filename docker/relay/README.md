@@ -4,7 +4,7 @@ The `relay` image runs `sluice-relay`, our binary around `iroh-relay` 1.6.0. It 
 `/relay` and the short-code **meeting place** at `GET /meet` on one HTTPS listener, the plain-HTTP
 captive-portal check on port 80, QUIC address discovery on UDP 7842, and metrics only when the
 config asks for them. It starts through [`sluice-relay-guard`](../guard/README.md), which refuses a
-config that would open the relay by mistake (ADR 0019, ADR 0020, ADR 0021).
+config that would open the relay by mistake (ADR 0019).
 
 The image runs closed (`docs/design.md`, **Relays run closed**). Only the endpoint ids on its
 allowlist may relay through it, and the image ships with that list empty. An operator adds the id
@@ -48,7 +48,7 @@ host, port and certificate, so the browser tab of ADR 0040 can reach the same UR
 
 The entry point is [`sluice-relay-guard`](../guard/README.md). It opens the config, checks it, copies
 the checked bytes into a sealed `memfd`, puts that copy on descriptor 0, and replaces itself with
-`sluice-relay --config-path=/proc/self/fd/0` (ADR 0021). The server reads a file that cannot be
+`sluice-relay --config-path=/proc/self/fd/0` (ADR 0019). The server reads a file that cannot be
 written, renamed over or truncated after the check, and is PID 1 with the container's signals.
 
 **Overriding the entry point skips the guard.** `docker run --entrypoint /usr/local/bin/sluice-relay`
