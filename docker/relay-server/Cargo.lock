@@ -2749,7 +2749,7 @@ checksum = "0c790de23124f9ab44544d7ac05d60440adc586479ce501c1d6d7da3cd8c9cf5"
 
 [[package]]
 name = "sluice-meet"
-version = "0.1.1"
+version = "0.2.0"
 dependencies = [
  "ring",
  "spake2",
@@ -2760,7 +2760,7 @@ dependencies = [
 
 [[package]]
 name = "sluice-pq"
-version = "0.1.1"
+version = "0.2.0"
 dependencies = [
  "ml-kem",
  "rand_core 0.10.1",
@@ -2770,7 +2770,7 @@ dependencies = [
 
 [[package]]
 name = "sluice-relay"
-version = "0.1.1"
+version = "0.2.0"
 dependencies = [
  "anyhow",
  "base64 0.22.1",
