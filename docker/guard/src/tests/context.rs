@@ -1,10 +1,8 @@
-//! The build context. BuildKit reads `Dockerfile.dockerignore` beside the Dockerfile, and the
-//! legacy builder reads only `docker/.dockerignore`, so the two must let in the same files. Order
-//! is part of a rule: a later `!` re-includes what an earlier line excluded, so the shared file
-//! must hold the image's rules in the same order. The Dockerfile must copy only what the image
-//! needs, and only from the guard's folder.
+//! The build context. The relay's context is the repository root, because its workspace depends on
+//! crates under `crates/` by path, and BuildKit reads `Dockerfile.dockerignore` beside the
+//! Dockerfile to let in only what the image needs. The Dockerfile must copy only those files.
 
-use super::{read, relay_dir};
+use super::{read, relay_dir, repo_root};
 
 /// The lines of an ignore file that are rules: no comment, no blank line.
 fn rules(text: &str) -> Vec<String> {
@@ -159,5 +157,25 @@ fn a_line_that_reads_no_file_of_the_context_is_not_a_copy() {
         " FROM alpine",
     ] {
         assert!(context_readers(line).is_empty(), "{line}");
+    }
+}
+
+/// Every workflow that builds the relay passes the repository root as the context. With `docker` as
+/// the context, the `COPY crates/...` lines find nothing and the build fails, which a release finds
+/// only after its tag is pushed.
+#[test]
+fn every_workflow_builds_the_relay_from_the_repository_root() {
+    let release = read(&repo_root().join(".github/workflows/release.yml"));
+    let builds: Vec<&str> = release
+        .lines()
+        .map(str::trim)
+        .filter(|line| line.contains("--file docker/relay/Dockerfile"))
+        .collect();
+    assert!(!builds.is_empty(), "release.yml builds the relay");
+    for line in builds {
+        assert!(
+            line.ends_with("--file docker/relay/Dockerfile ."),
+            "release.yml: {line}"
+        );
     }
 }

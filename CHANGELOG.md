@@ -6,9 +6,11 @@ All notable changes to Sluice are in this file. The format follows
 
 ## [Unreleased]
 
-## [0.2.0](https://github.com/sanamhub/sluice/compare/v0.1.1...v0.2.0) - 2026-12-05
+## [0.2.1](https://github.com/sanamhub/sluice/compare/v0.1.1...v0.2.1) - 2026-12-05
 
-Sluice becomes programmable and gets a desktop app. Upgrade both sides of a transfer.
+Sluice becomes programmable and gets a desktop app. Upgrade both sides of a transfer. The `v0.2.0`
+tag built no release: its workflow gave the relay image the wrong build context, so 0.2.1 is the
+first 0.2 release.
 
 ### Added
 
