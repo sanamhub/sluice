@@ -29,7 +29,7 @@ use serde::Deserialize;
 #[serde(deny_unknown_fields)]
 pub(crate) struct Config {
     /// `true` by default there (main.rs:108-109, 486-488). Here a missing one stays `None`, so that
-    /// the guard can refuse a config that writes `false` (ADR 0020).
+    /// the guard can refuse a config that writes `false` (ADR 0019).
     pub enable_relay: Option<bool>,
     pub http_bind_addr: Option<SocketAddr>,
     pub tls: Option<TlsConfig>,
@@ -37,7 +37,7 @@ pub(crate) struct Config {
     pub enable_quic_addr_discovery: bool,
     pub limits: Option<Limits>,
     /// `true` by default there (main.rs:146-147, 494-496). Here a missing one stays `None`, so the
-    /// guard can say that it was left out (ADR 0020).
+    /// guard can say that it was left out (ADR 0019).
     pub enable_metrics: Option<bool>,
     pub metrics_bind_addr: Option<SocketAddr>,
     pub key_cache_capacity: Option<usize>,

@@ -280,7 +280,7 @@ jobs:
             ${{ env.BUILD_MANIFEST_NAME }}
           retention-days: 30
 
-  # The relay image of ADR 0013 and the tool image of ADR 0033, on native amd64 and arm64 runners,
+  # The relay image of ADR 0028 and the tool image of ADR 0033, on native amd64 and arm64 runners,
   # beside the binary builds. They build and save, and push nothing: these jobs ask for no registry
   # permission. The `image-publish` job is the only one in this file that holds `packages: write`,
   # and the `release` environment pauses it. What a tag's own `release.yml` asks for is that
@@ -323,7 +323,7 @@ jobs:
       - name: Relay smoke test
         run: docker run --rm --entrypoint /usr/local/bin/iroh-relay "sluice-relay:$ARCH" --version
       # The image starts with a read-only root, and its guard refuses each config that would open
-      # more than it says (ADR 0019, ADR 0020).
+      # more than it says (ADR 0019).
       - name: Guard smoke test
         run: bash docker/smoke-test.sh relay "sluice-relay:$ARCH"
       # The tool's own context is the repository root, because it compiles the workspace. The

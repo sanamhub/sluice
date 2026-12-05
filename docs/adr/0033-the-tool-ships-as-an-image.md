@@ -1,13 +1,13 @@
 # 0033. The tool ships as a container image beside the relay
 
-**Status:** Accepted **Date:** 2026-10-29 **Approved by:** @sanamhub **Relates to:** ADR 0003, ADR 0013, ADR 0028
+**Status:** Accepted **Date:** 2026-10-29 **Approved by:** @sanamhub
 
 ## Context
 
-The 0.1.0 release ships the `sluice` binary for six targets and the `relay` image, and nothing
-else. A user who runs a service in a container can pull the relay, but has to download and unpack
-the binary on the host to send or receive a folder. That is two ways to get the same program, and
-the container has no supported way to hold the identity that makes a ticket work again.
+A release ships the `sluice` binary for six targets and the `relay` image. With only those, a user
+who runs a service in a container can pull the relay, but has to download and unpack the binary on
+the host to send or receive a folder. That is two ways to get the same program, and the container
+has no supported way to hold the identity that makes a ticket work again.
 
 The relay image's decisions already fit a second image: two base images pinned by digest, a
 distroless runtime with no shell, uid 65532, one build per native architecture, syft SBOMs, and a

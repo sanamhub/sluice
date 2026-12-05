@@ -4,12 +4,12 @@
 
 ## Context
 
-The engine depends on iroh, which is Rust (ADR 0001). Two pages run in a browser tab, and the desktop
-app has a window of its own (ADR 0009). Every additional language in the product adds a toolchain that contributors must
-install and that CI must build on three operating systems.
+The engine depends on iroh, which is Rust (ADR 0001). Two pages run in a browser tab, and the
+desktop app has a window of its own (ADR 0009). Every additional language in the product adds a
+toolchain that contributors must install and that CI must build on three operating systems.
 
-An optional multi-user service with policy and audit was considered for the first releases. It would
-have been a third language and a second deployable unit before anyone has used the CLI.
+An optional multi-user service with policy and audit would be a third language and a second
+deployable unit.
 
 ## Decision
 
@@ -31,5 +31,5 @@ every Go transfer tool we compared sits below the speed tier we are aiming for.
 
 - `cargo nextest run` works on a clean clone with only a Rust toolchain.
 - The pages need Bun for development and nothing else; the desktop app needs only Rust.
-- Remote control and multi-user policy wait for the control API (1.1) and for the separate proposal.
+- Remote control of a daemon is ADR 0039; multi-user policy waits for its own proposal.
 - Revisit if the control API is not enough for team deployments that ask for it.

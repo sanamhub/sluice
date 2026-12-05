@@ -1,4 +1,4 @@
-//! The rules of ADR 0020 that hold in every mode: HTTPS stays on, metrics are written out, and the
+//! The rules of ADR 0019 that hold in every mode: HTTPS stays on, metrics are written out, and the
 //! HTTP access URL holds no secret.
 
 use super::m;

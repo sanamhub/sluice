@@ -1,6 +1,6 @@
 # sluice-relay-guard
 
-The entry point of the [`relay`](../relay/README.md) image (ADR 0019, ADR 0020, ADR 0021). It
+The entry point of the [`relay`](../relay/README.md) image (ADR 0019). It
 checks the config that `iroh-relay` 1.6.0 is about to start with, refuses one that would open
 more than the operator wrote, and then replaces itself with
 `/usr/local/bin/sluice-relay --config-path=/proc/self/fd/0`, with a sealed copy of the bytes it
@@ -16,7 +16,7 @@ sluice-relay-guard [--open | --behind-proxy] --config-path <file>
 | open | `--open` | lets anyone relay, with `limits.client.rx.bytes_per_second` set |
 
 `--behind-proxy` is not a mode: it is added to closed or open mode when the config has no `[tls]`
-table and a proxy in front ends TLS (ADR 0021). It is refused with `[tls]`.
+table and a proxy in front ends TLS (ADR 0019). It is refused with `[tls]`.
 
 ## Why it exists
 
@@ -57,15 +57,15 @@ path or an argument, is escaped, so a refusal is one line.
 | `access` missing, `"everyone"` or a denylist, without `--open` | it lets in ids nobody listed |
 | `--open` without `limits.client.rx.bytes_per_second` | ADR 0011: open needs a per-client byte limit |
 | `--open` with an allowlist, an HTTP check or shared tokens | the flag must mean what it says |
-| a relay config with no `[tls]` table, without `--behind-proxy` | iroh-relay serves plain HTTP, and a shared token or bearer token would cross the network in clear text (ADR 0021) |
+| a relay config with no `[tls]` table, without `--behind-proxy` | iroh-relay serves plain HTTP, and a shared token or bearer token would cross the network in clear text (ADR 0019) |
 | `--behind-proxy` with a `[tls]` table | iroh-relay ends TLS itself, so the flag and the config disagree |
 | an allowlist or denylist entry that is not 64 lower-case hex digits of an ed25519 public key | iroh-relay refuses to start on an id it cannot read, and the README says to paste what `sluice id` prints |
 | an empty `access.shared_token` list, or an empty token in it, unless `IROH_RELAY_ACCESS_TOKEN` is set | iroh-relay refuses both at start, and the variable replaces the list |
 | `IROH_RELAY_ACCESS_TOKEN` set but empty, in every mode | iroh-relay would take the empty value as the only token |
-| `[tls] dangerous_http_only = true` (ADR 0020) | it turns HTTPS off, as `--dev` does; a config with no `[tls]` needs `--behind-proxy` instead |
-| no `enable_metrics` line (ADR 0020) | iroh-relay then serves metrics on port 9090 with no login; `true` and `false` both start |
-| an `access.http.url` that is not an absolute http or https URL, or holds a user name, password, query or fragment (ADR 0020) | iroh-relay logs the URL when a check fails; a secret goes in `bearer_token`, a header |
-| `enable_relay = false` (ADR 0020) | the relay half is off, so no traffic passes; the image exists to carry it |
+| `[tls] dangerous_http_only = true` (ADR 0019) | it turns HTTPS off, as `--dev` does; a config with no `[tls]` needs `--behind-proxy` instead |
+| no `enable_metrics` line (ADR 0019) | iroh-relay then serves metrics on port 9090 with no login; `true` and `false` both start |
+| an `access.http.url` that is not an absolute http or https URL, or holds a user name, password, query or fragment (ADR 0019) | iroh-relay logs the URL when a check fails; a secret goes in `bearer_token`, a header |
+| `enable_relay = false` (ADR 0019) | the relay half is off, so no traffic passes; the image exists to carry it |
 | `[meet] enable = true` without `rate_per_ip`, `max_plates` or `ttl_seconds` | ADR 0041: an enabled meeting place must state all three limits |
 | a `[meet]` limit outside 1..=600, 1..=9999 or 60..=600 | the bounds ADR 0041 sets |
 | `cert_mode = "LetsEncrypt"` with `[meet] enable = true` | T89 does not carry ACME into `sluice-relay`; the line names the limit and says so |
@@ -76,17 +76,16 @@ itself cannot be started, the guard exits with 69, `EX_UNAVAILABLE`.
 ## The relay reads a sealed copy of the bytes the guard checked
 
 The guard opens the config once, checks that it is a regular file, reads it, and copies those bytes
-into a `memfd` (ADR 0021). The open does not wait on a FIFO (`O_NONBLOCK`), and the open file's own
+into a `memfd` (ADR 0019). The open does not wait on a FIFO (`O_NONBLOCK`), and the open file's own
 metadata is checked, so a FIFO put at the path after the first look is refused instead of waiting
 for a writer. It seals the copy against a write, a growth, a shrink and any further seal, puts it on
 descriptor 0 with `dup2`, and closes the file it opened. Before it replaces itself it checks that
 `/proc/self/fd/0` names the copy by device and inode, and reads the bytes back through it. Only then
 does it exec iroh-relay, told to read `/proc/self/fd/0`.
 
-A rename over the path cannot reach the relay, and neither can an edit in place, which ADR 0020
-accepted a window for. Nor can a write that truncates the file before it writes, as `cat >` or a
-generator script does, which would leave iroh-relay an empty file and `toml::from_str("")` is its
-open default.
+A rename over the path cannot reach the relay, and neither can an edit in place. Nor can a write
+that truncates the file before it writes, as `cat >` or a generator script does, which would leave
+iroh-relay an empty file and `toml::from_str("")` is its open default.
 
 **The path must resolve, or the relay runs open.** iroh-relay tests its config path with
 `exists()`, which is false on any error, and then runs its open default: relay on, everyone, no

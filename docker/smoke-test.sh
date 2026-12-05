@@ -3,7 +3,7 @@
 # was given and not as iroh-relay's open default, and the guard refuses each config that would open
 # more than the operator wrote, with exit code 64 and one line that names the key. images.yml and
 # release.yml run it on every build of the image, so a guard that lets a mistake through fails CI
-# (ADR 0019, ADR 0020).
+# (ADR 0019).
 #
 # Usage: docker/smoke-test.sh relay <image>
 #
@@ -157,7 +157,7 @@ starts() {
 
 # What the container's PID 1 is, as the host sees it: iroh-relay itself, started with the path of
 # its own descriptor 0, and that descriptor is the sealed copy of the shipped config, not the file
-# (ADR 0021). The copy's link names a `memfd:`, and its bytes are the shipped config's. The
+# (ADR 0019). The copy's link names a `memfd:`, and its bytes are the shipped config's. The
 # container runs with no `--security-opt`, so Docker's default seccomp profile is what allows the
 # memfd and its seals, and with a read-only root. It runs as the host user so that the host may
 # read /proc/<pid>/fd, and only here.

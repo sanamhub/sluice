@@ -158,8 +158,7 @@ at most 16,384 need-ranges. A 100 GiB target holds no more than a 1 GiB one.
 The candidate is the file the user named and nothing else. It is opened as a send opens an input,
 read-only and without following a link, and read only inside the length it had when it was opened. A
 requester discloses which parts of that file it holds, by the ranges it leaves out, to the sender it
-fetches from: `SPEC.md` section 7 says so, and ADR 0035 corrects ADR 0005's consequence that the
-requester reveals nothing.
+fetches from. `SPEC.md` section 7 and ADR 0035 say so.
 
 ### Directory manifest
 
@@ -286,7 +285,7 @@ much beside its output instead of a second copy of everything it has written. A 
 segment until it stops, because a reader may ask for any of them until then, and what it leaves is
 bounded by its folder going away. Every other store keeps its bytes until the command is done with
 them: a resume store has to outlive the command, and a pack, a manifest or a range is in a folder
-that is removed when the command ends. ADR 0029, ADR 0030.
+that is removed when the command ends. ADR 0030.
 **What a crash may take from a store.** A store that keeps its blobs syncs them before it records
 that it holds one (`CrashConsistency::PowerLoss`). Only the partial store beside a destination
 survives the command that made it, and a resumed receive links a blob it recorded into the output
@@ -370,14 +369,14 @@ configured. The home's identity key is why the id itself survives.
 **One container, two recipes.** The `relay` image runs both halves of `iroh-relay`. As a meeting
 point its per-client limit is 64 KiB/s, enough to coordinate and too little to carry files. As a
 full relay the operator sets the limit from the host's bandwidth and carries the bill. A transfer
-with no direct path 10 seconds in prints one line naming the relay and goes on. ADR 0028, and
-ADR 0032, which removes the second image.
+with no direct path 10 seconds in prints one line naming the relay and goes on. There is no image
+for address discovery alone. ADR 0028.
 
 **Relays run closed.** A leaked relay URL is free bandwidth for anyone, so our relay image ships
 with authorization on. `open` mode needs a flag and a per-client byte rate limit; `iroh-relay` has
 no working connection-accept limit, so byte limits are all we document. The image starts through
 [`sluice-relay-guard`](../docker/guard/README.md), which refuses a config that would open more than
-it says. ADR 0019, ADR 0020.
+it says. ADR 0019.
 
 **Every transfer says how it is connected.** The progress line and `--json` output show direct or
 relayed, and through which relay. A transfer that has no direct path ten seconds after its
@@ -400,9 +399,9 @@ needs, and what its first proof measured, is in [`browser.md`](browser.md).
 QUIC carries discovery, hole punching, relay and control, and by default the data too. The settings
 that matter for throughput:
 
-- **Cubic** by default, with **BBRv3** selectable. ADR 0015 chose BBRv3, but `noq` 1.4.0's BBRv3
-  has a max bandwidth bug (noq#852, fix quinn-rs/quinn#2481) that is not in a release yet, so
-  ADR 0023 holds the default at Cubic until it is. Loss-based control cannot meet the lossy-path
+- **Cubic** by default, with **BBRv3** selectable. `noq`'s BBRv3 has a max bandwidth bug (noq#852,
+  fix quinn-rs/quinn#2481) that is not in the release Sluice uses, so ADR 0023 holds the default at
+  Cubic until it is. Loss-based control cannot meet the lossy-path
   targets, so the switch back follows a measurement on S5, not only the release.
 - **Windows sized to the bandwidth-delay product.** 1 Gbit/s at 100 ms needs 12.5 MB in flight. The
   defaults are far smaller.
@@ -514,19 +513,19 @@ The ticket of a send is returned only in `secret_ticket`. A send or a receive re
 | Client | Shape |
 |---|---|
 | CLI | The engine in process for one-shot commands, or a client of the running daemon. Human output unless `--json` is given, on a terminal or not. A terminal decides only colour, progress and whether to prompt |
-| Desktop | Tauri 2 shell with the engine compiled in. One process, no sidecar |
-| Browser | Svelte 5 PWA with the WASM build loaded when a transfer starts. Writes through the File System Access API on Chromium, OPFS elsewhere |
+| Desktop | A Slint window with the engine compiled in through `sluice-embed`. One process, no sidecar, no webview |
+| Browser | Svelte 5 pages: the website's receive page with the WASM build, and the page the daemon serves on loopback (ADR 0036) |
 | MCP | `sluice mcp` over stdio, in the same binary |
 
-The UI is one Svelte 5 codebase for both the browser and Tauri (ADR 0009). It has keyboard
-navigation and WCAG 2.2 AA contrast from the first screen, and every string is externalized.
+The desktop app is Slint and the browser pages are Svelte 5 (ADR 0009). They share the site's
+palette, not code. Both have keyboard navigation and WCAG 2.2 AA contrast from the first screen.
 
 **Bindings live in `sdk/`, in this repository.** There are two surfaces. ADR 0017.
 
-1. **In process.** A hand-written C ABI (`sluice-ffi`, with a `cbindgen` header) for C and C++. A
-   UniFFI facade crate over it generates Python, Kotlin, Swift and Ruby, and Go and C# through
-   NordSecurity's generators. Node uses napi-rs, the browser wasm-bindgen. Async calls and progress
-   callbacks are part of every binding.
+1. **In process.** Every binding wraps one Rust facade, `sdk/sluice-embed` (ADR 0042). A
+   hand-written C ABI (`sluice-ffi`, with a `cbindgen` header) serves C and C++, and Go and C# over
+   it. `sluice-uniffi` generates Python, Kotlin and Swift. Node uses napi-rs, the browser
+   wasm-bindgen. Events cross as the JSON objects `sluice --json` prints.
 2. **Out of process.** Clients generated from `proto/sluice/v1` for every other language, talking to
    a running daemon over a local socket. MCP sits on this surface.
 

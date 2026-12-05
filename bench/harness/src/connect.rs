@@ -1,5 +1,5 @@
 //! `bench connect`: how often two hosts connect when a rendezvous server is all the infrastructure
-//! they have (ADR 0013).
+//! they have (ADR 0028).
 
 use std::{
     path::PathBuf,
