@@ -2,6 +2,8 @@
 // landing page, and a link is better than a copy that drifts.
 export const REPO = "https://github.com/sanamhub/sluice";
 export const RELEASES = `${REPO}/releases`;
+/** The desktop app's installers, released under their own `app-v` tags. */
+export const APP_RELEASE = `${REPO}/releases/tag/app-v0.2.0`;
 export const BLOB = `${REPO}/blob/main`;
 export const SPEC = `${BLOB}/SPEC.md`;
 export const THREAT_MODEL = `${BLOB}/docs/threat-model.md`;

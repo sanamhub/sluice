@@ -42,6 +42,8 @@
           <div class="actions">
             {#if row.phase === 'done' && row.path && onreveal}
               <button class="quiet" onclick={() => onreveal(row)} aria-label="Show {row.name} in its folder">Show in folder</button>
+            {:else if row.phase === 'failed' && row.retry}
+              <button class="quiet" onclick={() => row.retry?.()} aria-label="Try again: {row.name}">Try again</button>
             {:else if row.phase === 'waiting' || row.phase === 'moving'}
               <button class="quiet" onclick={() => oncancel(row)} aria-label="Stop {row.name}">Stop</button>
             {/if}

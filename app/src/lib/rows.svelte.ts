@@ -17,6 +17,8 @@ export interface Row {
   path: string | null
   startedAt: number
   seconds: number
+  /** Starts the same transfer again, when it can be: a receive keeps its ticket for this. */
+  retry?: () => Promise<void>
 }
 
 export const rows = $state<Row[]>([])
@@ -53,6 +55,21 @@ export function track(
 }
 
 export const find = (id: string | number) => rows.find((r) => r.id === String(id))
+
+/** Gives a row a way to start again. The new attempt is a new row in the old one's place. */
+export function retryable(id: string | number, again: () => Promise<string | number>) {
+  const row = find(id)
+  if (!row) return
+  row.retry = async () => {
+    const at = rows.findIndex((r) => r.id === String(id))
+    const next = await again()
+    const fresh = rows.findIndex((r) => r.id === String(next))
+    if (at >= 0 && fresh >= 0) {
+      const [moved] = rows.splice(fresh, 1)
+      rows.splice(at, 1, moved)
+    }
+  }
+}
 
 /** Ends a row once, and says so. */
 export function finish(row: Row, phase: Exclude<Phase, 'waiting' | 'moving'>, note: string) {

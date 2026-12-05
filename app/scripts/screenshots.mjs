@@ -153,6 +153,14 @@ const scenarios = {
     await page.locator('textarea').fill(TICKET)
     await page.getByRole('button', { name: 'Receive' }).waitFor()
   },
+  'receive-failed': async (page) => {
+    await page.locator('textarea').fill(TICKET)
+    await page.getByRole('button', { name: 'Receive' }).click()
+    await page.evaluate(() =>
+      window.__emit('transfer', { type: 'failed', id: 7, kind: 'network', message: 'The sender went away before the transfer finished' }),
+    )
+    await page.getByRole('button', { name: /Try again/ }).waitFor()
+  },
   settings: async (page) => {
     await page.getByRole('button', { name: 'Settings' }).click()
     await page.getByText('AI assistants').waitFor()
