@@ -66,8 +66,8 @@ license, so its choices carry over.
   depend on WebKitGTK.
 - The site and the app share a palette, not code: a change to the transfer list's look is made in
   Svelte for the pages and in Slint for the app.
-- A screen reader reads the app through AccessKit. Slint has no live region, so a row's accessible
-  description carries its state and a status line under the list repeats the last start or end.
+- A screen reader reads the app through AccessKit. A transfer's start and end are said once
+  through a polite live region, and a row's accessible description carries its state.
 - Files dropped from another app work on Windows, macOS and X11. winit 0.30 has no file drops on
   Wayland, so there the buttons open the picker.
 - The macOS link handler is the app's only `unsafe` code, in one module.
