@@ -17,6 +17,17 @@ html {
   html {
     scroll-behavior: smooth;
   }
+
+  /* Moving to another page of the site is one short cross-fade, and the header stays put through
+     it. With reduced motion the page changes at once. */
+  @view-transition {
+    navigation: auto;
+  }
+}
+
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 240ms;
 }
 
 body {
