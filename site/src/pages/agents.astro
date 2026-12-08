@@ -188,6 +188,7 @@ const config = [
 
     .agents-setup .clients {
         display: grid;
+        grid-template-columns: minmax(0, 1fr);
         gap: var(--space-3);
     }
 
@@ -262,7 +263,7 @@ const config = [
 
     @media (max-width: 60rem) {
         .rules {
-            grid-template-columns: 1fr;
+            grid-template-columns: minmax(0, 1fr);
         }
     }
 
@@ -285,7 +286,7 @@ const config = [
         }
 
         .client :global(.install-code) {
-            grid-template-columns: 1fr;
+            grid-template-columns: minmax(0, 1fr);
         }
 
         .client :global(.copy) {
