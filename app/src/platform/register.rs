@@ -50,14 +50,73 @@ fn linux() -> std::io::Result<()> {
     };
     std::fs::create_dir_all(&dir)?;
     let name = "dev.sluice.app-links.desktop";
-    let exec = appimage.to_string_lossy().replace('"', "\\\"");
+    let exec = exec_arg(&appimage.to_string_lossy());
     let entry = format!(
-        "[Desktop Entry]\nType=Application\nName=Sluice\nExec=\"{exec}\" %u\nNoDisplay=true\n\
+        "[Desktop Entry]\nType=Application\nName=Sluice\nExec={exec} %u\nNoDisplay=true\n\
          MimeType=x-scheme-handler/sluice;\n"
     );
     std::fs::write(dir.join(name), entry)?;
-    std::process::Command::new("xdg-mime")
+    let status = std::process::Command::new("xdg-mime")
         .args(["default", name, "x-scheme-handler/sluice"])
-        .status()
-        .map(|_| ())
+        .status()?;
+    if status.success() {
+        Ok(())
+    } else {
+        Err(std::io::Error::other(format!(
+            "xdg-mime default {name} failed: {status}"
+        )))
+    }
+}
+
+/// One argument of a Desktop Entry `Exec` key, quoted as the Desktop Entry Specification says.
+/// Inside the quotes `"`, `` ` ``, `$` and `\` take a backslash; then the key's value is a string,
+/// whose own escapes double every backslash and spell out line breaks and tabs. `%` is doubled, so
+/// it is never read as a field code.
+#[cfg(any(target_os = "linux", test))]
+fn exec_arg(arg: &str) -> String {
+    let mut quoted = String::with_capacity(arg.len() + 2);
+    for c in arg.chars() {
+        match c {
+            '"' | '`' | '$' | '\\' => {
+                quoted.push('\\');
+                quoted.push(c);
+            }
+            '%' => quoted.push_str("%%"),
+            _ => quoted.push(c),
+        }
+    }
+    let mut value = String::with_capacity(quoted.len() + 2);
+    value.push('"');
+    for c in quoted.chars() {
+        match c {
+            '\\' => value.push_str("\\\\"),
+            '\n' => value.push_str("\\n"),
+            '\t' => value.push_str("\\t"),
+            '\r' => value.push_str("\\r"),
+            _ => value.push(c),
+        }
+    }
+    value.push('"');
+    value
+}
+
+#[cfg(test)]
+mod tests {
+    use super::exec_arg;
+
+    #[test]
+    fn an_exec_argument_is_quoted_and_escaped_twice() {
+        assert_eq!(
+            exec_arg("/opt/Sluice.AppImage"),
+            r#""/opt/Sluice.AppImage""#
+        );
+        assert_eq!(exec_arg("/home/me/My Apps/s"), r#""/home/me/My Apps/s""#);
+        // The specification's own examples: a dollar sign is `\\$`, a backslash `\\\\`.
+        assert_eq!(exec_arg("a$b"), r#""a\\$b""#);
+        assert_eq!(exec_arg(r"a\b"), r#""a\\\\b""#);
+        assert_eq!(exec_arg(r#"say "hi""#), r#""say \\"hi\\"""#);
+        assert_eq!(exec_arg("a`b`"), r#""a\\`b\\`""#);
+        assert_eq!(exec_arg("100%u"), r#""100%%u""#);
+        assert_eq!(exec_arg("a\nb"), r#""a\nb""#);
+    }
 }

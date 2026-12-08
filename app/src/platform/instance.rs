@@ -8,6 +8,9 @@
 
 use std::io::{BufRead, BufReader, Read, Write};
 use std::path::PathBuf;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::time::Duration;
 
 use interprocess::local_socket::prelude::*;
 use interprocess::local_socket::{
@@ -26,6 +29,10 @@ pub enum Claim {
 const LINE_LIMIT: u64 = 4096;
 /// The most links one request carries.
 const LINKS_LIMIT: usize = 8;
+/// The most connections read at once. More are closed unread.
+const READERS_LIMIT: usize = 4;
+/// How long a connection may take to send its request, where the system supports a timeout.
+const READ_TIMEOUT: Duration = Duration::from_secs(5);
 
 enum Address {
     Namespaced(String),
@@ -38,41 +45,85 @@ pub fn claim(links: &[String]) -> std::io::Result<Claim> {
 }
 
 /// Serves the listener on a thread of its own: `opened` gets the links of each `open` request.
-pub fn serve(listener: Listener, opened: impl Fn(Vec<String>) + Send + 'static) {
-    std::thread::Builder::new()
+/// Each connection is read on a thread of its own, so one that sends nothing holds up no other.
+pub fn serve(listener: Listener, opened: impl Fn(Vec<String>) + Send + Sync + 'static) {
+    let opened = Arc::new(opened);
+    let reading = Arc::new(AtomicUsize::new(0));
+    let spawned = std::thread::Builder::new()
         .name("sluice-instance".to_string())
         .spawn(move || {
             for connection in listener.incoming() {
-                let Ok(stream) = connection else { break };
-                if let Some(links) = read_request(stream) {
-                    opened(links);
+                let stream = match connection {
+                    Ok(stream) => stream,
+                    Err(error) => {
+                        eprintln!("sluice: a second launch could not connect: {error}");
+                        // A failure that repeats does not spin the thread.
+                        std::thread::sleep(Duration::from_millis(100));
+                        continue;
+                    }
+                };
+                if reading.fetch_add(1, Ordering::SeqCst) >= READERS_LIMIT {
+                    reading.fetch_sub(1, Ordering::SeqCst);
+                    continue;
+                }
+                let opened = Arc::clone(&opened);
+                let done = Arc::clone(&reading);
+                let read = std::thread::Builder::new()
+                    .name("sluice-instance-read".to_string())
+                    .spawn(move || {
+                        // Where the system has read timeouts, a silent client is let go.
+                        let _ = stream.set_recv_timeout(Some(READ_TIMEOUT));
+                        if let Some(links) = read_request(stream) {
+                            opened(links);
+                        }
+                        done.fetch_sub(1, Ordering::SeqCst);
+                    });
+                if let Err(error) = read {
+                    eprintln!("sluice: could not read a second launch: {error}");
+                    reading.fetch_sub(1, Ordering::SeqCst);
                 }
             }
-        })
-        .ok();
+        });
+    if let Err(error) = spawned {
+        eprintln!("sluice: running without the one-instance check: {error}");
+    }
 }
 
 /// `open`, then up to `LINKS_LIMIT` lines that each hold a link. Anything else is not ours.
-fn read_request(stream: Stream) -> Option<Vec<String>> {
+fn read_request(stream: impl Read) -> Option<Vec<String>> {
     let mut reader = BufReader::new(stream);
-    if read_line(&mut reader)? != "open" {
-        return None;
+    match read_line(&mut reader) {
+        Line::Text(first) if first == "open" => {}
+        _ => return None,
     }
     let mut links = Vec::new();
     while links.len() < LINKS_LIMIT {
         match read_line(&mut reader) {
-            Some(line) if !line.is_empty() => links.push(line),
+            Line::Text(line) if !line.is_empty() => links.push(line),
+            // A line cut at the limit would read as a link that was never sent, so it and
+            // everything after it is dropped.
             _ => break,
         }
     }
     Some(links)
 }
 
-fn read_line(reader: &mut BufReader<Stream>) -> Option<String> {
+enum Line {
+    Text(String),
+    /// The stream ended, failed, or sent a line longer than `LINE_LIMIT`.
+    End,
+}
+
+fn read_line(reader: &mut impl BufRead) -> Line {
     let mut line = String::new();
     match reader.by_ref().take(LINE_LIMIT).read_line(&mut line) {
-        Ok(0) | Err(_) => None,
-        Ok(_) => Some(line.trim().to_owned()),
+        Ok(0) | Err(_) => Line::End,
+        Ok(read)
+            if u64::try_from(read).unwrap_or(u64::MAX) >= LINE_LIMIT && !line.ends_with('\n') =>
+        {
+            Line::End
+        }
+        Ok(_) => Line::Text(line.trim().to_owned()),
     }
 }
 
@@ -178,6 +229,50 @@ mod tests {
             .recv_timeout(std::time::Duration::from_secs(5))
             .expect("the first instance hears the second");
         assert_eq!(got, links);
+    }
+
+    #[test]
+    fn a_client_that_sends_nothing_holds_up_no_other() {
+        let (address, _dir) = test_address("silent");
+        let Ok(Claim::Primary(listener)) = claim_at(&address, &[]) else {
+            panic!("the first claim listens");
+        };
+        let (tx, rx) = std::sync::mpsc::channel();
+        serve(listener, move |links| {
+            let _ = tx.send(links);
+        });
+        let silent = connect(&address).expect("connects");
+        let links = vec!["sluice://receive#sluice1abc".to_string()];
+        assert!(matches!(claim_at(&address, &links), Ok(Claim::Secondary)));
+        let got = rx
+            .recv_timeout(std::time::Duration::from_secs(5))
+            .expect("the second launch is heard while the first client is silent");
+        assert_eq!(got, links);
+        drop(silent);
+    }
+
+    #[test]
+    fn a_request_is_open_then_links_and_a_line_at_the_limit_ends_it() {
+        let request = |text: &str| read_request(std::io::Cursor::new(text.as_bytes().to_vec()));
+        assert_eq!(
+            request("open\na\nb\n"),
+            Some(vec!["a".to_string(), "b".to_string()])
+        );
+        assert_eq!(request("open\na"), Some(vec!["a".to_string()]));
+        assert_eq!(request("hello\na\n"), None);
+        assert_eq!(request(""), None);
+        let limit = usize::try_from(LINE_LIMIT).expect("fits");
+        let long = "x".repeat(limit + 10);
+        assert_eq!(
+            request(&format!("open\na\n{long}\nb\n")),
+            Some(vec!["a".to_string()])
+        );
+        assert_eq!(request(&format!("{long}\n")), None);
+        let many = "link\n".repeat(20);
+        assert_eq!(
+            request(&format!("open\n{many}")).map(|links| links.len()),
+            Some(LINKS_LIMIT)
+        );
     }
 
     #[test]
