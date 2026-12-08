@@ -46,8 +46,9 @@ fn three_tickets_run_together_and_write_every_file() {
     }
 }
 
-/// A cap slows a transfer down by about its size divided by the rate. The test allows a quarter
-/// either side, because a loopback transfer also spends time on setup and on the last bytes.
+/// A cap slows a transfer down by about its size divided by the rate: 2 MiB at 1 MiB/s takes at
+/// least 1.5 s. The upper bound only catches a cap that stalls: a shared Windows runner has taken
+/// 12.8 s for the whole receive, setup and process start included.
 #[test]
 fn a_rate_cap_slows_a_receive() {
     let dir = tempfile::tempdir().unwrap();
@@ -75,7 +76,7 @@ fn a_rate_cap_slows_a_receive() {
         "2 MiB at 1 MiB/s took only {took:?}"
     );
     assert!(
-        took < Duration::from_secs(10),
+        took < Duration::from_secs(30),
         "the cap was far too slow: {took:?}"
     );
     wait_for_sender(&mut sender);
