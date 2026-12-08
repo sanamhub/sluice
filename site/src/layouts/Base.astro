@@ -77,14 +77,25 @@ const columns = [
     <head>
         <meta charset="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <meta name="color-scheme" content="light dark" />
+        <meta
+            name="theme-color"
+            content="#081820"
+            media="(prefers-color-scheme: dark)"
+            data-scheme="dark"
+        />
+        <meta
+            name="theme-color"
+            content="#eef3f1"
+            media="(prefers-color-scheme: light)"
+            data-scheme="light"
+        />
         <script src="/theme.js" is:inline></script>
         <title>{title}</title>
         <meta name="description" content={description} />
         {noindex ? <meta name="robots" content="noindex" /> : <link rel="canonical" href={canonical} />}
         <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
         <Fonts />
-        <meta name="theme-color" content="#081820" media="(prefers-color-scheme: dark)" />
-        <meta name="theme-color" content="#eef3f1" media="(prefers-color-scheme: light)" />
         {
             !noindex && (
                 <>
