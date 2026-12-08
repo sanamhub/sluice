@@ -22,7 +22,7 @@ export const WINGET = ["winget install --id sanamhub.sluice -e"];
 
 export const AUR = ["yay -S sluice-bin"];
 
-export const DOCKER = ["docker pull ghcr.io/sanamhub/sluice:0.2.0"];
+export const DOCKER = ["docker pull ghcr.io/sanamhub/sluice:0.2.2"];
 
 export const SOURCE = [
   "cargo install --git https://github.com/sanamhub/sluice sluice-cli --locked",
