@@ -3,7 +3,8 @@
 
 import { ScrollView } from "std-widgets.slint";
 import { Theme } from "theme.slint";
-import { Button } from "controls.slint";
+import { Button, ButtonKind, ErrorNote, Hint } from "controls.slint";
+import { Dialog } from "dialog.slint";
 import { TransferRow, DeviceRow, SendStage, ReceiveStage } from "types.slint";
 import { SendPanel, SendState } from "send.slint";
 import { ReceivePanel, ReceiveState } from "receive.slint";
@@ -52,8 +53,34 @@ export component MainWindow inherits Window {
     /// The dialogs load their state when they open.
     callback devices-opened();
     callback settings-opened();
+    /// My devices closed, by any of its ways out.
+    callback devices-closed();
+    /// Settings that could not be read, or a relay that could not be used, until a save.
+    in property <string> notice;
+    /// The tray's Quit asks first while something runs.
+    in-out property <bool> quit-open;
+    in property <string> quit-question;
+    callback quit();
 
     property <bool> narrow: root.width < 760px;
+
+    // A dialog that closes gives the focus back to the button that opened it.
+    changed devices-open => {
+        if (!self.devices-open) {
+            devices-button.focus();
+            root.devices-closed();
+        }
+    }
+    changed settings-open => {
+        if (!self.settings-open) {
+            settings-button.focus();
+        }
+    }
+    /// Takes the focus off the header buttons, for `--snapshot`, which opens and closes dialogs.
+    public function forget-focus() {
+        devices-button.clear-focus();
+        settings-button.clear-focus();
+    }
 
     VerticalLayout {
         Rectangle {
@@ -81,7 +108,7 @@ export component MainWindow inherits Window {
                 }
                 VerticalLayout {
                     alignment: center;
-                    Button {
+                    devices-button := Button {
                         text: "My devices";
                         clicked => {
                             root.devices-open = true;
@@ -91,7 +118,7 @@ export component MainWindow inherits Window {
                 }
                 VerticalLayout {
                     alignment: center;
-                    Button {
+                    settings-button := Button {
                         text: "Settings";
                         clicked => {
                             root.settings-open = true;
@@ -114,6 +141,7 @@ export component MainWindow inherits Window {
                 padding: Theme.space-3;
                 spacing: Theme.space-3;
                 alignment: start;
+                if root.notice != "": ErrorNote { text: root.notice; }
                 if !root.narrow: HorizontalLayout {
                     spacing: Theme.space-3;
                     // Two equal halves whatever either one shows, so nothing moves when a send
@@ -142,5 +170,27 @@ export component MainWindow inherits Window {
     }
     if root.settings-open: SettingsDialog {
         close => { root.settings-open = false; }
+    }
+    if root.quit-open: Dialog {
+        title: "Quit Sluice?";
+        card-width: 440px;
+        close => { root.quit-open = false; }
+        Hint {
+            text: root.quit-question;
+            font-size: Theme.step-0;
+        }
+        HorizontalLayout {
+            spacing: Theme.space-1;
+            alignment: end;
+            Button {
+                text: "Keep running";
+                clicked => { root.quit-open = false; }
+            }
+            Button {
+                kind: ButtonKind.gate;
+                text: "Quit";
+                clicked => { root.quit(); }
+            }
+        }
     }
 }

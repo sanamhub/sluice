@@ -1,18 +1,43 @@
 //! The system's file and folder pickers, the folder a file is in, and the clipboard.
 
+use std::future::Future;
 use std::path::{Path, PathBuf};
+use std::pin::Pin;
 
-/// Files to send, or `None` when the picker was closed. On Linux the picker is the XDG portal over
-/// D-Bus, which rfd drives itself.
-pub fn pick_files() -> Option<Vec<PathBuf>> {
-    rfd::FileDialog::new()
-        .set_title("Choose files to send")
-        .pick_files()
+/// What a picker chooses.
+#[derive(Clone, Copy)]
+pub enum Pick {
+    Files,
+    Folder,
 }
 
-/// A folder, or `None` when the picker was closed.
-pub fn pick_folder(title: &str) -> Option<PathBuf> {
-    rfd::FileDialog::new().set_title(title).pick_folder()
+/// What a picker hands back once it closes: the chosen paths, or none when it was cancelled.
+pub type Picked = Pin<Box<dyn Future<Output = Vec<PathBuf>> + Send>>;
+
+/// Opens the system's picker now and returns what it chose, to await off the window's thread.
+/// On Linux the picker is the XDG portal over D-Bus, which rfd drives itself; on macOS it must be
+/// opened on the main thread, which is why this opens it and only the waiting moves.
+pub fn pick(dialog: rfd::AsyncFileDialog, kind: Pick) -> Picked {
+    match kind {
+        Pick::Files => {
+            let chosen = dialog.pick_files();
+            Box::pin(async move {
+                chosen
+                    .await
+                    .map(|files| files.iter().map(|f| f.path().to_path_buf()).collect())
+                    .unwrap_or_default()
+            })
+        }
+        Pick::Folder => {
+            let chosen = dialog.pick_folder();
+            Box::pin(async move {
+                chosen
+                    .await
+                    .map(|folder| vec![folder.path().to_path_buf()])
+                    .unwrap_or_default()
+            })
+        }
+    }
 }
 
 /// Opens the folder `path` is in, with `path` selected where the system can do that.

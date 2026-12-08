@@ -8,10 +8,11 @@ use std::sync::Arc;
 use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
 use sluice_embed::SendConfig;
 
-use super::{App, post, with};
+use super::{App, pick, post, with};
 use crate::devices::Target;
 use crate::engine::Failure;
 use crate::links::SHARE_PAGE;
+use crate::platform::files::Pick;
 use crate::{SendStage, SendState};
 
 /// What the Send panel holds besides what it shows.
@@ -28,19 +29,10 @@ pub struct View {
 pub fn wire(app: &App) {
     let state = app.window.global::<SendState>();
     state.on_choose_files(|| {
-        with(|app| {
-            if let Some(paths) = crate::platform::files::pick_files() {
-                start(app, paths);
-            }
-        });
+        with(|app| pick(app, Pick::Files, "Choose files to send", start));
     });
     state.on_choose_folder(|| {
-        with(|app| {
-            let title = "Choose a folder to send";
-            if let Some(path) = crate::platform::files::pick_folder(title) {
-                start(app, vec![path]);
-            }
-        });
+        with(|app| pick(app, Pick::Folder, "Choose a folder to send", start));
     });
     state.on_again(|| {
         with(|app| {
@@ -55,9 +47,15 @@ pub fn wire(app: &App) {
     load_targets(app);
 }
 
-/// Refreshes the Send to choice from the list of paired computers.
+/// Refreshes the Send to choice from the list of paired computers, read off the window's thread.
 pub fn load_targets(app: &App) {
-    let targets = crate::devices::targets();
+    app.engine.runtime.spawn_blocking(|| {
+        let targets = crate::devices::targets();
+        post(move |app| show_targets(app, targets));
+    });
+}
+
+fn show_targets(app: &App, targets: Vec<Target>) {
     let mut names: Vec<SharedString> = vec!["Anyone with the link".into()];
     names.extend(targets.iter().map(|t| SharedString::from(t.name.as_str())));
     let state = app.window.global::<SendState>();
@@ -68,6 +66,9 @@ pub fn load_targets(app: &App) {
     state.set_targets(ModelRc::from(Rc::new(VecModel::from(names))));
     app.send.borrow_mut().targets = targets;
 }
+
+/// What Send says to files dropped or chosen while it still reads the last ones.
+const BUSY: &str = "Wait for the current send to finish, then send these.";
 
 /// `report.pdf`, or `report.pdf and 2 more`.
 fn label(paths: &[PathBuf]) -> String {
@@ -93,10 +94,14 @@ pub fn dropped(app: &App, paths: Vec<PathBuf>) {
 
 /// Reads and hashes `paths` off the window's thread, then shows the ticket or the delivery's row.
 pub fn start(app: &App, paths: Vec<PathBuf>) {
-    if paths.is_empty() || app.send.borrow().preparing {
+    if paths.is_empty() {
         return;
     }
     let state = app.window.global::<SendState>();
+    if app.send.borrow().preparing {
+        state.set_error(BUSY.into());
+        return;
+    }
     let label = label(&paths);
     state.set_error(SharedString::new());
     state.set_sent_to(SharedString::new());
@@ -153,6 +158,7 @@ fn prepared(
             return;
         }
     };
+    state.set_error(SharedString::new());
     let ticket = transfer.ticket().unwrap_or_default().to_string();
     let id = app.engine.register(transfer);
     if let Some(target) = target {

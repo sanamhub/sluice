@@ -4,14 +4,16 @@ use std::collections::BTreeSet;
 use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::Arc;
+use std::time::Duration;
 
-use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
+use slint::{ComponentHandle, ModelRc, SharedString, Timer, TimerMode, VecModel};
 use sluice_embed::{Listed, ReceiveConfig};
 
-use super::{App, post, with};
+use super::{App, pick, post, with};
 use crate::engine::Failure;
 use crate::format::{count, size};
 use crate::links::{looks_like_ticket, ticket_in, ticket_in_url};
+use crate::platform::files::Pick;
 use crate::rows::Retry;
 use crate::{ReceiveStage, ReceiveState};
 
@@ -23,7 +25,14 @@ pub struct View {
     offer: Option<Offer>,
     /// The folder chosen for this receive; `None` is the inbox.
     out: Option<PathBuf>,
+    /// Waits for typing to pause before the sender is asked, so each key does not dial it.
+    pause: Timer,
 }
+
+/// What Receive says to text that holds no ticket.
+const NOT_A_TICKET: &str = "That is not a Sluice ticket or link. A ticket starts with sluice1.";
+/// How long typing pauses before the sender is asked what a ticket offers.
+const PAUSE: Duration = Duration::from_millis(300);
 
 struct Offer {
     ticket: String,
@@ -36,13 +45,19 @@ pub fn wire(app: &App) {
     state.on_edited(|text| with(|app| check(app, text.as_str())));
     state.on_choose_out(|| {
         with(|app| {
-            let title = "Choose where to save";
-            if let Some(path) = crate::platform::files::pick_folder(title) {
-                app.window
-                    .global::<ReceiveState>()
-                    .set_save_to(path.display().to_string().into());
-                app.receive.borrow_mut().out = Some(path);
-            }
+            pick(
+                app,
+                Pick::Folder,
+                "Choose where to save",
+                |app, mut paths| {
+                    if let Some(path) = paths.pop() {
+                        app.window
+                            .global::<ReceiveState>()
+                            .set_save_to(path.display().to_string().into());
+                        app.receive.borrow_mut().out = Some(path);
+                    }
+                },
+            );
         });
     });
     state.on_take(|| with(take));
@@ -65,12 +80,14 @@ fn show_save_to(app: &App) {
 
 /// A `sluice://` link or the website's receive page opened the app with a ticket.
 pub fn open_link(app: &App, link: &str) {
+    let state = app.window.global::<ReceiveState>();
     let Some(ticket) = ticket_in_url(link) else {
+        app.receive.borrow_mut().asked += 1;
+        state.set_stage(ReceiveStage::Empty);
+        state.set_error(NOT_A_TICKET.into());
         return;
     };
-    app.window
-        .global::<ReceiveState>()
-        .set_text(ticket.as_str().into());
+    state.set_text(ticket.as_str().into());
     check(app, &ticket);
 }
 
@@ -85,16 +102,30 @@ fn check(app: &App, text: &str) {
         view.asked
     };
     if !looks_like_ticket(text) {
+        app.receive.borrow().pause.stop();
         state.set_stage(ReceiveStage::Empty);
         if !text.trim().is_empty() {
-            state.set_error(
-                "That is not a Sluice ticket or link. A ticket starts with sluice1.".into(),
-            );
+            state.set_error(NOT_A_TICKET.into());
         }
         return;
     }
     state.set_stage(ReceiveStage::Checking);
     let ticket = ticket_in(text).to_string();
+    // Each edit starts the pause again; the sender is asked once typing stops.
+    app.receive
+        .borrow()
+        .pause
+        .start(TimerMode::SingleShot, PAUSE, move || {
+            let ticket = ticket.clone();
+            with(move |app| inspect(app, asked, ticket));
+        });
+}
+
+/// Asks the sender what `ticket` offers, unless the text changed since.
+fn inspect(app: &App, asked: u64, ticket: String) {
+    if app.receive.borrow().asked != asked {
+        return;
+    }
     let engine = Arc::clone(&app.engine);
     app.engine.runtime.spawn_blocking(move || {
         let result = engine.client().inspect(&ticket).map_err(Failure::from);
@@ -155,7 +186,11 @@ struct Summary {
 impl Summary {
     fn of(listed: &[Listed]) -> Self {
         let files: Vec<&Listed> = listed.iter().filter(|e| e.kind == "file").collect();
-        let total = files.iter().map(|e| e.size).sum();
+        // The sizes come from the sender, so a sum that would overflow stops at the top.
+        let total = files
+            .iter()
+            .map(|e| e.size)
+            .fold(0_u64, u64::saturating_add);
         let mut seen = BTreeSet::new();
         let top: Vec<String> = listed
             .iter()
@@ -279,5 +314,15 @@ mod tests {
         let several = Summary::of(&[entry("a.txt", "file", 1), entry("b.txt", "file", 2)]);
         assert_eq!(several.title, "2 items");
         assert_eq!(several.top, ["a.txt", "b.txt"]);
+    }
+
+    #[test]
+    fn sizes_a_sender_makes_up_cannot_overflow_the_sum() {
+        let huge = Summary::of(&[
+            entry("a", "file", u64::MAX),
+            entry("b", "file", u64::MAX),
+            entry("c", "file", 7),
+        ]);
+        assert_eq!(huge.total, u64::MAX);
     }
 }

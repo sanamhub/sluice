@@ -31,7 +31,8 @@ launch hands its link to the running app and exits. Pasting the link or the bare
 works too.
 
 Closing the window while a transfer runs, or while paired devices can deliver here, hides it to the
-tray. With nothing running, closing quits. The tray icon opens the window or quits.
+tray. With nothing running, closing quits. The tray icon opens the window or quits; while something
+runs, Quit opens the window and asks first.
 
 ## My devices
 

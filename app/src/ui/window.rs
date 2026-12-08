@@ -20,13 +20,15 @@ pub fn wire(app: &App) {
     match SluiceTray::new() {
         Ok(tray) => {
             tray.on_open(|| with(show));
-            tray.on_quit(|| {
-                let _ = slint::quit_event_loop();
-            });
+            tray.on_quit(|| with(ask_to_quit));
             *app.tray.borrow_mut() = Some(tray);
         }
         Err(error) => eprintln!("sluice: no tray icon: {error}"),
     }
+
+    app.window.on_quit(|| {
+        let _ = slint::quit_event_loop();
+    });
 
     // Closing the window while a transfer runs, or while the app listens for paired devices, hides
     // it to the tray, so a send keeps serving and a device can still deliver. With nothing running,
@@ -85,4 +87,46 @@ pub fn show(app: &App) {
     app.window
         .window()
         .with_winit_window(slint::winit_030::winit::window::Window::focus_window);
+}
+
+/// Quits from the tray. While something runs, the window comes forward and asks first.
+fn ask_to_quit(app: &App) {
+    if !app.engine.busy() {
+        let _ = slint::quit_event_loop();
+        return;
+    }
+    app.window
+        .set_quit_question(quit_question(app.engine.running()).into());
+    app.window.set_devices_open(false);
+    app.window.set_settings_open(false);
+    app.window.set_quit_open(true);
+    show(app);
+}
+
+/// What the quit dialog asks: the transfers that stop, or the devices that cannot reach the app.
+fn quit_question(running: usize) -> String {
+    match running {
+        0 => "Your paired devices cannot send to this computer until Sluice starts again."
+            .to_string(),
+        1 => "1 transfer is running. Quitting stops it.".to_string(),
+        n => format!("{n} transfers are running. Quitting stops them."),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::quit_question;
+
+    #[test]
+    fn the_quit_question_says_what_stops() {
+        assert_eq!(
+            quit_question(1),
+            "1 transfer is running. Quitting stops it."
+        );
+        assert_eq!(
+            quit_question(3),
+            "3 transfers are running. Quitting stops them."
+        );
+        assert!(quit_question(0).contains("paired devices"));
+    }
 }
