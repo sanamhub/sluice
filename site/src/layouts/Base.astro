@@ -29,6 +29,26 @@ interface Props {
 }
 
 const { title, description, noindex = false } = Astro.props;
+
+// Chromium fetches a same-origin page once the pointer rests on its link, so the next page opens
+// from cache. Prefetch only, not prerender: the hero scene should not start in a hidden page. The
+// receive page reads its ticket from the address, and the previews are not part of the site.
+const speculation = JSON.stringify({
+    prefetch: [
+        {
+            where: {
+                and: [
+                    { href_matches: "/*" },
+                    { not: { href_matches: "/r" } },
+                    { not: { href_matches: "/r/*" } },
+                    { not: { href_matches: "/v" } },
+                    { not: { href_matches: "/v/*" } },
+                ],
+            },
+            eagerness: "moderate",
+        },
+    ],
+});
 const canonical = new URL(Astro.url.pathname, SITE_URL);
 const ogImage = new URL("/og.png", SITE_URL);
 
@@ -199,6 +219,7 @@ const columns = [
                 </div>
             </div>
         </footer>
+        <script type="speculationrules" is:inline set:html={speculation} />
         <script>
             import "../scripts/theme-toggle";
         </script>

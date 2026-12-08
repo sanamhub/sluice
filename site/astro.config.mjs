@@ -21,7 +21,8 @@ export default defineConfig({
     compressHTML: false,
     vite: {
         // Astro inlines a script under this size. The CSP allows scripts from this origin only, so
-        // every script is a file, never inline.
+        // every script is a file, never inline. The one inline block is the speculation rules in
+        // Base.astro, which hold no code and which the CSP admits with 'inline-speculation-rules'.
         build: {
             assetsInlineLimit: 0,
             // The hero's three.js chunk is large on purpose and loads only when the scene can run.
