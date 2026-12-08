@@ -4,6 +4,7 @@
   position: sticky;
   top: 0;
   z-index: 20;
+  view-transition-name: top;
   border-bottom: 1px solid color-mix(in srgb, var(--line) 70%, transparent);
   background: var(--glass);
   backdrop-filter: saturate(1.4) blur(14px);

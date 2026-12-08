@@ -87,16 +87,6 @@
   }
 }
 
-/* Moving between the versions is one cross-fade, and the header stays put through it. */
-@view-transition {
-  navigation: auto;
-}
-
-::view-transition-old(root),
-::view-transition-new(root) {
-  animation-duration: 320ms;
-}
-
 /* A command outside the install box. */
 .cmd {
   padding: 0.7rem 0.75rem 0.7rem 0.95rem;
