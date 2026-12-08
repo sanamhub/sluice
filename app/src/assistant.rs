@@ -86,21 +86,30 @@ fn add_server(path: &Path, command: &Path, root: &Path) -> Result<(), String> {
         .or_insert_with(|| Value::Object(Map::new()))
         .as_object_mut()
         .ok_or("mcpServers in Claude Desktop's config is not an object")?;
-    servers.insert(
-        "sluice".to_string(),
-        json!({
-            "command": command,
-            "args": ["mcp", "--root", root],
-        }),
-    );
+    // An entry that is there already keeps every key but the two this sets, such as `env`.
+    let entry = servers
+        .entry("sluice")
+        .or_insert_with(|| Value::Object(Map::new()));
+    if !entry.is_object() {
+        *entry = Value::Object(Map::new());
+    }
+    if let Some(entry) = entry.as_object_mut() {
+        entry.insert("command".to_string(), json!(command));
+        entry.insert("args".to_string(), json!(["mcp", "--root", root]));
+    }
     if let Some(dir) = path.parent() {
         std::fs::create_dir_all(dir).map_err(|e| format!("cannot make {}: {e}", dir.display()))?;
     }
     let text = serde_json::to_string_pretty(&config).map_err(|e| e.to_string())?;
-    // Written beside it and renamed over, so a failed write never leaves Claude a half file.
+    // The file as it was stays beside it, so a person can go back to it.
+    if path.exists() {
+        let backup = path.with_extension("json.bak");
+        std::fs::copy(path, &backup)
+            .map_err(|e| format!("cannot keep a copy at {}: {e}", backup.display()))?;
+    }
     let staged = path.with_extension("json.sluice-tmp");
-    std::fs::write(&staged, text).map_err(|e| format!("cannot write {}: {e}", staged.display()))?;
-    std::fs::rename(&staged, path).map_err(|e| format!("cannot replace {}: {e}", path.display()))
+    crate::atomic::write(path, &staged, text.as_bytes())
+        .map_err(|e| format!("cannot write {}: {e}", path.display()))
 }
 
 #[cfg(test)]
@@ -112,15 +121,18 @@ mod tests {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let path = dir.path().join("Claude").join("claude_desktop_config.json");
         std::fs::create_dir_all(path.parent().unwrap()).unwrap();
-        std::fs::write(
-            &path,
-            r#"{"theme":"dark","mcpServers":{"other":{"command":"x"}}}"#,
-        )
-        .unwrap();
+        let before = r#"{"theme":"dark","future":{"a":[1,2]},"mcpServers":{"other":{"command":"x","env":{"K":"v"}},"sluice":{"command":"old","env":{"LOG":"1"}}}}"#;
+        std::fs::write(&path, before).unwrap();
         add_server(&path, Path::new("/opt/sluice"), Path::new("/home/me/Inbox")).expect("adds");
         let config: Value = serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
         assert_eq!(config["theme"], "dark");
+        assert_eq!(config["future"]["a"][1], 2);
         assert_eq!(config["mcpServers"]["other"]["command"], "x");
+        assert_eq!(config["mcpServers"]["other"]["env"]["K"], "v");
+        assert_eq!(config["mcpServers"]["sluice"]["env"]["LOG"], "1");
+        let backup = path.with_extension("json.bak");
+        assert_eq!(std::fs::read_to_string(backup).unwrap(), before);
+        assert!(!path.with_extension("json.sluice-tmp").exists());
         assert_eq!(config["mcpServers"]["sluice"]["command"], "/opt/sluice");
         assert_eq!(config["mcpServers"]["sluice"]["args"][2], "/home/me/Inbox");
     }
@@ -132,5 +144,15 @@ mod tests {
         std::fs::write(&path, "{ not json").unwrap();
         assert!(add_server(&path, Path::new("sluice"), Path::new("inbox")).is_err());
         assert_eq!(std::fs::read_to_string(&path).unwrap(), "{ not json");
+    }
+
+    #[test]
+    fn a_new_config_is_written_without_a_backup() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let path = dir.path().join("Claude").join("claude_desktop_config.json");
+        add_server(&path, Path::new("sluice"), Path::new("inbox")).expect("adds");
+        let config: Value = serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+        assert_eq!(config["mcpServers"]["sluice"]["args"][0], "mcp");
+        assert!(!path.with_extension("json.bak").exists());
     }
 }
