@@ -1,18 +1,21 @@
 //! The window's side of the app. Everything here runs on the window's thread: a Slint component is
 //! not `Send`, so work on other threads hands its result back through [`post`].
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
+use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::Arc;
 
+use slint::winit_030::WinitWindowAccessor;
 use slint::{ComponentHandle, Model, ModelRc, VecModel};
 
 use crate::engine::{Engine, Report};
-use crate::platform::files::Clipboard;
+use crate::platform::files::{Clipboard, Pick};
 use crate::rows::{Row, Rows};
 use crate::{MainWindow, SluiceTray, TransferRow, TransfersState};
 
 mod devices;
+mod list;
 mod receive;
 mod send;
 mod settings;
@@ -37,6 +40,8 @@ pub struct App {
     pub devices: RefCell<devices::View>,
     pub settings: RefCell<settings::View>,
     tray: RefCell<Option<SluiceTray>>,
+    /// A file or folder picker is open, so another is not.
+    picking: Cell<bool>,
 }
 
 /// Runs `work` on the window's thread with the app, from any thread. Nothing happens once the app
@@ -70,6 +75,7 @@ pub fn start(window: MainWindow, engine: Arc<Engine>) {
         devices: RefCell::default(),
         settings: RefCell::default(),
         tray: RefCell::default(),
+        picking: Cell::new(false),
     });
     APP.with(|slot| *slot.borrow_mut() = Some(Rc::clone(&app)));
     send::wire(&app);
@@ -78,6 +84,45 @@ pub fn start(window: MainWindow, engine: Arc<Engine>) {
     settings::wire(&app);
     window::wire(&app);
     wire_transfers(&app);
+    show_notice(&app);
+}
+
+/// Shows what went wrong with the settings at launch, until they are saved.
+pub fn show_notice(app: &App) {
+    let notice = app.engine.notice().unwrap_or_default();
+    app.window.set_notice(notice.into());
+}
+
+/// Opens the system's picker over the window, unless one is open already, and hands what it chose
+/// to `done` on the window's thread. A cancelled picker hands nothing on.
+pub fn pick(
+    app: &App,
+    kind: Pick,
+    title: &str,
+    done: impl FnOnce(&App, Vec<PathBuf>) + Send + 'static,
+) {
+    if app.picking.replace(true) {
+        return;
+    }
+    let mut dialog = Some(rfd::AsyncFileDialog::new().set_title(title));
+    // Over the window, so the picker is modal to it and comes up in front of it.
+    app.window.window().with_winit_window(|window| {
+        dialog = dialog.take().map(|dialog| dialog.set_parent(window));
+    });
+    let Some(dialog) = dialog else {
+        app.picking.set(false);
+        return;
+    };
+    let picked = crate::platform::files::pick(dialog, kind);
+    app.engine.runtime.spawn(async move {
+        let paths = picked.await;
+        post(move |app| {
+            app.picking.set(false);
+            if !paths.is_empty() {
+                done(app, paths);
+            }
+        });
+    });
 }
 
 fn wire_transfers(app: &App) {
@@ -167,11 +212,11 @@ impl App {
         }
     }
 
-    /// Redraws the whole list.
+    /// Brings the whole list up to date in place, so a focused row button keeps its focus.
     pub fn refresh_all(&self) {
         let rows = self.rows.borrow();
-        self.model
-            .set_vec(rows.rows.iter().map(slint_row).collect::<Vec<_>>());
+        let wanted: Vec<TransferRow> = rows.rows.iter().map(slint_row).collect();
+        list::sync(&self.model, &wanted, |row| row.id);
         self.speak(&rows.spoken);
     }
 

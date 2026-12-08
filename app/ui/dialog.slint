@@ -1,4 +1,5 @@
-// A modal card over a dimmed window. Escape or a click on the dimmed part closes it.
+// A modal card over a dimmed window. Escape, wherever the focus is inside it, or a click on the
+// dimmed part closes it. Tab and Shift+Tab stay inside the card.
 
 import { ScrollView } from "std-widgets.slint";
 import { Theme } from "theme.slint";
@@ -10,44 +11,68 @@ export component Dialog inherits Rectangle {
     callback close();
     background: Theme.scrim;
 
-    TouchArea {
-        clicked => { root.close(); }
+    // Shift+Tab from the card lands here, outside it: the focus goes back to the card.
+    FocusScope {
+        width: 0;
+        height: 0;
+        focus-on-click: false;
+        focus-gained(reason) => {
+            if (reason == FocusReason.tab-navigation) {
+                keys.focus();
+            }
+        }
     }
     keys := FocusScope {
-        key-pressed(event) => {
+        focus-on-click: false;
+        accessible-role: groupbox;
+        accessible-label: root.title;
+        // Escape is taken before the focused control sees it, so a field inside closes too.
+        capture-key-pressed(event) => {
             if (event.text == Key.Escape) {
                 root.close();
                 return accept;
             }
             reject
         }
-    }
-    init => { keys.focus(); }
-
-    card := Rectangle {
-        width: min(root.card-width, root.width - 32px);
-        height: min(content.preferred-height + 2px, root.height - 32px);
-        border-radius: Theme.radius-l;
-        border-width: 1px;
-        border-color: Theme.line-strong;
-        background: Theme.stone;
-        clip: true;
-        accessible-role: groupbox;
-        accessible-label: root.title;
-        // Clicks on the card stay on the card.
-        TouchArea { }
-        ScrollView {
-            content-height: content.preferred-height;
-            content-width: self.visible-width;
-            content := VerticalLayout {
-                width: card.width - 2px;
-                padding: Theme.space-3;
-                spacing: Theme.space-2;
-                Heading { text: root.title; }
-                @children
+        TouchArea {
+            clicked => { root.close(); }
+        }
+        card := Rectangle {
+            width: min(root.card-width, root.width - 32px);
+            height: min(content.preferred-height + 2px, root.height - 32px);
+            border-radius: Theme.radius-l;
+            // The card takes the focus when the dialog opens, and shows it.
+            border-width: keys.has-focus ? 2px : 1px;
+            border-color: keys.has-focus ? Theme.water : Theme.line-strong;
+            background: Theme.stone;
+            clip: true;
+            // Clicks on the card stay on the card.
+            TouchArea { }
+            ScrollView {
+                content-height: content.preferred-height;
+                content-width: self.visible-width;
+                content := VerticalLayout {
+                    width: card.width - 2px;
+                    padding: Theme.space-3;
+                    spacing: Theme.space-2;
+                    Heading { text: root.title; }
+                    @children
+                }
+            }
+            // Tab from the card's last control lands here: back to the card, so focus never leaves.
+            FocusScope {
+                width: 0;
+                height: 0;
+                focus-on-click: false;
+                focus-gained(reason) => {
+                    if (reason == FocusReason.tab-navigation) {
+                        keys.focus();
+                    }
+                }
             }
         }
     }
+    init => { keys.focus(); }
 }
 
 /// A section of a dialog under a rule.

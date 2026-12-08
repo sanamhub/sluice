@@ -21,6 +21,8 @@ enum Scene {
     Busy,
     Devices,
     Settings,
+    /// The tray's Quit while transfers run, over a window with a settings notice.
+    Quit,
 }
 
 impl Scene {
@@ -30,6 +32,7 @@ impl Scene {
             Self::Busy => "home-busy",
             Self::Devices => "devices",
             Self::Settings => "settings",
+            Self::Quit => "quit",
         }
     }
 }
@@ -48,7 +51,13 @@ pub fn run(dir: &Path) -> Result<(), String> {
     let mut shots = Vec::new();
     for (width, height, label) in [(1180.0, 820.0, "wide"), (720.0, 1000.0, "narrow")] {
         for dark in [false, true] {
-            for scene in [Scene::Empty, Scene::Busy, Scene::Devices, Scene::Settings] {
+            for scene in [
+                Scene::Empty,
+                Scene::Busy,
+                Scene::Devices,
+                Scene::Settings,
+                Scene::Quit,
+            ] {
                 let scheme = if dark { "dark" } else { "light" };
                 let file = dir.join(format!("app-{}-{label}-{scheme}.png", scene.name()));
                 shots.push(Shot {
@@ -87,6 +96,7 @@ pub fn run(dir: &Path) -> Result<(), String> {
                 settled.set(true);
                 return;
             }
+            window.invoke_forget_focus();
             if let Err(error) = capture(&window, &shot.file) {
                 *failure_t.borrow_mut() = Some(error);
                 let _ = slint::quit_event_loop();
@@ -131,6 +141,17 @@ fn stage(window: &MainWindow, shot: &Shot) {
         .set_scheme(if shot.dark { 2 } else { 1 });
     window.set_devices_open(matches!(shot.scene, Scene::Devices));
     window.set_settings_open(matches!(shot.scene, Scene::Settings));
+    let quit = matches!(shot.scene, Scene::Quit);
+    window.set_quit_open(quit);
+    window.set_quit_question("2 transfers are running. Quitting stops them.".into());
+    window.set_notice(if quit {
+        "Sluice could not use the relay in your settings, https://relay.example.com (no address \
+         found). Until you change it in Settings, it reaches other computers through n0's \
+         public relays."
+            .into()
+    } else {
+        SharedString::new()
+    });
 
     let send = window.global::<SendState>();
     let receive = window.global::<ReceiveState>();

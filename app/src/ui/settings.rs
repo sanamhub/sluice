@@ -4,7 +4,8 @@ use std::sync::Arc;
 
 use slint::{ComponentHandle, SharedString};
 
-use super::{App, with};
+use super::{App, pick, with};
+use crate::platform::files::Pick;
 use crate::settings::Settings;
 use crate::{SettingsState, assistant};
 
@@ -20,13 +21,15 @@ pub fn wire(app: &App) {
     state.on_choose_inbox(|| {
         with(|app| {
             let title = "Choose where received files go";
-            if let Some(path) = crate::platform::files::pick_folder(title) {
-                let text = path.display().to_string();
-                app.window
-                    .global::<SettingsState>()
-                    .set_inbox(text.as_str().into());
-                app.settings.borrow_mut().inbox = Some(text);
-            }
+            pick(app, Pick::Folder, title, |app, mut paths| {
+                if let Some(path) = paths.pop() {
+                    let text = path.display().to_string();
+                    app.window
+                        .global::<SettingsState>()
+                        .set_inbox(text.as_str().into());
+                    app.settings.borrow_mut().inbox = Some(text);
+                }
+            });
         });
     });
     state.on_save(|| with(save));
@@ -70,7 +73,8 @@ fn load(app: &App) {
     state.set_url(url.into());
     state.set_inbox(inbox_text(&settings).into());
     state.set_keep(i32::from(settings.keep.is_some()));
-    state.set_error(SharedString::new());
+    // What went wrong with the settings at launch stays said here until they are saved.
+    state.set_error(app.engine.notice().unwrap_or_default().into());
     state.set_ai_note(SharedString::new());
     app.settings.borrow_mut().inbox = None;
     show_assistants(app);
@@ -111,12 +115,15 @@ fn save(app: &App) {
         _ => state.get_url().trim().to_string(),
     };
     settings.keep = (state.get_keep() == 1).then_some(0);
-    if let Some(inbox) = app.settings.borrow_mut().inbox.take() {
+    // The chosen folder is kept until a save succeeds, so a failed save can be tried again.
+    if let Some(inbox) = app.settings.borrow().inbox.clone() {
         settings.inbox = inbox;
     }
     match app.engine.set_settings(settings) {
         Ok(()) => {
+            app.settings.borrow_mut().inbox = None;
             state.set_error(SharedString::new());
+            super::show_notice(app);
             app.window.set_settings_open(false);
             // The listener answers through the relay and into the inbox it was bound with.
             let engine = Arc::clone(&app.engine);
