@@ -106,10 +106,10 @@ bulk path (ADR 0016). If neither reaches the 10 GbE target, the target is revise
 
 ## For everyone
 
-- [x] The desktop app, released as `app-v0.2.0`: send by dropping files, receive by pasting a ticket
+- [x] The desktop app, released as `app-v0.3.0`: send by dropping files, receive by pasting a ticket
       or opening a link, share links with a QR code, the tray, paired devices, the `sluice` command,
       and `sluice mcp` added to Claude Desktop in one click.
-- [ ] The desktop app on Slint, one process with no webview (ADR 0009). In progress.
+- [x] The desktop app on Slint, one process with no webview (ADR 0009).
 - [x] Installers with no bought certificate: a `.dmg` signed ad hoc with the "Open Anyway" steps on
       the download page, an AppImage and a `.deb`, and an unsigned Windows installer.
 - [ ] Store listings: Flathub, winget and the Microsoft Store, which signs the Windows package.
