@@ -23,6 +23,8 @@ pub struct View {
 
 pub fn wire(app: &App) {
     app.window.on_devices_opened(|| with(load));
+    // However the dialog closes, a code on screen goes with it and its clock stops.
+    app.window.on_devices_closed(|| with(end_invitation));
     let state = app.window.global::<DevicesState>();
     state.on_join(|| with(join));
     state.on_invite(|| with(invite));
@@ -30,29 +32,36 @@ pub fn wire(app: &App) {
     state.on_invite_done(|| with(end_invitation));
     state.on_forget_target(|id| {
         with(|app| {
-            let result = engine_devices::drop_target(&id);
-            after(app, result.map(|()| None));
+            let id = id.to_string();
+            change(app, move |_| engine_devices::drop_target(&id));
         });
     });
     state.on_rename(|id| {
         with(|app| {
-            let label = app.window.global::<DevicesState>().get_new_label();
-            let result = engine_devices::relabel(&id, &label);
-            app.window
-                .global::<DevicesState>()
-                .set_renaming(SharedString::new());
-            after(app, result.map(|()| None));
+            let state = app.window.global::<DevicesState>();
+            let label = state.get_new_label().to_string();
+            state.set_renaming(SharedString::new());
+            let id = id.to_string();
+            change(app, move |_| engine_devices::relabel(&id, &label));
         });
     });
     state.on_forget_trusted(|id| {
         with(|app| {
-            let engine = Arc::clone(&app.engine);
             let id = id.to_string();
-            app.engine.runtime.spawn(async move {
-                let result = engine_devices::untrust(&engine, &id).await;
-                post(move |app| after(app, result.map(|()| None)));
-            });
+            change(app, move |engine| engine_devices::untrust(engine, &id));
         });
+    });
+}
+
+/// Runs a change to a list off the window's thread, since it writes a file, then shows how it went.
+fn change(
+    app: &App,
+    work: impl FnOnce(&Arc<crate::engine::Engine>) -> Result<(), Error> + Send + 'static,
+) {
+    let engine = Arc::clone(&app.engine);
+    app.engine.runtime.spawn_blocking(move || {
+        let result = work(&engine);
+        post(move |app| after(app, result.map(|()| None)));
     });
 }
 
@@ -62,8 +71,8 @@ fn load(app: &App) {
     state.set_error(SharedString::new());
     state.set_joined(SharedString::new());
     let engine = Arc::clone(&app.engine);
-    app.engine.runtime.spawn(async move {
-        let result = engine_devices::overview(&engine.devices).await;
+    app.engine.runtime.spawn_blocking(move || {
+        let result = engine_devices::overview(&engine.devices);
         post(move |app| match result {
             Ok(overview) => show(app, &overview),
             Err(error) => app
@@ -89,6 +98,11 @@ fn show(app: &App, overview: &Overview) {
     state.set_targets(ModelRc::from(Rc::new(VecModel::from(targets))));
     state.set_trusted(ModelRc::from(Rc::new(VecModel::from(trusted))));
     state.set_listening(overview.listening);
+    if let Some(problem) = &overview.problem
+        && state.get_error().is_empty()
+    {
+        state.set_error(problem.as_str().into());
+    }
     state.set_loaded(true);
     super::send::load_targets(app);
 }
@@ -170,6 +184,8 @@ fn invite(app: &App) {
         post(move |app| {
             app.window.global::<DevicesState>().set_inviting(false);
             match result {
+                // A code made after the dialog closed is not shown, so no clock runs unseen.
+                Ok(_) if !app.window.get_devices_open() => {}
                 Ok(invitation) => {
                     show_invitation(app, invitation.ticket, invitation.expires_ms);
                     load(app);
