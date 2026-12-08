@@ -28,6 +28,9 @@ Options:
           
           [default: auto]
 
+  -q, --quiet
+          Print no progress or summary lines on stderr. Results, warnings and errors still print, and so does every line that says a transfer is relayed or names a receiver
+
       --root <DIR>
           A folder the daemon may send from and receive into, written as a client names it; repeat for more. Without one the daemon refuses every send and every receive
 
@@ -53,3 +56,8 @@ Options:
 
   -h, --help
           Print help (see a summary with '-h')
+
+Examples:
+  sluice daemon --root ~/Shared --inbox ~/Shared/inbox
+  sluice daemon --root ~/Shared --ui      Also serve the page for `sluice ui`
+  sluice daemon status

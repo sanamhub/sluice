@@ -20,6 +20,7 @@ mod mcp_line;
 mod paired;
 mod pipes;
 mod queue;
+mod quiet;
 mod ranges;
 mod receipt;
 mod receipt_delivery;

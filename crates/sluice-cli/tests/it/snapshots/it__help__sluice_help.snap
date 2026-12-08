@@ -35,8 +35,27 @@ Options:
           
           [default: auto]
 
+  -q, --quiet
+          Print no progress or summary lines on stderr. Results, warnings and errors still print, and so does every line that says a transfer is relayed or names a receiver
+
   -h, --help
           Print help (see a summary with '-h')
 
   -V, --version
           Print version
+
+Examples:
+  sluice send report.pdf        Print a ticket and serve until one download
+  sluice inspect <TICKET>       See what a ticket offers before taking it
+  sluice recv <TICKET>          Receive into the current folder
+
+Environment:
+  SLUICE_HOME      The folder that holds the identity and the store. Without it, a folder under
+                   the platform's data folder
+  NO_COLOR         Set to anything but the empty string, turns colour off, even with --color always
+  RUST_LOG         The level of the daemon's log lines on stderr, `info` by default
+  RUST_BACKTRACE   Set to 1, shows where an internal error happened
+
+Exit codes:
+  0 success, 2 a bad command line, 3 network, 4 verify, 5 storage, 6 policy, 70 a bug in sluice,
+  130 cancelled, such as by Ctrl+C. `doctor` and `receipt verify` give a code for a failed check.

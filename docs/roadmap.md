@@ -56,6 +56,8 @@ bulk path (ADR 0016). If neither reaches the 10 GbE target, the target is revise
 - [x] The ticket as a QR code on a terminal, with `send --qr`.
 - [x] Direct or relayed shown on every transfer (ADR 0028).
 - [x] `sluice doctor` for the home and, with `--network`, the path.
+- [x] The CLI meets the clig.dev guidelines: examples in every `--help`, the environment and exit
+      codes in `sluice --help`, `--quiet`, and Ctrl+C on an unfinished send exits 130.
 - [ ] `sluice doctor` reports the transport check, which waits for the measurement.
 - [x] The `relay` image, with the meeting-point and full-relay recipes, behind the guard (ADR 0019).
 - [x] The `sluice` container image (ADR 0033).

@@ -12,7 +12,7 @@ pub struct Args {
     #[arg(long)]
     rotate: bool,
     /// Do not ask before rotating
-    #[arg(long, requires = "rotate")]
+    #[arg(short, long, requires = "rotate")]
     yes: bool,
 }
 

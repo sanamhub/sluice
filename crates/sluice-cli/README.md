@@ -57,6 +57,9 @@ it and can change in any release.
    `RUST_BACKTRACE` still shows where it happened.
 5. A closed stdout is not an error. When the reader goes away, as in `sluice id | head -c 0`, sluice
    stops quietly with exit code 0. Any other failure to write to stdout is `Storage`, exit code 5.
+6. `-q` or `--quiet` is global and leaves out the progress and summary lines on stderr, such as
+   `42% 1.2 MiB of 2.9 MiB` and `wrote report.pdf`. Results on stdout, warnings, errors, a relayed
+   or changed path and every line about a receiver still print. It does not change `--json`.
 
 **Exit codes**
 
@@ -69,7 +72,7 @@ it and can change in any release.
 | 5 | `Storage`: the store or filesystem failed: full disk, permission or quota |
 | 6 | `Policy`: sluice refused by rule, such as a home with a newer layout, a home or a key another user owns, a key that other users can read or that has more than one name, or `--rotate` with nobody to ask |
 | 70 | `Bug`: an internal invariant broke, or sluice panicked. A defect in sluice, never in the environment |
-| 130 | `Cancelled`: the caller cancelled, for example by answering no to a prompt |
+| 130 | `Cancelled`: the caller cancelled, for example by answering no to a prompt or by Ctrl+C before a receive, or a send without `--keep`, finished |
 
 **JSON**
 
@@ -100,6 +103,9 @@ serves until Ctrl+C instead of after one complete download, `--port` names the U
 second. A receive that took only part of a folder does not count as the one download: the send
 keeps serving after it, so a sender that expects receivers taking a part uses `--keep`, and ends it
 with Ctrl+C.
+
+Ctrl+C ends a send with `--keep` with exit code 0, because that is how such a send stops. Without
+`--keep`, Ctrl+C before the one download ends it with 130: the send did not finish.
 
 A ticket is a read capability, not a pairing: anyone holding it can take the content for as long as
 it lives and the send is serving. `--keep N` offers N places. A receiver takes one with the first

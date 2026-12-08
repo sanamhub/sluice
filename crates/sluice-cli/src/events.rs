@@ -35,11 +35,31 @@ pub fn printer(
                 Format::Json => output.write_stdout(&format!("{}\n", event.json()))?,
                 // An event can carry a name or a message a stranger chose, and it is written here
                 // for people, so this is where it is escaped.
+                Format::Human if output.quiet() && only_progress(&event) => {}
                 Format::Human => output.write_stderr(&line(&human(&event, verb))),
             }
         }
         Ok(())
     })
+}
+
+/// Whether an event only reports how far a transfer got, which `--quiet` leaves out. A relayed or
+/// changed path, a retry, a warning and every line about a receiver still print: a relay is never
+/// chosen silently (ADR 0011), and a receiver nobody expected is a reason to stop the send.
+fn only_progress(event: &Event) -> bool {
+    matches!(
+        event,
+        Event::Planned { .. }
+            | Event::Started { .. }
+            | Event::Progress { .. }
+            | Event::Delta { .. }
+            | Event::Verified { .. }
+            | Event::Done { .. }
+            | Event::Connected {
+                path: PathKind::Direct,
+                ..
+            }
+    )
 }
 
 /// Prints the ticket on stdout, alone in text mode and as one event line in JSON mode.

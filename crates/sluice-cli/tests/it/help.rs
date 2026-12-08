@@ -115,3 +115,56 @@ fn every_size_flag_names_the_units() {
         "one of --range, --limit-rate and --max-size does not name its units: {recv}"
     );
 }
+
+/// Every command shows at least one line a reader can copy, under the flags.
+#[test]
+fn every_command_has_examples() {
+    let commands = sluice_cli::command();
+    let mut names: Vec<String> = commands
+        .get_subcommands()
+        .map(|sub| sub.get_name().to_string())
+        .filter(|name| name != "help")
+        .collect();
+    names.push(String::new());
+    for name in names {
+        let args: Vec<&str> = [name.as_str(), "--help"]
+            .into_iter()
+            .filter(|arg| !arg.is_empty())
+            .collect();
+        let text = help(&args);
+        assert!(
+            text.contains("Examples:"),
+            "{args:?} has no examples: {text}"
+        );
+    }
+}
+
+/// A script reads the environment and the exit codes in `sluice --help` without the README.
+#[test]
+fn the_long_help_names_the_environment_and_the_exit_codes() {
+    let text = help(&["--help"]);
+    for wanted in [
+        "SLUICE_HOME",
+        "NO_COLOR",
+        "RUST_LOG",
+        "Exit codes:",
+        "130 cancelled",
+    ] {
+        assert!(text.contains(wanted), "{wanted:?} is missing: {text}");
+    }
+    // `-h` stays short: the examples, and not the tables.
+    let short = help(&["-h"]);
+    assert!(short.contains("Examples:"), "{short}");
+    assert!(!short.contains("SLUICE_HOME"), "{short}");
+}
+
+/// A mistyped command is a usage error that names the command it is close to.
+#[test]
+fn a_mistyped_command_suggests_the_one_it_is_close_to() {
+    let assert = bare()
+        .args(["sned", "a.bin", "--color", "never"])
+        .assert()
+        .code(2);
+    let text = crate::common::stderr_text(&assert);
+    assert!(text.contains("'send'"), "{text}");
+}
