@@ -36,6 +36,8 @@ body {
   font-synthesis: none;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
+  /* A path or a URL longer than the line breaks inside rather than widening the page. */
+  overflow-wrap: break-word;
 }
 
 h1,
@@ -118,6 +120,17 @@ samp {
   background: var(--stone);
   color: var(--ink);
   white-space: nowrap;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+
+/* On a phone, or at a zoom or text size that leaves as little room, a command may wrap rather than
+   widen the page; each piece keeps its own box. */
+@media (max-width: 40rem) {
+  :not(pre) > code {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
 }
 
 img,

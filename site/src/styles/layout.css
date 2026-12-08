@@ -175,7 +175,8 @@
 }
 
 @media (max-width: 30rem) {
+  /* Two columns on a phone, one when the text is scaled up so far that two do not fit. */
   .foot-grid {
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 8rem), 1fr));
   }
 }
