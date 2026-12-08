@@ -179,3 +179,36 @@ fn an_interrupted_inspect_removes_the_temporary_store_it_made() {
         .block_on(router.shutdown())
         .expect("close the sender");
 }
+
+/// A send without `--keep` waits for one download, so Ctrl+C before it means the send did not
+/// finish: it ends as cancelled, not as a success a script would take for a delivery.
+#[test]
+fn an_interrupted_send_with_no_download_is_cancelled() {
+    use std::io::{BufRead, BufReader};
+
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::write(dir.path().join("a.bin"), crate::common::data(1024, 2)).unwrap();
+    let mut child = Command::new(EXE)
+        .env("SLUICE_HOME", dir.path().join("home"))
+        .current_dir(dir.path())
+        .args(["send", "a.bin", "--expires", "1h"])
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()
+        .expect("start send");
+    let mut ticket = String::new();
+    BufReader::new(child.stdout.as_mut().unwrap())
+        .read_line(&mut ticket)
+        .expect("read the ticket");
+    assert!(ticket.starts_with("sluice1"), "{ticket:?}");
+    // The handler is installed when serving starts, a moment after the ticket is printed.
+    std::thread::sleep(Duration::from_secs(1));
+
+    let status = Command::new("kill")
+        .args(["-INT", &child.id().to_string()])
+        .status()
+        .expect("send the interrupt");
+    assert!(status.success(), "{status:?}");
+    let status = child.wait().expect("wait for send");
+    assert_eq!(status.code(), Some(130), "the exit code of an interrupt");
+}

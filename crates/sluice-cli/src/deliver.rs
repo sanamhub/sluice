@@ -69,7 +69,7 @@ pub fn run(args: &DeliverArgs, output: &Output) -> Result<u8, Error> {
         }
         let (tx, rx) = unbounded_channel();
         let printer = crate::events::printer(*output, rx, "delivering");
-        let end = outgoing.serve(Keep::One, &tx).await;
+        let end = crate::send::serve_until_interrupted(outgoing, Keep::One, &tx).await;
         drop(tx);
         let printed = printer
             .await
