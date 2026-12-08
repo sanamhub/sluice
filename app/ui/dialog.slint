@@ -41,9 +41,10 @@ export component Dialog inherits Rectangle {
             width: min(root.card-width, root.width - 32px);
             height: min(content.preferred-height + 2px, root.height - 32px);
             border-radius: Theme.radius-l;
-            // The card takes the focus when the dialog opens, and shows it.
-            border-width: keys.has-focus ? 2px : 1px;
-            border-color: keys.has-focus ? Theme.water : Theme.line-strong;
+            // The card takes the focus when the dialog opens, so Esc and Tab reach it; it is not a
+            // control, so it draws no focus ring.
+            border-width: 1px;
+            border-color: Theme.line-strong;
             background: Theme.stone;
             clip: true;
             // Clicks on the card stay on the card.
