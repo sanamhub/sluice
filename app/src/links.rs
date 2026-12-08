@@ -28,9 +28,14 @@ pub fn ticket_in(text: &str) -> &str {
 /// Whether pasted text holds a ticket, before the engine checks it properly.
 pub fn looks_like_ticket(text: &str) -> bool {
     let ticket = ticket_in(text);
+    // `get` and not slicing: pasted text can hold a character that spans byte 7.
     ticket.len() >= 27
-        && ticket[..7].eq_ignore_ascii_case("sluice1")
-        && ticket[7..].bytes().all(|b| b.is_ascii_alphanumeric())
+        && ticket
+            .get(..7)
+            .is_some_and(|head| head.eq_ignore_ascii_case("sluice1"))
+        && ticket
+            .get(7..)
+            .is_some_and(|rest| rest.bytes().all(|b| b.is_ascii_alphanumeric()))
 }
 
 #[cfg(test)]
@@ -66,5 +71,20 @@ mod tests {
         assert!(!looks_like_ticket("hello world, this is not a ticket"));
         assert!(!looks_like_ticket(""));
         assert_eq!(ticket_in(&format!("{SHARE_PAGE}{TICKET}")), TICKET);
+    }
+
+    #[test]
+    fn text_in_any_script_is_refused_without_a_panic() {
+        for text in [
+            "Привет, это не билет, а просто текст",
+            "这不是一张票这不是一张票这不是一张票",
+            "🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂",
+            "sluicé1abcdefghijklmnopqrstuvwxyz",
+            "sluice1абвгдежзийклмнопрстуфхцч",
+            "sluice1abcdefghijklmnopqrstuvwxyz🙂",
+            "https://sluicedrop.com/r#Привет, это не билет, а текст",
+        ] {
+            assert!(!looks_like_ticket(text), "{text}");
+        }
     }
 }
