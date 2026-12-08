@@ -11,6 +11,12 @@ already running, over a socket or pipe only its user can open. Nothing listens o
 | JavaScript (Bun) | `@grpc/proto-loader` reads the schema at load time | `js/sluice-client.mjs` |
 | Any other | `buf generate` or `protoc` with the language's gRPC plugin | Dial `unix:$SLUICE_HOME/run/control.sock` |
 
+A client on gRPC's C core (Python, C++, Ruby, PHP) names a `unix:` target's authority after the
+socket path, percent-encoded, and the daemon's HTTP/2 server resets every call that carries a `%`
+in `:authority` (`RST_STREAM` with PROTOCOL_ERROR, `StatusCode.INTERNAL` in the client). Set the
+channel option `grpc.default_authority` to `localhost`, as `python/sluice_client.py` does. gRPC's Go
+and JavaScript clients send `localhost` for a socket already.
+
 Both examples call `Version`, `ListRoots` and `ListJobs` and print one JSON line. The `clients`
 workflow starts a daemon on Linux and runs both against it, so a change to the schema or the daemon
 that breaks a generated client fails CI.

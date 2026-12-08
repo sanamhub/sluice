@@ -11,6 +11,10 @@ Then, with `sluice daemon --root <folder>` running:
 
 The daemon listens on a Unix socket in its home, `$SLUICE_HOME/run/control.sock`, in a folder only
 this user can open (ADR 0037). gRPC's `unix:` target dials it; nothing listens on a TCP port.
+
+gRPC's C core names a `unix:` target's authority after the socket path, percent-encoded, and the
+daemon's HTTP/2 server refuses a `%` in `:authority` with PROTOCOL_ERROR. The channel sends
+`localhost` instead, which is what gRPC's Go and JavaScript clients send for a socket.
 """
 
 import json
@@ -36,7 +40,8 @@ def socket_path() -> str:
 
 
 def main() -> int:
-    with grpc.insecure_channel(f"unix:{socket_path()}") as channel:
+    options = [("grpc.default_authority", "localhost")]
+    with grpc.insecure_channel(f"unix:{socket_path()}", options=options) as channel:
         control = control_pb2_grpc.ControlServiceStub(channel)
         version = control.Version(control_pb2.VersionRequest(), timeout=10)
         roots = control.ListRoots(control_pb2.ListRootsRequest(), timeout=10)
