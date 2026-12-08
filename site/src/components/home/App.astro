@@ -1,0 +1,111 @@
+---
+// The desktop app, shown as it is: its own snapshot, light or dark with the page. Both images are
+// in the page and CSS shows the one that matches, so the theme button switches it too; a hidden
+// lazy image is never fetched.
+import { Image } from "astro:assets";
+import { APP_RELEASE } from "../../data/links";
+import dark from "../../assets/app-dark.png";
+import light from "../../assets/app-light.png";
+
+const alt =
+    "The Sluice app: a send ready with its link and QR code, a box to paste a link to receive, and transfers in progress, finished and failed";
+const sizes = "(max-width: 74rem) 100vw, 74rem";
+---
+
+<section class="section app" id="app" aria-labelledby="app-title">
+    <div class="wrap">
+        <div class="app-head">
+            <h2 id="app-title">A small app that stays out of the way.</h2>
+            <ul class="app-facts">
+                <li><strong>One process</strong> drawn by Slint, with no browser inside it.</li>
+                <li><strong>About 8 MB</strong> of memory while it waits in the tray.</li>
+                <li>
+                    <strong>Drop files to send.</strong> Paste a link to receive. Pair your own computers
+                    once and skip the link.
+                </li>
+            </ul>
+        </div>
+        <div class="shot">
+            <Image class="shot-dark" src={dark} alt={alt} widths={[640, 1180]} sizes={sizes} loading="lazy" />
+            <Image class="shot-light" src={light} alt={alt} widths={[640, 1180]} sizes={sizes} loading="lazy" />
+        </div>
+        <p class="app-more">
+            It installs the <code translate="no">sluice</code> command beside itself, and adds Sluice to
+            Claude Desktop in one click. <a href={APP_RELEASE}>Download the app</a>.
+        </p>
+    </div>
+</section>
+
+<style>
+    .app-head {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        gap: var(--space-4);
+        align-items: end;
+        margin-bottom: var(--space-4);
+    }
+
+    h2 {
+        max-width: 16ch;
+    }
+
+    .app-facts {
+        display: grid;
+        gap: var(--space-1);
+        color: var(--mist);
+    }
+
+    .app-facts strong {
+        color: var(--ink);
+        font-weight: 600;
+    }
+
+    .shot {
+        overflow: hidden;
+        border: 1px solid var(--line-strong);
+        border-radius: var(--radius-l);
+        background: var(--stone);
+    }
+
+    .shot :global(img) {
+        display: block;
+        width: 100%;
+        height: auto;
+    }
+
+    /* The page is dark unless light was chosen, by the button or by the system. */
+    .shot :global(.shot-light) {
+        display: none;
+    }
+
+    :global(:root[data-theme="light"]) .shot :global(.shot-light) {
+        display: block;
+    }
+
+    :global(:root[data-theme="light"]) .shot :global(.shot-dark) {
+        display: none;
+    }
+
+    @media (prefers-color-scheme: light) {
+        :global(:root:not([data-theme])) .shot :global(.shot-light) {
+            display: block;
+        }
+
+        :global(:root:not([data-theme])) .shot :global(.shot-dark) {
+            display: none;
+        }
+    }
+
+    .app-more {
+        margin-top: var(--space-3);
+        max-width: var(--measure);
+        color: var(--mist);
+    }
+
+    @media (max-width: 52rem) {
+        .app-head {
+            grid-template-columns: 1fr;
+            gap: var(--space-3);
+        }
+    }
+</style>

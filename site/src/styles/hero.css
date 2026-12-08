@@ -285,6 +285,17 @@
   color: var(--water);
 }
 
+/* A file to paste keeps its indentation and has no prompt. */
+.install-code.plain .line {
+  padding-left: 0;
+  text-indent: 0;
+  white-space: pre-wrap;
+}
+
+.install-code.plain .line::before {
+  content: none;
+}
+
 /* The rest of a command that runs over two lines: indented, with no prompt of its own. */
 .install-code .line.more {
   padding-left: 2.4em;

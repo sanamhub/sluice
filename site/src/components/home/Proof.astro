@@ -1,0 +1,142 @@
+---
+// Numbers Sluice has measured, each with the setup it was measured on, from docs/performance.md and
+// ADR 0009. The network targets are not measured yet, and the note says so.
+import { PERFORMANCE } from "../../data/links";
+import Prose from "../Prose.astro";
+
+const rows = [
+    {
+        what: "A 1 GiB file received and checked",
+        result: "9.1 s",
+        how: "Median of five runs, sender and receiver on one Windows PC over loopback, NVMe disk.",
+    },
+    {
+        what: "1 GiB with 10 MiB edited in place, sent as a delta",
+        result: "0.99% fetched",
+        how: "The 10 MiB that changed and nothing more, plus a 2.2 MB list of the file's parts.",
+    },
+    {
+        what: "1 GiB with 1 MiB inserted at the start, sent as a delta",
+        result: "0.10% fetched",
+        how: "About the 1 MiB inserted; everything after it is found in the older copy.",
+    },
+    {
+        what: "Peak memory of the receiver in those runs",
+        result: "35 MiB",
+        how: "Peak working set, read from the system after the process exited.",
+    },
+    {
+        what: "The sluice command",
+        result: "17.7 MiB",
+        how: "The released build, before the archive strips it. `sluice --version` returns in about 21 ms.",
+    },
+];
+---
+
+<section class="section proof" id="proof" aria-labelledby="proof-title">
+    <div class="wrap">
+        <div class="section-head">
+            <h2 id="proof-title">Measured, with the setup beside it</h2>
+            <p>
+                Every file received in these runs was compared byte for byte with the one sent.
+                Speeds over real networks have targets but no measurement yet, and
+                <a href={PERFORMANCE}>the performance page</a> lists both.
+            </p>
+        </div>
+        <table>
+            <caption class="visually-hidden">Measured results</caption>
+            <thead>
+                <tr>
+                    <th scope="col">What</th>
+                    <th scope="col">Result</th>
+                    <th scope="col">How it was measured</th>
+                </tr>
+            </thead>
+            <tbody>
+                {
+                    rows.map((row) => (
+                        <tr>
+                            <th scope="row">{row.what}</th>
+                            <td class="result">{row.result}</td>
+                            <td><Prose text={row.how} /></td>
+                        </tr>
+                    ))
+                }
+            </tbody>
+        </table>
+    </div>
+</section>
+
+<style>
+    table {
+        width: 100%;
+        border-collapse: collapse;
+    }
+
+    thead th {
+        padding-bottom: var(--space-1);
+        color: var(--mist);
+        font-size: var(--step--1);
+        font-weight: 500;
+        text-align: start;
+    }
+
+    tbody tr {
+        border-top: 1px solid var(--line);
+    }
+
+    tbody th,
+    td {
+        padding-block: var(--space-2);
+        vertical-align: baseline;
+        text-align: start;
+    }
+
+    tbody th {
+        width: 34%;
+        padding-right: var(--space-3);
+        font-weight: 500;
+    }
+
+    .result {
+        width: 22%;
+        padding-right: var(--space-3);
+        font-size: var(--step-1);
+        font-stretch: var(--wider);
+        font-weight: 700;
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+    }
+
+    td:last-child {
+        color: var(--mist);
+        font-size: var(--step--1);
+    }
+
+    /* On a narrow screen each row becomes a short block: the result, then what and how. */
+    @media (max-width: 44rem) {
+        thead {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            overflow: hidden;
+            clip-path: inset(50%);
+        }
+
+        tbody tr {
+            display: grid;
+            grid-template-columns: 1fr;
+            padding-block: var(--space-2);
+        }
+
+        tbody th,
+        td {
+            width: auto;
+            padding: 0;
+        }
+
+        .result {
+            order: -1;
+        }
+    }
+</style>

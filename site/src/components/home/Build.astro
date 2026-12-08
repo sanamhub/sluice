@@ -1,0 +1,101 @@
+---
+// For people who build on Sluice: the command, the daemon and its API, the bindings, and the MCP
+// server. Two columns, each with the real lines to copy and the page that has the rest.
+import { AGENTS, DEVELOPERS, SPEC } from "../../data/links";
+import Cmd from "../preview/Cmd.astro";
+
+const mcp = [
+    "{",
+    '  "mcpServers": {',
+    '    "sluice": {',
+    '      "command": "sluice",',
+    '      "args": ["mcp", "--root", "<folder>"]',
+    "    }",
+    "  }",
+    "}",
+];
+---
+
+<section class="section build" id="build" aria-labelledby="build-title">
+    <div class="wrap">
+        <div class="section-head">
+            <h2 id="build-title">Build on it</h2>
+            <p>The app, the command and your own program all drive the same engine.</p>
+        </div>
+        <div class="build-grid">
+            <div class="build-col">
+                <h3 id="build-dev">In a terminal or a program</h3>
+                <Cmd
+                    lines={["sluice send ./report.pdf", "sluice recv <ticket> --out ./inbox"]}
+                    name="send and receive commands"
+                />
+                <ul>
+                    <li>One binary for Linux, macOS and Windows, with <code>--json</code> on every command.</li>
+                    <li>
+                        <code translate="no">sluice daemon</code> serves a gRPC control API on a socket only
+                        its user can open, limited to the folders it was given (<a href={SPEC}>SPEC.md</a>).
+                    </li>
+                    <li>
+                        The engine runs inside a program from Python, Node.js, Go, C# and C, and Kotlin and
+                        Swift sources are generated from the same library.
+                    </li>
+                </ul>
+                <a class="build-link" href={DEVELOPERS}>Sluice for developers</a>
+            </div>
+            <div class="build-col">
+                <h3 id="build-agents">For AI agents</h3>
+                <Cmd lines={mcp} name="MCP client configuration" prompt={false} />
+                <ul>
+                    <li>
+                        <code translate="no">sluice mcp</code> gives an assistant seven tools over standard
+                        input and output, with no socket of its own.
+                    </li>
+                    <li>A tool call returns a job id at once, so a long transfer does not hold the chat open.</li>
+                    <li>
+                        A path outside the folders it was given is refused, and text another computer chose
+                        comes back marked as untrusted.
+                    </li>
+                </ul>
+                <a class="build-link" href={AGENTS}>Set it up in your client</a>
+            </div>
+        </div>
+    </div>
+</section>
+
+<style>
+    .build-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: var(--space-4);
+    }
+
+    .build-col {
+        display: grid;
+        align-content: start;
+        gap: var(--space-2);
+        min-width: 0;
+    }
+
+    ul {
+        display: grid;
+        align-content: start;
+        gap: var(--space-1);
+        color: var(--mist);
+    }
+
+    li {
+        padding-left: 1rem;
+        border-left: 2px solid var(--line);
+    }
+
+    .build-link {
+        justify-self: start;
+        font-weight: 600;
+    }
+
+    @media (max-width: 52rem) {
+        .build-grid {
+            grid-template-columns: 1fr;
+        }
+    }
+</style>
