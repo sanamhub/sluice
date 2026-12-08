@@ -265,3 +265,19 @@ button {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Forced colours (Windows High Contrast) drop fills, gradients and shadows. Controls drawn by a
+   fill get a border so they still read as buttons, and the chosen tab is marked by the system's
+   selection colours instead of a shadow line. */
+@media (forced-colors: active) {
+  /* :root lifts these above each component's own `border: 0`, whatever order the sheets load in. */
+  :root :is(.button, .btn, .copy, .theme-toggle, .install-tabs button) {
+    border: 1px solid ButtonText;
+  }
+
+  :root .install-tabs button[aria-selected="true"] {
+    forced-color-adjust: none;
+    background: SelectedItem;
+    color: SelectedItemText;
+  }
+}

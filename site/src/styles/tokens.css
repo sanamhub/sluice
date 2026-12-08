@@ -79,3 +79,12 @@
     color-scheme: light;
   }
 }
+
+/* A reader who asks for more contrast gets darker secondary text and borders that hold 3:1. */
+@media (prefers-contrast: more) {
+  :root {
+    --mist: light-dark(#3a4f55, #b3c9ce);
+    --line: light-dark(#a9c0bc, #2f5866);
+    --line-strong: light-dark(#6d8783, #5a8d9c);
+  }
+}
