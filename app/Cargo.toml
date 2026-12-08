@@ -54,7 +54,13 @@ windows-registry = "0.6"
 [target."cfg(target_os = \"macos\")".dependencies]
 # The Apple Event that carries a `sluice://` link to a running app.
 objc2 = "0.6"
-objc2-foundation = { version = "0.3", features = ["NSAppleEventManager", "NSAppleEventDescriptor", "NSString"] }
+# `objc2-core-services` carries the Apple Event types the handler's methods take.
+objc2-foundation = { version = "0.3", features = [
+    "NSAppleEventManager",
+    "NSAppleEventDescriptor",
+    "NSString",
+    "objc2-core-services",
+] }
 
 [build-dependencies]
 slint-build = "1.19"

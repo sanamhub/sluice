@@ -32,8 +32,9 @@ define_class!(
     impl LinkHandler {
         #[unsafe(method(handleGetURL:withReplyEvent:))]
         fn handle_get_url(&self, event: &NSAppleEventDescriptor, _reply: &NSAppleEventDescriptor) {
-            let url = unsafe { event.paramDescriptorForKeyword(DIRECT_OBJECT) }
-                .and_then(|descriptor| unsafe { descriptor.stringValue() })
+            let url = event
+                .paramDescriptorForKeyword(DIRECT_OBJECT)
+                .and_then(|descriptor| descriptor.stringValue())
                 .map(|text| text.to_string());
             if let Some(url) = url {
                 OPENED.with(|opened| {
