@@ -228,9 +228,9 @@ fn receive_one(
             // The path ends in the name the sender's manifest holds, so it is written through the
             // same boundary as a failure line.
             if received.files == 1 {
-                output.write_stderr(&line(&format!("wrote {}", received.path.display())));
+                output.note(&line(&format!("wrote {}", received.path.display())));
             } else {
-                output.write_stderr(&line(&format!(
+                output.note(&line(&format!(
                     "wrote {} files under {}",
                     received.files,
                     received.path.display()
@@ -311,7 +311,7 @@ fn run_live(
         printed?;
         let received = result?;
         if matches!(output.format(), crate::output::Format::Human) {
-            output.write_stderr(&line(&format!("wrote {}", received.path.display())));
+            output.note(&line(&format!("wrote {}", received.path.display())));
         }
         Ok(0)
     })
@@ -338,7 +338,7 @@ fn to_stdout(
         let options = options(args, PathBuf::from("."), rate, None)?;
         let store = sluice_core::Home::temporary_store()?;
         let bytes = until_interrupted(receive_stdout(ticket, &options, &store, &tx)).await?;
-        output.write_stderr(&format!("wrote {bytes} bytes to standard output\n"));
+        output.note(&format!("wrote {bytes} bytes to standard output\n"));
         Ok(0)
     })
 }
@@ -362,7 +362,7 @@ fn run_range(
         let options = options(args, out, rate, None)?;
         let store = sluice_core::Home::temporary_store()?;
         let bytes = until_interrupted(receive_range(ticket, range, &options, &store, &tx)).await?;
-        output.write_stderr(&format!("wrote {bytes} bytes from the range\n"));
+        output.note(&format!("wrote {bytes} bytes from the range\n"));
         Ok(0)
     })
 }

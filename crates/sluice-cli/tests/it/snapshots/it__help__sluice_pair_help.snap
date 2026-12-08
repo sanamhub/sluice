@@ -37,6 +37,9 @@ Options:
       --name <NAME>
           A name. For a ticket, the label the daemon writes for the device that redeems it; for a redemption, what this device calls the daemon; for a rename, the new label
 
+  -q, --quiet
+          Print no progress or summary lines on stderr. Results, warnings and errors still print, and so does every line that says a transfer is relayed or names a receiver
+
       --redeem <TICKET>
           Redeem this ticket from the daemon that printed it
 
@@ -45,3 +48,8 @@ Options:
 
   -h, --help
           Print help (see a summary with '-h')
+
+Examples:
+  sluice pair --name phone                On the daemon's machine: print a pairing ticket
+  sluice pair --redeem <TICKET> --name desk
+  sluice pair --list

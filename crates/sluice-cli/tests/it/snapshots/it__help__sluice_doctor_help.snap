@@ -31,5 +31,12 @@ Options:
       --n0-relays
           Use n0's public relays for the network checks (not run by this project)
 
+  -q, --quiet
+          Print no progress or summary lines on stderr. Results, warnings and errors still print, and so does every line that says a transfer is relayed or names a receiver
+
   -h, --help
           Print help (see a summary with '-h')
+
+Examples:
+  sluice doctor                           Local checks only
+  sluice doctor --network --relay <URL>   Also the relay, NAT and port mapping

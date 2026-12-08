@@ -10,6 +10,7 @@ mod deliver;
 mod doctor;
 mod events;
 mod exit;
+mod help;
 mod id;
 mod inspect;
 mod mcp;
@@ -90,7 +91,7 @@ fn run_to_exit(args: Vec<OsString>) -> ExitCode {
             return output.print_clap(&error);
         }
     };
-    let output = Output::new(cli.format(), environment.colour(cli.color));
+    let output = Output::new(cli.format(), environment.colour(cli.color)).with_quiet(cli.quiet);
     // A panic is caught here, so that it ends as a `Bug` and not as Rust's 101.
     match bug::catch(|| execute(cli.command, &output)) {
         Ok(Ok(code)) => ExitCode::from(code),

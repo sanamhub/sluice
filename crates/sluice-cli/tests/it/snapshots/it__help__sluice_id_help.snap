@@ -1,5 +1,5 @@
 ---
-source: crates/sluice-cli/tests/help.rs
+source: crates/sluice-cli/tests/it/help.rs
 expression: "help(&[\"id\", \"--help\"])"
 ---
 Print the endpoint id of this machine's identity, or replace the identity
@@ -23,8 +23,16 @@ Options:
           
           [default: auto]
 
-      --yes
+  -y, --yes
           Do not ask before rotating
+
+  -q, --quiet
+          Print no progress or summary lines on stderr. Results, warnings and errors still print, and so does every line that says a transfer is relayed or names a receiver
 
   -h, --help
           Print help (see a summary with '-h')
+
+Examples:
+  sluice id                     Print this machine's endpoint id
+  sluice id --json              The same, as {"endpoint_id": ...}
+  sluice id --rotate --yes      Replace the identity without asking

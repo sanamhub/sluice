@@ -90,11 +90,26 @@ impl Outcome {
 pub struct Output {
     format: Format,
     colour: Colour,
+    quiet: bool,
 }
 
 impl Output {
     pub fn new(format: Format, colour: Colour) -> Self {
-        Self { format, colour }
+        Self {
+            format,
+            colour,
+            quiet: false,
+        }
+    }
+
+    /// The same output, with the progress and summary lines on stderr left out when `quiet`.
+    pub fn with_quiet(self, quiet: bool) -> Self {
+        Self { quiet, ..self }
+    }
+
+    /// Whether `--quiet` was given, which leaves out the lines that only report progress.
+    pub fn quiet(&self) -> bool {
+        self.quiet
     }
 
     pub fn format(&self) -> Format {
@@ -164,6 +179,14 @@ impl Output {
     /// Writes text to stderr. Nothing a person reads on stderr is worth failing a transfer for.
     pub fn write_stderr(&self, text: &str) {
         let _ = io::stderr().lock().write_all(text.as_bytes());
+    }
+
+    /// Writes a progress or summary line to stderr, unless `--quiet` was given. A warning goes
+    /// through [`Output::write_stderr`] instead, which `--quiet` does not silence.
+    pub fn note(&self, text: &str) {
+        if !self.quiet {
+            self.write_stderr(text);
+        }
     }
 
     /// Whether stderr is drawn with colour, and with the escape codes that carry it.
