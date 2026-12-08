@@ -55,6 +55,18 @@ jobs:
             app
       # cargo-packager is not in taiki-e/install-action's list, so it builds here.
       - run: cargo install cargo-packager --version 0.11.8 --locked
+      # cargo-packager 0.11.8 saves AppRun at mode 0764 and copies it into the AppDir, where the
+      # umask leaves 0744. appimagetool refuses an AppRun that others cannot run. cargo-packager
+      # keeps a tool it finds in its cache, so AppRun is fetched here from the same URL at 0755.
+      - name: Fetch AppRun at mode 0755 (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          set -euo pipefail
+          dir="${XDG_CACHE_HOME:-$HOME/.cache}/.cargo-packager/AppImage"
+          mkdir -p "$dir"
+          curl -fsSL -o "$dir/AppRun-x86_64" \
+            https://github.com/tauri-apps/binary-releases/releases/download/apprun-old/AppRun-x86_64
+          chmod 755 "$dir/AppRun-x86_64"
       - name: Build the app and the command (Windows, Linux)
         if: runner.os != 'macOS'
         shell: bash
