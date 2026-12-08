@@ -134,7 +134,7 @@ jobs:
 
           <a href="https://slint.dev"><img src="https://raw.githubusercontent.com/slint-ui/slint/master/logo/MadeWithSlint-logo-whitebg.png" alt="Made with Slint" height="60"></a>
           EOF
-          (cd out && sha256sum * > SHA256SUMS)
+          (cd out && sha256sum -- * > SHA256SUMS)
       - name: Create the draft release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
