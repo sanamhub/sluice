@@ -1,32 +1,50 @@
-// The header's theme button. It flips between light and dark, remembers the choice, and tells the
-// hero scene through the attribute it already watches.
+// The header's theme button. It flips to the theme the reader does not see now. A choice that
+// differs from the system is remembered; a choice that matches the system clears the stored one,
+// so the page follows the system again instead of pinning a theme by accident. public/theme.js
+// applies the choice, and the hero scene follows the attribute it sets.
 const KEY = "sluice-theme";
+const systemLight = matchMedia("(prefers-color-scheme: light)");
+
+function system(): "light" | "dark" {
+  return systemLight.matches ? "light" : "dark";
+}
 
 function current(): "light" | "dark" {
   const set = document.documentElement.dataset.theme;
-  if (set === "light" || set === "dark") return set;
-  return matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
+  return set === "light" || set === "dark" ? set : system();
 }
 
-function label(button: HTMLButtonElement) {
-  const next = current() === "dark" ? "light" : "dark";
-  button.setAttribute("aria-label", `Switch to the ${next} theme`);
-  button.dataset.mode = current();
+const buttons = [
+  ...document.querySelectorAll<HTMLButtonElement>("[data-theme-toggle]"),
+];
+
+function label() {
+  const now = current();
+  const next = now === "dark" ? "light" : "dark";
+  for (const button of buttons) {
+    button.setAttribute("aria-label", `Switch to the ${next} theme`);
+    button.dataset.mode = now;
+  }
 }
 
-for (const button of document.querySelectorAll<HTMLButtonElement>(
-  "[data-theme-toggle]",
-)) {
-  label(button);
+for (const button of buttons) {
   button.hidden = false;
   button.addEventListener("click", () => {
     const next = current() === "dark" ? "light" : "dark";
-    document.documentElement.dataset.theme = next;
+    const stored = next === system() ? null : next;
     try {
-      localStorage.setItem(KEY, next);
+      if (stored) localStorage.setItem(KEY, stored);
+      else localStorage.removeItem(KEY);
     } catch {
       // A blocked store keeps the choice for this page only.
     }
-    label(button);
+    dispatchEvent(new CustomEvent("sluice-theme", { detail: stored }));
+    label();
   });
 }
+
+label();
+systemLight.addEventListener("change", label);
+addEventListener("storage", (event) => {
+  if (event.key === KEY || event.key === null) label();
+});
