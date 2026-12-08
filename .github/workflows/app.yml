@@ -1,13 +1,28 @@
 name: app
 
-# The desktop app (app/): the window's type check and build, and the Tauri crate built on each
-# system, so a change to the engine or the facade cannot break the app unseen.
+# The desktop app (app/, ADR 0009): a Slint window in a Cargo workspace of its own, checked on each
+# system so a change to the engine or the facade cannot break the app unseen. Its snapshots, every
+# screen light and dark at two widths, are rendered by the app itself and uploaded for review. The
+# daemon's page (web/daemon/) is built into the CLI's crate and committed; a source change that was
+# not rebuilt fails here.
 on:
   push:
     branches: [main]
-    paths: ["app/**", "sdk/sluice-embed/**", "crates/**", "Cargo.lock", ".github/workflows/app.yml"]
+    paths:
+      - app/**
+      - web/daemon/**
+      - sdk/sluice-embed/**
+      - crates/**
+      - Cargo.lock
+      - .github/workflows/app.yml
   pull_request:
-    paths: ["app/**", "sdk/sluice-embed/**", "crates/**", "Cargo.lock", ".github/workflows/app.yml"]
+    paths:
+      - app/**
+      - web/daemon/**
+      - sdk/sluice-embed/**
+      - crates/**
+      - Cargo.lock
+      - .github/workflows/app.yml
   workflow_dispatch:
 
 permissions:
@@ -29,41 +44,61 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Install the webview packages
+      - name: Install the window's system libraries
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
+          sudo apt-get install -y libxkbcommon-dev libwayland-dev libfontconfig1-dev libdbus-1-dev
+      - run: rustup toolchain install --profile minimal --component rustfmt,clippy
+      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
+        with:
+          workspaces: app
+      - run: cargo fmt --manifest-path app/Cargo.toml --check
+      - run: cargo clippy --manifest-path app/Cargo.toml --locked --all-targets --all-features -- -D warnings
+      - run: cargo test --manifest-path app/Cargo.toml --locked
+
+  # The app's own snapshots, through Slint's Window::take_snapshot. Ubuntu draws under xvfb.
+  snapshots:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb libxkbcommon-dev libxkbcommon-x11-0 libwayland-dev libfontconfig1-dev libdbus-1-dev fonts-dejavu-core
       - run: rustup toolchain install --profile minimal
       - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
         with:
-          workspaces: |
-            .
-            app/src-tauri
+          workspaces: app
+      - name: Render every screen
+        run: |
+          xvfb-run -a -s "-screen 0 1280x1024x24" \
+            cargo run --manifest-path app/Cargo.toml --locked --features snapshot -- --snapshot app/screenshots
+          test "$(ls app/screenshots/*.png | wc -l)" -ge 16
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: app-snapshots
+          path: app/screenshots/*.png
+          if-no-files-found: error
+
+  daemon-page:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version: "1.4.5"
-      - working-directory: app
+      - working-directory: web/daemon
         run: bun install --frozen-lockfile
-      - working-directory: app
+      - working-directory: web/daemon
         run: bun run check
-      - working-directory: app
-        run: bun run build
-      # The daemon's page is built from the same source into the CLI's crate, and committed so the
-      # CLI builds without Bun. A change to the source that was not rebuilt fails here.
       - name: The daemon's page matches its source
-        if: runner.os == 'Linux'
-        working-directory: app
+        working-directory: web/daemon
         run: |
-          bun run build:daemon
-          git diff --exit-code -- ../crates/sluice-cli/ui
-      # The app bundles the sluice command, and Tauri's build script needs it before clippy runs.
-      - working-directory: app
-        run: bun scripts/sidecar.mjs
-        env:
-          TAURI_ENV_DEBUG: "true"
-      - working-directory: app/src-tauri
-        run: cargo clippy --locked --all-targets -- -D warnings
-      # The installers are built by the release workflow; this proves the bundle step works here.
-      - working-directory: app
-        run: bunx tauri build --debug --no-bundle
+          bun run build
+          git diff --exit-code -- ../../crates/sluice-cli/ui

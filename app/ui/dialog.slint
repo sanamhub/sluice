@@ -1,0 +1,68 @@
+// A modal card over a dimmed window. Escape or a click on the dimmed part closes it.
+
+import { ScrollView } from "std-widgets.slint";
+import { Theme } from "theme.slint";
+import { Heading } from "controls.slint";
+
+export component Dialog inherits Rectangle {
+    in property <string> title;
+    in property <length> card-width: 600px;
+    callback close();
+    background: Theme.scrim;
+
+    TouchArea {
+        clicked => { root.close(); }
+    }
+    keys := FocusScope {
+        key-pressed(event) => {
+            if (event.text == Key.Escape) {
+                root.close();
+                return accept;
+            }
+            reject
+        }
+    }
+    init => { keys.focus(); }
+
+    card := Rectangle {
+        width: min(root.card-width, root.width - 32px);
+        height: min(content.preferred-height + 2px, root.height - 32px);
+        border-radius: Theme.radius-l;
+        border-width: 1px;
+        border-color: Theme.line-strong;
+        background: Theme.stone;
+        clip: true;
+        accessible-role: groupbox;
+        accessible-label: root.title;
+        // Clicks on the card stay on the card.
+        TouchArea { }
+        ScrollView {
+            content-height: content.preferred-height;
+            content-width: self.visible-width;
+            content := VerticalLayout {
+                width: card.width - 2px;
+                padding: Theme.space-3;
+                spacing: Theme.space-2;
+                Heading { text: root.title; }
+                @children
+            }
+        }
+    }
+}
+
+/// A section of a dialog under a rule.
+export component Section inherits Rectangle {
+    in property <string> title;
+    VerticalLayout {
+        spacing: 10px;
+        Rectangle {
+            height: 1px;
+            background: Theme.line;
+        }
+        Heading {
+            text: root.title;
+            large: false;
+        }
+        @children
+    }
+}

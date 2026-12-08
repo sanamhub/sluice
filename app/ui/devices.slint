@@ -1,0 +1,277 @@
+// My devices (ADR 0039): computers this one sends to, and devices that can send here.
+
+import { LineEdit } from "std-widgets.slint";
+import { Theme } from "theme.slint";
+import { Button, ButtonKind, ErrorNote, FieldLabel, Hint } from "controls.slint";
+import { DeviceRow } from "types.slint";
+import { CodeLine, QrCode } from "ticket-card.slint";
+import { Dialog, Section } from "dialog.slint";
+
+export global DevicesState {
+    in property <bool> loaded;
+    in property <[DeviceRow]> targets;
+    in property <[DeviceRow]> trusted;
+    in property <bool> listening;
+    in property <string> error;
+    in-out property <string> code;
+    in-out property <string> code-name;
+    in property <bool> joining;
+    in property <string> joined;
+    in-out property <string> invite-label;
+    in property <bool> inviting;
+    in property <bool> has-invitation;
+    in property <string> invite-ticket;
+    in property <image> invite-qr;
+    /// `Works for 9:41 more, once.`, or that it expired.
+    in property <string> invite-left;
+    in-out property <string> renaming;
+    in-out property <string> new-label;
+    callback join();
+    callback invite();
+    callback copy-invite();
+    callback invite-done();
+    callback forget-target(string);
+    callback forget-trusted(string);
+    callback rename(string);
+}
+
+component Item inherits Rectangle {
+    min-height: 40px;
+    border-radius: Theme.radius-s;
+    background: Theme.stone-2;
+    HorizontalLayout {
+        padding-left: 12px;
+        padding-right: 8px;
+        spacing: 10px;
+        alignment: stretch;
+        @children
+    }
+}
+
+component Name inherits Text {
+    color: Theme.ink;
+    font-size: Theme.step-0;
+    font-weight: 600;
+    vertical-alignment: center;
+    horizontal-stretch: 0;
+}
+
+component Meta inherits Text {
+    color: Theme.mist;
+    font-size: Theme.step--1;
+    vertical-alignment: center;
+    horizontal-stretch: 1;
+}
+
+component InviteCard inherits Rectangle {
+    border-radius: Theme.radius-m;
+    border-width: 1px;
+    border-color: Theme.brass;
+    background: Theme.brass-soft;
+    property <bool> copied;
+    Timer {
+        interval: 2s;
+        running: root.copied;
+        triggered => { root.copied = false; }
+    }
+    HorizontalLayout {
+        padding: Theme.space-2;
+        spacing: Theme.space-2;
+        VerticalLayout {
+            alignment: start;
+            QrCode {
+                source: DevicesState.invite-qr;
+                label: "QR code of the pairing code";
+            }
+        }
+        VerticalLayout {
+            spacing: Theme.space-1;
+            alignment: start;
+            Text {
+                text: "On the other computer, open My devices and paste this code under Computers I send to.";
+                color: Theme.ink;
+                font-weight: 600;
+                font-size: Theme.step-0;
+                wrap: word-wrap;
+            }
+            CodeLine {
+                text: DevicesState.invite-ticket;
+                label: "Pairing code: ";
+            }
+            HorizontalLayout {
+                spacing: Theme.space-1;
+                alignment: start;
+                Button {
+                    kind: ButtonKind.gate;
+                    text: root.copied ? "Code copied" : "Copy the code";
+                    clicked => {
+                        DevicesState.copy-invite();
+                        root.copied = true;
+                    }
+                }
+                Button {
+                    text: "Done";
+                    clicked => { DevicesState.invite-done(); }
+                }
+            }
+            Hint {
+                text: DevicesState.invite-left;
+                accessible-live-region: polite;
+            }
+        }
+    }
+}
+
+export component DevicesDialog inherits Dialog {
+    title: "My devices";
+    Hint {
+        text: "Pair your own computers once, and send between them without a link. Each pairing goes one way: the computer that makes the code is the one that receives.";
+        font-size: Theme.step-0;
+    }
+    if DevicesState.error != "": ErrorNote { text: DevicesState.error; }
+
+    Section {
+        title: "Computers I send to";
+        for target in DevicesState.targets: Item {
+            Name { text: target.name; }
+            Meta { text: target.meta; }
+            VerticalLayout {
+                alignment: center;
+                Button {
+                    small: true;
+                    text: "Forget";
+                    label: "Forget " + target.name;
+                    clicked => { DevicesState.forget-target(target.id); }
+                }
+            }
+        }
+        if DevicesState.loaded && DevicesState.targets.length == 0: Hint {
+            text: "None yet. On the other computer, open My devices and choose Let a device send here, then paste its code below.";
+        }
+        HorizontalLayout {
+            spacing: 10px;
+            VerticalLayout {
+                spacing: 4px;
+                horizontal-stretch: 2;
+                FieldLabel { text: "Code from the other computer"; }
+                LineEdit {
+                    text <=> DevicesState.code;
+                    placeholder-text: "sluice1…";
+                    accessible-label: "Code from the other computer";
+                    accepted => { DevicesState.join(); }
+                }
+            }
+            VerticalLayout {
+                spacing: 4px;
+                horizontal-stretch: 1;
+                FieldLabel { text: "Name it (optional)"; }
+                LineEdit {
+                    text <=> DevicesState.code-name;
+                    placeholder-text: "Desktop";
+                    accessible-label: "Name for the other computer";
+                    accepted => { DevicesState.join(); }
+                }
+            }
+            VerticalLayout {
+                alignment: end;
+                Button {
+                    text: DevicesState.joining ? "Pairing…" : "Pair";
+                    enabled: !DevicesState.joining && DevicesState.code != "";
+                    clicked => { DevicesState.join(); }
+                }
+            }
+        }
+        if DevicesState.joined != "": Hint {
+            text: "Paired with " + DevicesState.joined + ". Choose it under Send to.";
+            accessible-live-region: polite;
+        }
+    }
+
+    Section {
+        title: "Devices that can send here";
+        for device in DevicesState.trusted: Item {
+            if DevicesState.renaming == device.id: HorizontalLayout {
+                spacing: 6px;
+                padding-top: 4px;
+                padding-bottom: 4px;
+                LineEdit {
+                    text <=> DevicesState.new-label;
+                    accessible-label: "New name for " + device.name;
+                    accepted => { DevicesState.rename(device.id); }
+                }
+                Button {
+                    small: true;
+                    text: "Save";
+                    clicked => { DevicesState.rename(device.id); }
+                }
+                Button {
+                    small: true;
+                    text: "Cancel";
+                    clicked => { DevicesState.renaming = ""; }
+                }
+            }
+            if DevicesState.renaming != device.id: Name { text: device.name; }
+            if DevicesState.renaming != device.id: Meta { text: device.meta; }
+            if DevicesState.renaming != device.id: HorizontalLayout {
+                spacing: 6px;
+                padding-top: 6px;
+                padding-bottom: 6px;
+                Button {
+                    small: true;
+                    text: "Rename";
+                    label: "Rename " + device.name;
+                    clicked => {
+                        DevicesState.new-label = device.name;
+                        DevicesState.renaming = device.id;
+                    }
+                }
+                Button {
+                    small: true;
+                    text: "Remove";
+                    label: "Remove " + device.name;
+                    clicked => { DevicesState.forget-trusted(device.id); }
+                }
+            }
+        }
+        if DevicesState.loaded && DevicesState.trusted.length > 0: Hint {
+            text: (DevicesState.listening
+                ? "Sluice keeps running in the tray when you close the window, so these devices can reach it."
+                : "Sluice will listen for these devices the next time it starts.")
+                + " What they send lands in your received-files folder, up to 10 GB at a time.";
+        }
+        if DevicesState.loaded && DevicesState.trusted.length == 0: Hint {
+            text: "None yet. A device you add here can send into your received-files folder at any time, and nothing else.";
+        }
+        if DevicesState.has-invitation: InviteCard { }
+        if !DevicesState.has-invitation: HorizontalLayout {
+            spacing: 10px;
+            VerticalLayout {
+                spacing: 4px;
+                horizontal-stretch: 1;
+                FieldLabel { text: "Name of the device you are adding (optional)"; }
+                LineEdit {
+                    text <=> DevicesState.invite-label;
+                    placeholder-text: "Laptop";
+                    accessible-label: "Name of the device you are adding";
+                    accepted => { DevicesState.invite(); }
+                }
+            }
+            VerticalLayout {
+                alignment: end;
+                Button {
+                    text: DevicesState.inviting ? "Getting ready…" : "Let a device send here";
+                    enabled: !DevicesState.inviting;
+                    clicked => { DevicesState.invite(); }
+                }
+            }
+        }
+    }
+
+    HorizontalLayout {
+        alignment: end;
+        Button {
+            text: "Close";
+            clicked => { root.close(); }
+        }
+    }
+}

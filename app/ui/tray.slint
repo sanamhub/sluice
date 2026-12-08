@@ -1,0 +1,21 @@
+// The tray icon: a click opens the window, and its menu opens it or quits.
+
+export component SluiceTray inherits SystemTrayIcon {
+    callback open();
+    callback quit();
+    icon: @image-url("../icons/32x32.png");
+    tooltip: "Sluice";
+    // On macOS `clicked` fires only when there is no menu, so the menu's first item opens too.
+    clicked => { root.open(); }
+    Menu {
+        MenuItem {
+            title: "Open Sluice";
+            activated => { root.open(); }
+        }
+        MenuSeparator { }
+        MenuItem {
+            title: "Quit Sluice";
+            activated => { root.quit(); }
+        }
+    }
+}

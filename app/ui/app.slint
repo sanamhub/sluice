@@ -1,0 +1,146 @@
+// The Sluice window: Send and Receive side by side, the transfers under them, and two dialogs.
+// Every global and struct Rust fills is exported from here, the one file the build compiles.
+
+import { ScrollView } from "std-widgets.slint";
+import { Theme } from "theme.slint";
+import { Button } from "controls.slint";
+import { TransferRow, DeviceRow, SendStage, ReceiveStage } from "types.slint";
+import { SendPanel, SendState } from "send.slint";
+import { ReceivePanel, ReceiveState } from "receive.slint";
+import { TransferList, TransfersState } from "transfers.slint";
+import { DevicesDialog, DevicesState } from "devices.slint";
+import { SettingsDialog, SettingsState } from "settings.slint";
+import { SluiceTray } from "tray.slint";
+
+export { Theme, TransferRow, DeviceRow, SendStage, ReceiveStage }
+export { SendState, ReceiveState, TransfersState, DevicesState, SettingsState, SluiceTray }
+
+/// The mark from the site: two gate leaves, mist and water.
+component Mark inherits Rectangle {
+    width: 26px;
+    height: 26px;
+    Path {
+        width: 100%;
+        height: 100%;
+        viewbox-width: 64;
+        viewbox-height: 64;
+        commands: "M10 16Q10 11 14.5 13.5L29 28Q32 32 29 36L14.5 50.5Q10 53 10 48Z";
+        fill: Theme.mist;
+    }
+    Path {
+        width: 100%;
+        height: 100%;
+        viewbox-width: 64;
+        viewbox-height: 64;
+        commands: "M54 16Q54 11 49.5 13.5L35 28Q32 32 35 36L49.5 50.5Q54 53 54 48Z";
+        fill: Theme.water;
+    }
+}
+
+export component MainWindow inherits Window {
+    title: "Sluice";
+    icon: @image-url("../icons/128x128.png");
+    preferred-width: 980px;
+    preferred-height: 680px;
+    min-width: 640px;
+    min-height: 520px;
+    background: Theme.basin;
+    default-font-size: Theme.step-0;
+
+    in-out property <bool> devices-open;
+    in-out property <bool> settings-open;
+    /// The dialogs load their state when they open.
+    callback devices-opened();
+    callback settings-opened();
+
+    property <bool> narrow: root.width < 760px;
+
+    VerticalLayout {
+        Rectangle {
+            height: 56px;
+            HorizontalLayout {
+                padding-left: Theme.space-3;
+                padding-right: Theme.space-3;
+                spacing: Theme.space-1;
+                HorizontalLayout {
+                    spacing: 10px;
+                    alignment: start;
+                    horizontal-stretch: 1;
+                    VerticalLayout {
+                        alignment: center;
+                        Mark { }
+                    }
+                    Text {
+                        text: "Sluice";
+                        color: Theme.ink;
+                        font-size: Theme.step-1;
+                        font-weight: 700;
+                        vertical-alignment: center;
+                        accessible-role: text;
+                    }
+                }
+                VerticalLayout {
+                    alignment: center;
+                    Button {
+                        text: "My devices";
+                        clicked => {
+                            root.devices-open = true;
+                            root.devices-opened();
+                        }
+                    }
+                }
+                VerticalLayout {
+                    alignment: center;
+                    Button {
+                        text: "Settings";
+                        clicked => {
+                            root.settings-open = true;
+                            root.settings-opened();
+                        }
+                    }
+                }
+            }
+            Rectangle {
+                y: parent.height - 1px;
+                height: 1px;
+                background: Theme.line;
+            }
+        }
+        ScrollView {
+            content-width: self.visible-width;
+            content-height: main.preferred-height;
+            main := VerticalLayout {
+                width: parent.width;
+                padding: Theme.space-3;
+                spacing: Theme.space-3;
+                alignment: start;
+                if !root.narrow: HorizontalLayout {
+                    spacing: Theme.space-3;
+                    // Two equal halves whatever either one shows, so nothing moves when a send
+                    // becomes ready.
+                    send := SendPanel {
+                        min-height: 352px;
+                        width: (main.width - 3 * Theme.space-3) / 2;
+                    }
+                    ReceivePanel {
+                        min-height: 352px;
+                        width: send.width;
+                    }
+                }
+                if root.narrow: VerticalLayout {
+                    spacing: Theme.space-3;
+                    SendPanel { narrow: true; }
+                    ReceivePanel { }
+                }
+                TransferList { }
+            }
+        }
+    }
+
+    if root.devices-open: DevicesDialog {
+        close => { root.devices-open = false; }
+    }
+    if root.settings-open: SettingsDialog {
+        close => { root.settings-open = false; }
+    }
+}

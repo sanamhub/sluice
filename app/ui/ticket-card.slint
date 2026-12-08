@@ -1,0 +1,140 @@
+// A send that is ready: the QR code of its link, the link, and the ways to pass it on.
+
+import { Theme } from "theme.slint";
+import { Button, ButtonKind, Hint } from "controls.slint";
+
+/// A QR code on white in both themes, so every camera reads it.
+export component QrCode inherits Rectangle {
+    in property <image> source;
+    in property <string> label: "QR code of the link";
+    width: 152px;
+    height: 152px;
+    border-radius: Theme.radius-m;
+    background: #ffffff;
+    accessible-role: image;
+    accessible-label: root.label;
+    Image {
+        width: parent.width - 16px;
+        height: parent.height - 16px;
+        source: root.source;
+        image-rendering: pixelated;
+        accessible-role: none;
+    }
+}
+
+/// Text the user copies, in the monospaced face on one elided line.
+export component CodeLine inherits Rectangle {
+    in property <string> text;
+    in property <string> label;
+    height: 34px;
+    border-radius: Theme.radius-s;
+    border-width: 1px;
+    border-color: Theme.line;
+    background: Theme.basin-deep;
+    Text {
+        x: 10px;
+        width: parent.width - 20px;
+        text: root.text;
+        color: Theme.ink;
+        font-family: Theme.mono;
+        font-size: Theme.step--1;
+        overflow: elide;
+        vertical-alignment: center;
+        accessible-label: root.label + root.text;
+    }
+}
+
+component TicketDetail inherits VerticalLayout {
+    in property <string> link;
+    callback copy-link();
+    callback copy-ticket();
+    callback again();
+
+    property <string> copied;
+    Timer {
+        interval: 2s;
+        running: root.copied != "";
+        triggered => { root.copied = ""; }
+    }
+
+    spacing: Theme.space-1;
+    alignment: start;
+    Text {
+        text: "Ready. Send this link to the person receiving.";
+        color: Theme.ink;
+        font-size: Theme.step-0;
+        font-weight: 600;
+        wrap: word-wrap;
+    }
+    CodeLine {
+        text: root.link;
+        label: "Link: ";
+    }
+    HorizontalLayout {
+        spacing: Theme.space-1;
+        alignment: start;
+        Button {
+            kind: ButtonKind.gate;
+            text: root.copied == "link" ? "Link copied" : "Copy link";
+            clicked => {
+                root.copy-link();
+                root.copied = "link";
+            }
+        }
+        Button {
+            text: root.copied == "ticket" ? "Ticket copied" : "Copy ticket only";
+            clicked => {
+                root.copy-ticket();
+                root.copied = "ticket";
+            }
+        }
+    }
+    Hint {
+        text: "The link opens Sluice on their computer, or shows them how to get it. A phone can scan the code. The files stay on this computer until they take them, so keep Sluice running; closing the window keeps it in the tray.";
+    }
+    HorizontalLayout {
+        alignment: start;
+        // Starting over is a step back, not one of the actions for this send.
+        Button {
+            kind: ButtonKind.link;
+            text: "Send something else";
+            clicked => { root.again(); }
+        }
+    }
+}
+
+export component TicketCard inherits VerticalLayout {
+    in property <string> link;
+    in property <image> qr;
+    in property <bool> narrow;
+    callback copy-link();
+    callback copy-ticket();
+    callback again();
+
+    if !root.narrow: HorizontalLayout {
+        spacing: Theme.space-3;
+        VerticalLayout {
+            alignment: start;
+            QrCode { source: root.qr; }
+        }
+        TicketDetail {
+            link: root.link;
+            copy-link => { root.copy-link(); }
+            copy-ticket => { root.copy-ticket(); }
+            again => { root.again(); }
+        }
+    }
+    if root.narrow: VerticalLayout {
+        spacing: Theme.space-2;
+        HorizontalLayout {
+            alignment: center;
+            QrCode { source: root.qr; }
+        }
+        TicketDetail {
+            link: root.link;
+            copy-link => { root.copy-link(); }
+            copy-ticket => { root.copy-ticket(); }
+            again => { root.again(); }
+        }
+    }
+}

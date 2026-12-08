@@ -1,0 +1,148 @@
+// Send: drop files or a folder, or choose them; the ticket card once the send is ready.
+
+import { ComboBox } from "std-widgets.slint";
+import { Theme } from "theme.slint";
+import { Button, ButtonKind, ErrorNote, Heading, Hint, Panel } from "controls.slint";
+import { SendStage } from "types.slint";
+import { TicketCard } from "ticket-card.slint";
+
+export global SendState {
+    /// Files are being dragged over the window.
+    in property <bool> drag-over;
+    in property <SendStage> stage;
+    /// What is being read, such as `report.pdf and 2 more`.
+    in property <string> preparing;
+    in property <string> link;
+    in property <image> qr;
+    in property <string> error;
+    /// The paired computer the last delivery went to.
+    in property <string> sent-to;
+    /// "Anyone with the link", then each computer this app delivers to.
+    in property <[string]> targets;
+    in-out property <int> target: 0;
+    callback choose-files();
+    callback choose-folder();
+    callback again();
+    callback copy-link();
+    callback copy-ticket();
+}
+
+/// Two gate leaves, drawn from the logo, that part when something is dragged over or read.
+component Gates inherits HorizontalLayout {
+    in property <bool> open;
+    spacing: 10px;
+    alignment: center;
+    height: 88px;
+    Rectangle {
+        width: 48px;
+        Path {
+            x: root.open ? -14px : 0px;
+            animate x { duration: 320ms; easing: cubic-bezier(0.2, 0.8, 0.2, 1); }
+            width: 48px;
+            height: 88px;
+            viewbox-width: 48;
+            viewbox-height: 88;
+            commands: "M 0 0 L 48 37 L 48 51 L 0 88 Z";
+            fill: Theme.line-strong;
+        }
+    }
+    Rectangle {
+        width: 48px;
+        Path {
+            x: root.open ? 14px : 0px;
+            animate x { duration: 320ms; easing: cubic-bezier(0.2, 0.8, 0.2, 1); }
+            width: 48px;
+            height: 88px;
+            viewbox-width: 48;
+            viewbox-height: 88;
+            commands: "M 0 37 L 48 0 L 48 88 L 0 51 Z";
+            fill: root.open ? Theme.water : Theme.water-deep;
+            animate fill { duration: 320ms; }
+        }
+    }
+}
+
+export component SendPanel inherits Panel {
+    in property <bool> narrow;
+    accessible-role: region;
+    accessible-label: "Send";
+    Heading { text: "Send"; }
+
+    if SendState.stage == SendStage.ready: TicketCard {
+        link: SendState.link;
+        qr: SendState.qr;
+        narrow: root.narrow;
+        copy-link => { SendState.copy-link(); }
+        copy-ticket => { SendState.copy-ticket(); }
+        again => { SendState.again(); }
+    }
+
+    if SendState.stage != SendStage.ready: VerticalLayout {
+        spacing: Theme.space-2;
+        alignment: start;
+        Gates {
+            open: SendState.drag-over || SendState.stage == SendStage.preparing;
+        }
+        if SendState.stage == SendStage.preparing: VerticalLayout {
+            spacing: Theme.space-1;
+            Text {
+                text: "Reading and checking " + SendState.preparing + "…";
+                color: Theme.ink;
+                font-size: Theme.step-1;
+                font-weight: 600;
+                horizontal-alignment: center;
+                wrap: word-wrap;
+                accessible-live-region: polite;
+            }
+            Hint {
+                text: "Every block is fingerprinted once, so the receiver can verify it.";
+                horizontal-alignment: center;
+            }
+        }
+        if SendState.stage == SendStage.idle: VerticalLayout {
+            spacing: Theme.space-2;
+            Text {
+                text: "Drop files or a folder here";
+                color: Theme.ink;
+                font-size: Theme.step-1;
+                font-weight: 600;
+                horizontal-alignment: center;
+            }
+            if SendState.targets.length > 1: HorizontalLayout {
+                spacing: Theme.space-1;
+                alignment: center;
+                Text {
+                    text: "Send to";
+                    color: Theme.mist;
+                    font-size: Theme.step--1;
+                    vertical-alignment: center;
+                }
+                ComboBox {
+                    model: SendState.targets;
+                    current-index <=> SendState.target;
+                    min-width: 220px;
+                    accessible-label: "Send to";
+                }
+            }
+            HorizontalLayout {
+                spacing: Theme.space-1;
+                alignment: center;
+                Button {
+                    kind: ButtonKind.gate;
+                    text: "Choose files";
+                    clicked => { SendState.choose-files(); }
+                }
+                Button {
+                    text: "Choose a folder";
+                    clicked => { SendState.choose-folder(); }
+                }
+            }
+        }
+        if SendState.sent-to != "": Hint {
+            text: SendState.sent-to + " accepted it. Progress is under Transfers.";
+            horizontal-alignment: center;
+            accessible-live-region: polite;
+        }
+        if SendState.error != "": ErrorNote { text: SendState.error; }
+    }
+}

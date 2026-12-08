@@ -1,0 +1,139 @@
+// Settings: how to reach the other computer, where received files go, when a send stops, and the
+// AI assistants that can use Sluice.
+
+import { LineEdit } from "std-widgets.slint";
+import { Theme } from "theme.slint";
+import { Button, ButtonKind, Choice, ErrorNote, Hint } from "controls.slint";
+import { Dialog, Section } from "dialog.slint";
+
+export global SettingsState {
+    /// 0: public relays, 1: direct only, 2: my own relay.
+    in-out property <int> relay;
+    in-out property <string> url;
+    in property <string> inbox;
+    /// 0: after the first person has it, 1: when I stop it.
+    in-out property <int> keep;
+    in property <bool> ai-available;
+    in property <bool> ai-in-claude;
+    in property <bool> ai-has-code;
+    in property <string> ai-note;
+    in property <string> error;
+    callback choose-inbox();
+    callback save();
+    callback add-claude();
+    callback copy-claude-code();
+}
+
+export component SettingsDialog inherits Dialog {
+    title: "Settings";
+    card-width: 560px;
+    property <bool> copied;
+    Timer {
+        interval: 2s;
+        running: root.copied;
+        triggered => { root.copied = false; }
+    }
+
+    Section {
+        title: "How to reach the other computer";
+        accessible-role: radio-group;
+        accessible-label: "How to reach the other computer";
+        Choice {
+            text: "Through public relays, so it works between any two networks";
+            checked: SettingsState.relay == 0;
+            chosen => { SettingsState.relay = 0; }
+        }
+        Choice {
+            text: "Directly only, when both are on the same network";
+            checked: SettingsState.relay == 1;
+            chosen => { SettingsState.relay = 1; }
+        }
+        Choice {
+            text: "Through my own relay";
+            checked: SettingsState.relay == 2;
+            chosen => { SettingsState.relay = 2; }
+        }
+        if SettingsState.relay == 2: LineEdit {
+            text <=> SettingsState.url;
+            placeholder-text: "https://relay.example.com";
+            accessible-label: "Relay address";
+        }
+        Hint {
+            text: "A relay only passes along encrypted bytes it cannot read. Most transfers go direct once both sides find each other.";
+        }
+    }
+
+    Section {
+        title: "Where received files go";
+        Hint {
+            text: SettingsState.inbox;
+            font-size: Theme.step-0;
+        }
+        HorizontalLayout {
+            alignment: start;
+            Button {
+                text: "Choose a folder";
+                label: "Choose where received files go";
+                clicked => { SettingsState.choose-inbox(); }
+            }
+        }
+    }
+
+    Section {
+        title: "When a send stops";
+        accessible-role: radio-group;
+        accessible-label: "When a send stops";
+        Choice {
+            text: "After the first person has it";
+            checked: SettingsState.keep == 0;
+            chosen => { SettingsState.keep = 0; }
+        }
+        Choice {
+            text: "When I stop it, so several people can take it";
+            checked: SettingsState.keep == 1;
+            chosen => { SettingsState.keep = 1; }
+        }
+    }
+
+    if SettingsState.ai-available: Section {
+        title: "AI assistants";
+        Hint {
+            text: "An assistant can send and receive for you, inside your received-files folder only.";
+        }
+        HorizontalLayout {
+            spacing: Theme.space-1;
+            alignment: start;
+            Button {
+                text: SettingsState.ai-in-claude ? "Update in Claude Desktop" : "Add to Claude Desktop";
+                clicked => { SettingsState.add-claude(); }
+            }
+            if SettingsState.ai-has-code: Button {
+                text: root.copied ? "Command copied" : "Copy the Claude Code command";
+                clicked => {
+                    SettingsState.copy-claude-code();
+                    root.copied = true;
+                }
+            }
+        }
+        if SettingsState.ai-note != "": Hint {
+            text: SettingsState.ai-note;
+            accessible-live-region: polite;
+        }
+    }
+
+    if SettingsState.error != "": ErrorNote { text: SettingsState.error; }
+
+    HorizontalLayout {
+        spacing: Theme.space-1;
+        alignment: end;
+        Button {
+            text: "Cancel";
+            clicked => { root.close(); }
+        }
+        Button {
+            kind: ButtonKind.gate;
+            text: "Save settings";
+            clicked => { SettingsState.save(); }
+        }
+    }
+}

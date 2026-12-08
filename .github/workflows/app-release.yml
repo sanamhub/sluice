@@ -2,9 +2,10 @@ name: app-release
 
 # The desktop app's installers, as a draft GitHub release a maintainer reviews and publishes
 # (docs/runbooks/releasing-the-app.md). A tag `app-v<version>` builds them; so does a manual run,
-# which needs the tag to exist. No signing certificate is bought (docs/roadmap.md, 1.2): the macOS
-# app is signed ad hoc, the Windows installers are unsigned, and the Microsoft Store signs what it
-# lists. The CLI keeps its own release (release.yml, tags `v<version>`).
+# which needs the tag to exist. cargo-packager 0.11.8 packs the Slint app and the `sluice` command
+# beside it (app/Packager.toml). No signing certificate is bought (docs/roadmap.md): the macOS app is
+# signed ad hoc, the Windows installer is unsigned, and the Microsoft Store signs what it lists. The
+# CLI keeps its own release (release.yml, tags `v<version>`).
 on:
   push:
     tags:
@@ -21,60 +22,125 @@ concurrency:
 
 jobs:
   installers:
-    permissions:
-      contents: write
     strategy:
       fail-fast: false
       matrix:
         include:
           - os: windows-latest
-            args: ""
+            formats: nsis
           - os: macos-latest
-            args: "--target aarch64-apple-darwin"
-            targets: aarch64-apple-darwin
-          - os: macos-latest
-            args: "--target x86_64-apple-darwin"
-            targets: x86_64-apple-darwin
+            formats: app
           # The oldest Ubuntu the runners carry, so the AppImage and .deb run on older systems.
           - os: ubuntu-22.04
-            args: ""
+            formats: deb,appimage
     runs-on: ${{ matrix.os }}
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Install the webview packages
+      - name: Install the window's system libraries
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
+          sudo apt-get install -y libxkbcommon-dev libwayland-dev libfontconfig1-dev libdbus-1-dev
       - run: rustup toolchain install --profile minimal
-      - if: matrix.targets
-        run: rustup target add ${{ matrix.targets }}
+      - name: Add the second macOS architecture
+        if: runner.os == 'macOS'
+        run: rustup target add aarch64-apple-darwin x86_64-apple-darwin
       - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
         with:
           workspaces: |
             .
-            app/src-tauri
-          key: ${{ matrix.targets }}
-      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+            app
+      # cargo-packager is not in taiki-e/install-action's list, so it builds here.
+      - run: cargo install cargo-packager --version 0.11.8 --locked
+      - name: Build the app and the command (Windows, Linux)
+        if: runner.os != 'macOS'
+        shell: bash
+        run: |
+          set -euo pipefail
+          cargo build --release --locked -p sluice-cli --bin sluice
+          cargo build --release --locked --manifest-path app/Cargo.toml
+          mkdir -p app/dist
+          ext=""
+          [ "$RUNNER_OS" = "Windows" ] && ext=".exe"
+          cp "target/release/sluice$ext" "app/dist/sluice$ext"
+          cp "app/target/release/sluice-app$ext" "app/dist/sluice-app$ext"
+      # macOS ships one universal binary of each: both architectures, joined with lipo.
+      - name: Build the app and the command (macOS, universal)
+        if: runner.os == 'macOS'
+        run: |
+          set -euo pipefail
+          mkdir -p app/dist
+          for arch in aarch64-apple-darwin x86_64-apple-darwin; do
+            cargo build --release --locked -p sluice-cli --bin sluice --target "$arch"
+            cargo build --release --locked --manifest-path app/Cargo.toml --target "$arch"
+          done
+          lipo -create -output app/dist/sluice \
+            target/aarch64-apple-darwin/release/sluice target/x86_64-apple-darwin/release/sluice
+          lipo -create -output app/dist/sluice-app \
+            app/target/aarch64-apple-darwin/release/sluice-app app/target/x86_64-apple-darwin/release/sluice-app
+      - name: Package
+        working-directory: app
+        shell: bash
+        run: cargo packager --config Packager.toml --out-dir dist --formats ${{ matrix.formats }}
+      - name: Sign ad hoc and make the disk image (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          set -euo pipefail
+          version="$(sed -n 's/^version = "\(.*\)"/\1/p' app/Packager.toml)"
+          codesign --force --deep --sign - app/dist/Sluice.app
+          hdiutil create -volname "Sluice" -srcfolder app/dist/Sluice.app -ov -format UDZO \
+            "app/dist/Sluice_${version}_universal.dmg"
+      - name: Keep only the installers
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p out
+          find app/dist -maxdepth 1 -type f \
+            \( -name '*-setup.exe' -o -name '*.dmg' -o -name '*.deb' -o -name '*.AppImage' \) \
+            -exec cp {} out/ \;
+          ls -l out
+          test -n "$(ls out)"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          bun-version: "1.4.5"
-      - working-directory: app
-        run: bun install --frozen-lockfile
-      - uses: tauri-apps/tauri-action@1deb371b0cd8bd54025b384f1cd735e725c4060f # v1.0.0
+          name: installers-${{ matrix.os }}
+          path: out/*
+          if-no-files-found: error
+
+  draft:
+    needs: installers
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: out
+          merge-multiple: true
+      - name: Write the notes
+        run: |
+          cat > notes.md <<'EOF'
+          The desktop app. Windows: the -setup.exe, a per-user install. macOS: the .dmg, one
+          universal app; it is not notarized, so the first open needs System Settings, Privacy &
+          Security, Open Anyway. Linux: the .AppImage or the .deb.
+
+          The app ships the `sluice` command beside itself.
+
+          Made with [Slint](https://slint.dev), under its Royalty-free Desktop, Mobile, and Web
+          Applications License 2.0.
+
+          <a href="https://slint.dev"><img src="https://raw.githubusercontent.com/slint-ui/slint/master/logo/MadeWithSlint-logo-whitebg.png" alt="Made with Slint" height="60"></a>
+          EOF
+          (cd out && sha256sum * > SHA256SUMS)
+      - name: Create the draft release
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        with:
-          projectPath: app
-          tauriScript: bun tauri
-          tagName: app-v__VERSION__
-          releaseName: "Sluice app __VERSION__"
-          releaseBody: >-
-            The desktop app. Windows: the .msi or the -setup.exe. macOS: the .dmg; the app is not
-            notarized, so the first open needs System Settings, Privacy & Security, Open Anyway.
-            Linux: the .AppImage or the .deb.
-          releaseDraft: true
-          prerelease: false
-          args: ${{ matrix.args }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          version="${TAG#app-v}"
+          gh release create "$TAG" out/* --repo "$GITHUB_REPOSITORY" --draft \
+            --title "Sluice app $version" --notes-file notes.md --verify-tag
