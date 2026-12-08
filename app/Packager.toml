@@ -5,7 +5,7 @@
 # Linux. Paths are relative to this file.
 name = "sluice-app"
 productName = "Sluice"
-version = "0.2.0"
+version = "0.3.0"
 identifier = "dev.sluice.app"
 description = "Send files to anyone, verified and resumable."
 longDescription = "Send a file or a folder to anyone with a link. Every block is verified, an interrupted transfer resumes, and nothing passes through a server that can read it."

@@ -36,7 +36,7 @@ day (RUSTSEC-2026-0649, RUSTSEC-2026-0650 and RUSTSEC-2026-0659, fixed in serde_
 - **Bindings.** Python, Node, C, Go and C# run transfers in process over one Rust facade, and
   Kotlin and Swift sources are generated (ADR 0042). Clients for every other language are generated
   from the control API; `sdk/clients/` has Python and Node.
-- **The desktop app** (`app/`, released separately as `app-v0.2.0`): send by dropping files, receive
+- **The desktop app** (`app/`, released separately as `app-v0.3.0`): send by dropping files, receive
   by pasting a ticket or opening a link, share links with a QR code, the tray, paired devices, the
   `sluice` command, and `sluice mcp` added to Claude Desktop in one click.
 - **The browser build.** A tab reads a ticket and receives over the relay, writing a window at a
