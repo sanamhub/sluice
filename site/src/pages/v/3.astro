@@ -295,7 +295,7 @@ const under = [
         </p>
         <div class="contract-grid">
             <div>
-                <Cmd lines={["sluice inspect <ticket> --json"]} />
+                <Cmd lines={["sluice inspect <ticket> --json"]} name="inspect command" />
                 <ul class="rules">
                     <li>The output never depends on whether stdout is a terminal.</li>
                     <li>With <code translate="no">--json</code>, stdout holds only JSON, one object per line.</li>
@@ -352,9 +352,9 @@ const under = [
                 <p class="note"><a href={INSTALL}>Every install channel</a>, a container image among them.</p>
             </div>
             <div class="start-cmds">
-                <Cmd lines={["sluice send ./build.tar"]} />
-                <Cmd lines={["sluice recv <ticket> --out ./inbox"]} />
-                <Cmd lines={["sluice mcp --root ~/Transfers"]} />
+                <Cmd lines={["sluice send ./build.tar"]} name="send command" />
+                <Cmd lines={["sluice recv <ticket> --out ./inbox"]} name="receive command" />
+                <Cmd lines={["sluice mcp --root ~/Transfers"]} name="MCP server command" />
             </div>
         </div>
     </section>
