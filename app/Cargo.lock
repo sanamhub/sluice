@@ -6313,7 +6313,7 @@ dependencies = [
 
 [[package]]
 name = "sluice-core"
-version = "0.2.2"
+version = "0.2.3"
 dependencies = [
  "blake3",
  "bytes",
@@ -6347,14 +6347,14 @@ dependencies = [
 
 [[package]]
 name = "sluice-delta"
-version = "0.2.2"
+version = "0.2.3"
 dependencies = [
  "blake3",
 ]
 
 [[package]]
 name = "sluice-embed"
-version = "0.2.2"
+version = "0.2.3"
 dependencies = [
  "serde",
  "serde_json",
@@ -6364,7 +6364,7 @@ dependencies = [
 
 [[package]]
 name = "sluice-live"
-version = "0.2.2"
+version = "0.2.3"
 dependencies = [
  "blake3",
  "ed25519-dalek",
@@ -6373,7 +6373,7 @@ dependencies = [
 
 [[package]]
 name = "sluice-ticket"
-version = "0.2.2"
+version = "0.2.3"
 dependencies = [
  "ed25519-dalek",
  "postcard",
