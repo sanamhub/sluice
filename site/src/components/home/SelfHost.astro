@@ -1,6 +1,7 @@
 ---
 // The relay, for the case two machines cannot reach each other: a server the reader runs, which
 // forwards packets it cannot read and ships closed.
+import { RELAY_IMAGE } from "../../data/install";
 import { RELAY_README } from "../../data/links";
 import Cmd from "../preview/Cmd.astro";
 ---
@@ -15,7 +16,7 @@ import Cmd from "../preview/Cmd.astro";
             </p>
         </div>
         <div class="selfhost-body">
-            <Cmd lines={["docker pull ghcr.io/sanamhub/sluice-relay:0.2.2"]} name="relay image command" />
+            <Cmd lines={RELAY_IMAGE} name="relay image command" />
             <ul>
                 <li>It forwards encrypted packets and keeps nothing.</li>
                 <li>It ships closed: only the devices you add to its allowlist can use it.</li>

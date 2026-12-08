@@ -1,6 +1,9 @@
 // Every install command the site shows, in one place, so the hero and the install section cannot
 // drift apart. Names match docs/install.md and the package files the release generates.
 
+/** The released version the image tags name. Bumped with each release (docs/runbooks/releasing.md). */
+export const VERSION = "0.2.3";
+
 const DOWNLOAD = "https://github.com/sanamhub/sluice/releases/latest/download";
 
 export const SHELL = [
@@ -22,7 +25,11 @@ export const WINGET = ["winget install --id sanamhub.sluice -e"];
 
 export const AUR = ["yay -S sluice-bin"];
 
-export const DOCKER = ["docker pull ghcr.io/sanamhub/sluice:0.2.3"];
+export const DOCKER = [`docker pull ghcr.io/sanamhub/sluice:${VERSION}`];
+
+export const RELAY_IMAGE = [
+  `docker pull ghcr.io/sanamhub/sluice-relay:${VERSION}`,
+];
 
 export const SOURCE = [
   "cargo install --git https://github.com/sanamhub/sluice sluice-cli --locked",
