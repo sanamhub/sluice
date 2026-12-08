@@ -18,8 +18,11 @@ const GET_URL: u32 = u32::from_be_bytes(*b"GURL");
 /// `'----'`, the keyword of the event's direct object: the URL.
 const DIRECT_OBJECT: u32 = u32::from_be_bytes(*b"----");
 
+/// What the app does with a link the system hands it.
+type Opened = Box<dyn Fn(String)>;
+
 thread_local! {
-    static OPENED: RefCell<Option<Box<dyn Fn(String)>>> = const { RefCell::new(None) };
+    static OPENED: RefCell<Option<Opened>> = const { RefCell::new(None) };
 }
 
 define_class!(
