@@ -7,11 +7,11 @@ use clap::Args;
 use sluice_core::{
     Error, Home,
     engine::{
-        Keep, N0_WARNING, Outgoing, Rate, RelayModeChoice, StopEnd, deadline, now_ms, parse_expiry,
-        prepare_send_paths_with_rate, prepare_send_with_rate,
+        Event, Keep, N0_WARNING, Outgoing, Rate, RelayModeChoice, StopEnd, deadline, now_ms,
+        parse_expiry, prepare_send_paths_with_rate, prepare_send_with_rate,
     },
 };
-use tokio::sync::mpsc::unbounded_channel;
+use tokio::sync::mpsc::{UnboundedSender, unbounded_channel};
 
 use crate::{cli::CongestionArg, events, output::Output};
 
@@ -203,7 +203,7 @@ fn serve(
         let printer = events::printer(*output, rx, "sending");
         let meeting_task =
             claim.map(|(ws, sender, _)| tokio::spawn(crate::short_code::drive_sender(ws, sender)));
-        let end = outgoing.serve(keep, &tx).await;
+        let end = serve_until_interrupted(outgoing, keep, &tx).await;
         if let Some(task) = meeting_task {
             task.abort();
         }
@@ -220,6 +220,24 @@ fn serve(
             }
         }
     })
+}
+
+/// Serves until the send's own stop. With `--keep`, Ctrl+C is how a send ends, and the engine takes
+/// it as the end of serving. Without it, the send waits for one download, and Ctrl+C before that
+/// download means the send did not finish: the serving is dropped, which closes the send's store and
+/// removes its folder, and the command ends as cancelled.
+pub(crate) async fn serve_until_interrupted(
+    outgoing: Outgoing,
+    keep: Keep,
+    events: &UnboundedSender<Event>,
+) -> Result<StopEnd, Error> {
+    if !matches!(keep, Keep::One) {
+        return outgoing.serve(keep, events).await;
+    }
+    tokio::select! {
+        end = outgoing.serve(keep, events) => end,
+        _ = tokio::signal::ctrl_c() => Err(Error::Cancelled),
+    }
 }
 
 /// Every path as an absolute one, made once: the store's import and export refuse a relative path,
