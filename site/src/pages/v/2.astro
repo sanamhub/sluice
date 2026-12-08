@@ -233,8 +233,8 @@ const questions = [
                 <div class="step-body">
                     <h3>Open the page</h3>
                     <p>Start Sluice with the folder it may use, then open its page in your browser.</p>
-                    <Cmd lines={["sluice daemon --ui --root ~/Sluice"]} />
-                    <Cmd lines={["sluice ui"]} />
+                    <Cmd lines={["sluice daemon --ui --root ~/Sluice"]} name="daemon command" />
+                    <Cmd lines={["sluice ui"]} name="command that opens the page" />
                 </div>
             </li>
             <li>

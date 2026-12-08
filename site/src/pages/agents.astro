@@ -73,17 +73,17 @@ const config = [
                 <div class="client">
                     <h3>Claude Code</h3>
                     <p>One command, from the folder you want it to work in:</p>
-                    <Cmd lines={[clients[0].row]} />
+                    <Cmd lines={[clients[0].row]} name="Claude Code command" />
                 </div>
                 <div class="client">
                     <h3>Claude Desktop</h3>
                     <p>{clients[1].row}: add this under <code translate="no">mcpServers</code>.</p>
-                    <Cmd lines={config} />
+                    <Cmd lines={config} name="Claude Desktop configuration" />
                 </div>
                 <div class="client">
                     <h3>Cursor, and other clients</h3>
                     <p>{clients[2].row}. The same block works for any client that reads one.</p>
-                    <Cmd lines={config} />
+                    <Cmd lines={config} name="configuration for other clients" />
                 </div>
             </div>
             <p class="muted">

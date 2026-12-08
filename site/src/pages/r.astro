@@ -34,7 +34,10 @@ import Base from "../layouts/Base.astro";
             <div class="receive-cli" data-state="ready" hidden>
                 <p>Or in a terminal, with the <code>sluice</code> command installed:</p>
                 <pre><code data-command>sluice recv</code></pre>
-                <button class="button" type="button" data-copy>Copy the command</button>
+                <button class="button" type="button" data-copy>
+                    <span class="copy-text">Copy the command</span>
+                </button>
+                <span class="visually-hidden" role="status"></span>
             </div>
 
             <noscript>
@@ -48,6 +51,8 @@ import Base from "../layouts/Base.astro";
 </Base>
 
 <script>
+    import { copyButton } from "../scripts/copy";
+
     const ticket = decodeURIComponent(location.hash.slice(1)).trim();
     const valid = /^sluice1[0-9a-z]{20,}$/i.test(ticket);
     const show = (state: string) =>
@@ -62,10 +67,7 @@ import Base from "../layouts/Base.astro";
         const shown = document.querySelector("[data-command]");
         if (shown) shown.textContent = command;
         const copy = document.querySelector<HTMLButtonElement>("[data-copy]");
-        copy?.addEventListener("click", async () => {
-            await navigator.clipboard.writeText(command);
-            copy.textContent = "Command copied";
-        });
+        if (copy) copyButton(copy, command, "Command copied");
     } else {
         document.querySelector<HTMLElement>('[data-state="intro"]')?.setAttribute("hidden", "");
         show("missing");

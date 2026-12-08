@@ -71,9 +71,15 @@ function breakable(line: string): string[] {
                                 ))}
                             </code></pre>
                             {command.copy !== false && (
-                                <button class="copy" type="button" data-copy hidden>
-                                    <span class="copy-text" aria-live="polite">Copy</span>
-                                </button>
+                                <>
+                                    <button class="copy" type="button" data-copy hidden>
+                                        <span class="copy-text">Copy</span>
+                                        <span class="visually-hidden">
+                                            the {command.caption ?? option.label} command
+                                        </span>
+                                    </button>
+                                    <span class="visually-hidden" role="status"></span>
+                                </>
                             )}
                         </div>
                     </div>

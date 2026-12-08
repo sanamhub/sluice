@@ -24,7 +24,7 @@ import Cmd from "./preview/Cmd.astro";
             </li>
             <li>
                 <h3>Start the daemon with its page, on the computer that has the file</h3>
-                <Cmd lines={["sluice daemon --ui --root <folder>"]} />
+                <Cmd lines={["sluice daemon --ui --root <folder>"]} name="daemon command" />
                 <p>
                     <code translate="no">&lt;folder&gt;</code> is the folder you send from and
                     receive into, and it is the daemon's whole permission: everything it can read or
@@ -33,7 +33,7 @@ import Cmd from "./preview/Cmd.astro";
             </li>
             <li>
                 <h3>Open the page</h3>
-                <Cmd lines={["sluice ui"]} />
+                <Cmd lines={["sluice ui"]} name="command that opens the page" />
                 <p>
                     It opens in your browser. <code translate="no">sluice ui --print</code> prints
                     the address instead, for a browser on another machine or for a bookmark. The
