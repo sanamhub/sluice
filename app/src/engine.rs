@@ -50,11 +50,14 @@ pub struct Engine {
     transfers: Mutex<HashMap<u64, Arc<Transfer>>>,
     next: AtomicU64,
     settings: Mutex<Settings>,
+    /// What the window shows above everything until the settings are saved: settings that could
+    /// not be read, or a relay setting the app could not start with.
+    notice: Mutex<Option<String>>,
     pub devices: crate::devices::Devices,
 }
 
 /// A poisoned lock still holds a usable value: the app keeps going rather than ending.
-fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+pub fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner)
@@ -69,23 +72,40 @@ pub fn client_for(settings: &Settings) -> Result<Client, sluice_embed::Error> {
 }
 
 impl Engine {
-    pub fn new(settings: Settings) -> std::io::Result<Self> {
+    /// Starts the engine with `settings`. `problem` is what went wrong reading them, if anything.
+    pub fn new(settings: Settings, problem: Option<String>) -> std::io::Result<Self> {
         let runtime = tokio::runtime::Builder::new_multi_thread()
             .worker_threads(2)
             .enable_all()
             .thread_name("sluice-app")
             .build()?;
-        let client = client_for(&settings)
-            .or_else(|_| client_for(&Settings::default()))
-            .map_err(|e| std::io::Error::other(e.to_string()))?;
+        let mut notes: Vec<String> = problem.into_iter().collect();
+        // A relay setting the client refuses would leave the app with no window at all. The app
+        // starts on the default relays instead, keeps the setting as it is, and says so.
+        let client = match client_for(&settings) {
+            Ok(client) => client,
+            Err(error) => {
+                let note = fallback_note(&settings.relay, &error.to_string());
+                eprintln!("sluice: {note}");
+                notes.push(note);
+                client_for(&Settings::default())
+                    .map_err(|e| std::io::Error::other(e.to_string()))?
+            }
+        };
         Ok(Self {
             runtime,
             client: Mutex::new(Arc::new(client)),
             transfers: Mutex::new(HashMap::new()),
             next: AtomicU64::new(1),
             settings: Mutex::new(settings),
+            notice: Mutex::new((!notes.is_empty()).then(|| notes.join(" "))),
             devices: crate::devices::Devices::default(),
         })
+    }
+
+    /// What the window shows above everything until the settings are saved, if anything.
+    pub fn notice(&self) -> Option<String> {
+        lock(&self.notice).clone()
     }
 
     /// The next id for a row in the window, shared by transfers and deliveries.
@@ -108,6 +128,7 @@ impl Engine {
         settings.save().map_err(|e| Failure::new(e.to_string()))?;
         *lock(&self.client) = Arc::new(client);
         *lock(&self.settings) = settings;
+        *lock(&self.notice) = None;
         Ok(())
     }
 
@@ -150,8 +171,36 @@ impl Engine {
         !lock(&self.transfers).is_empty() || self.devices.busy()
     }
 
+    /// How many transfers and deliveries run now.
+    pub fn running(&self) -> usize {
+        lock(&self.transfers).len() + self.devices.running()
+    }
+
     /// The folder received files go into.
     pub fn inbox(&self) -> PathBuf {
         lock(&self.settings).inbox()
+    }
+}
+
+/// What the window says when the relay in the settings cannot be used.
+fn fallback_note(relay: &str, error: &str) -> String {
+    format!(
+        "Sluice could not use the relay in your settings, {relay} ({error}). Until you change it \
+         in Settings, it reaches other computers through n0's public relays."
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_fallback_names_the_relay_that_failed_and_the_one_in_use() {
+        let note = fallback_note("https://relay.example", "bad address");
+        assert!(
+            note.contains("https://relay.example (bad address)"),
+            "{note}"
+        );
+        assert!(note.contains("n0's public relays"), "{note}");
     }
 }

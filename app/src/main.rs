@@ -5,6 +5,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod assistant;
+mod atomic;
 mod devices;
 mod engine;
 mod format;
@@ -62,7 +63,8 @@ fn main() -> ExitCode {
     };
     platform::register::register();
 
-    let engine = match Engine::new(Settings::load()) {
+    let loaded = Settings::load();
+    let engine = match Engine::new(loaded.settings, loaded.problem) {
         Ok(engine) => Arc::new(engine),
         Err(error) => {
             eprintln!("sluice: cannot start the engine: {error}");

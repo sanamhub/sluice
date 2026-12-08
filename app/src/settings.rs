@@ -1,6 +1,6 @@
 //! The app's settings, kept as JSON in `<config>/dev.sluice.app/settings.json`.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
@@ -17,6 +17,12 @@ pub struct Settings {
     pub inbox: String,
     /// How many people one send serves before it stops. `None` stops after the first download.
     pub keep: Option<u32>,
+}
+
+/// The settings read at launch, and what went wrong reading them.
+pub struct Loaded {
+    pub settings: Settings,
+    pub problem: Option<String>,
 }
 
 impl Default for Settings {
@@ -36,16 +42,55 @@ impl Settings {
         dirs::config_dir().map(|d| d.join(IDENTIFIER).join("settings.json"))
     }
 
-    /// The saved settings, or the defaults when there are none or they cannot be read.
-    pub fn load() -> Self {
-        Self::path().map_or_else(Self::default, |path| Self::load_from(&path))
+    /// The saved settings, or the defaults when there are none. A file that cannot be read is set
+    /// aside as `settings.json.bad`, so a save does not destroy it, and `problem` says so.
+    pub fn load() -> Loaded {
+        Self::path().map_or_else(
+            || Loaded {
+                settings: Self::default(),
+                problem: None,
+            },
+            |path| Self::load_from(&path),
+        )
     }
 
-    fn load_from(path: &std::path::Path) -> Self {
-        std::fs::read_to_string(path)
-            .ok()
-            .and_then(|text| serde_json::from_str(&text).ok())
-            .unwrap_or_default()
+    fn load_from(path: &Path) -> Loaded {
+        let why = match std::fs::read_to_string(path) {
+            Ok(text) => match serde_json::from_str(&text) {
+                Ok(settings) => {
+                    return Loaded {
+                        settings,
+                        problem: None,
+                    };
+                }
+                Err(error) => error.to_string(),
+            },
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+                return Loaded {
+                    settings: Self::default(),
+                    problem: None,
+                };
+            }
+            Err(error) => error.to_string(),
+        };
+        let bad = path.with_extension("json.bad");
+        let problem = match std::fs::rename(path, &bad) {
+            Ok(()) => format!(
+                "Sluice could not read its settings ({why}), so it uses the defaults. The old \
+                 file is kept as {}.",
+                bad.display()
+            ),
+            Err(error) => format!(
+                "Sluice could not read its settings ({why}) or set them aside ({error}), so it \
+                 uses the defaults. Saving settings replaces {}.",
+                path.display()
+            ),
+        };
+        eprintln!("sluice: {problem}");
+        Loaded {
+            settings: Self::default(),
+            problem: Some(problem),
+        }
     }
 
     /// Writes the settings to the app's config folder.
@@ -54,15 +99,12 @@ impl Settings {
         self.save_to(&path)
     }
 
-    fn save_to(&self, path: &std::path::Path) -> std::io::Result<()> {
+    fn save_to(&self, path: &Path) -> std::io::Result<()> {
         if let Some(parent) = path.parent() {
             std::fs::create_dir_all(parent)?;
         }
         let text = serde_json::to_string_pretty(self).map_err(std::io::Error::other)?;
-        // Written beside it and renamed over, so a failed write never leaves half a file.
-        let staged = path.with_extension("json.tmp");
-        std::fs::write(&staged, text)?;
-        std::fs::rename(staged, path)
+        crate::atomic::write(path, &path.with_extension("json.tmp"), text.as_bytes())
     }
 
     /// Refuses a relay setting that is neither a known word nor an http or https URL.
@@ -106,14 +148,16 @@ mod tests {
     fn settings_round_trip_and_a_missing_file_is_the_defaults() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let path = dir.path().join("app").join("settings.json");
-        assert_eq!(Settings::load_from(&path).relay, "n0");
+        let fresh = Settings::load_from(&path);
+        assert_eq!(fresh.settings.relay, "n0");
+        assert!(fresh.problem.is_none());
         let saved = Settings {
             relay: "https://relay.example.com".to_string(),
             inbox: "D:/inbox".to_string(),
             keep: Some(0),
         };
         saved.save_to(&path).expect("saves");
-        let loaded = Settings::load_from(&path);
+        let loaded = Settings::load_from(&path).settings;
         assert_eq!(loaded.relay, saved.relay);
         assert_eq!(loaded.inbox, saved.inbox);
         assert_eq!(loaded.keep, Some(0));
@@ -122,6 +166,22 @@ mod tests {
             Some("https://relay.example.com")
         );
         assert!(!loaded.uses_n0());
+    }
+
+    #[test]
+    fn a_settings_file_that_is_not_json_is_kept_aside_and_not_overwritten() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let path = dir.path().join("settings.json");
+        std::fs::write(&path, "{ not json").expect("writes");
+        let loaded = Settings::load_from(&path);
+        assert_eq!(loaded.settings.relay, "n0");
+        let problem = loaded.problem.expect("the problem is reported");
+        assert!(problem.contains("settings.json.bad"), "{problem}");
+        let bad = dir.path().join("settings.json.bad");
+        assert_eq!(std::fs::read_to_string(bad).expect("kept"), "{ not json");
+        loaded.settings.save_to(&path).expect("saves");
+        assert!(Settings::load_from(&path).problem.is_none());
+        assert!(!dir.path().join("settings.json.tmp").exists());
     }
 
     #[test]
