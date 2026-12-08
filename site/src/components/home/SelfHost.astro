@@ -1,0 +1,71 @@
+---
+// The relay, for the case two machines cannot reach each other: a server the reader runs, which
+// forwards packets it cannot read and ships closed.
+import { RELAY_README } from "../../data/links";
+import Cmd from "../preview/Cmd.astro";
+---
+
+<section class="section selfhost" id="relay" aria-labelledby="relay-title">
+    <div class="wrap selfhost-grid">
+        <div class="section-head">
+            <h2 id="relay-title">Run your own relay</h2>
+            <p>
+                On one network, or between machines that can reach each other, nothing else is needed.
+                When strict routers stand in the way, the two sides meet at a relay you run.
+            </p>
+        </div>
+        <div class="selfhost-body">
+            <Cmd lines={["docker pull ghcr.io/sanamhub/sluice-relay:0.2.2"]} name="relay image command" />
+            <ul>
+                <li>It forwards encrypted packets and keeps nothing.</li>
+                <li>It ships closed: only the devices you add to its allowlist can use it.</li>
+                <li>It speaks TLS 1.3 only and prefers the post-quantum key exchange.</li>
+                <li>It can also be the meeting place for short codes, and a Helm chart deploys it.</li>
+            </ul>
+            <p>
+                The <a href={RELAY_README}>relay guide</a> has the certificate, the config and the guard
+                that checks it. With no relay at all, <code translate="no">--n0-relays</code> uses n0's
+                public ones.
+            </p>
+        </div>
+    </div>
+</section>
+
+<style>
+    .selfhost-grid {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+        gap: var(--space-4);
+    }
+
+    .selfhost-grid .section-head {
+        margin-bottom: 0;
+    }
+
+    .selfhost-body {
+        display: grid;
+        gap: var(--space-3);
+        min-width: 0;
+    }
+
+    ul {
+        display: grid;
+        gap: var(--space-1);
+        color: var(--mist);
+    }
+
+    li {
+        padding-left: 1rem;
+        border-left: 2px solid var(--line);
+    }
+
+    .selfhost-body > p {
+        color: var(--mist);
+    }
+
+    @media (max-width: 52rem) {
+        .selfhost-grid {
+            grid-template-columns: 1fr;
+        }
+    }
+</style>

@@ -1,0 +1,180 @@
+---
+// What Sluice does, in three groups a reader can scan: the file arrives whole, it is easy to hand
+// over, and nobody else sees it. Each item names the command where there is one, so the claim can
+// be tried. Every item is in 0.2.2.
+import { DESIGN, THREAT_MODEL } from "../../data/links";
+
+interface Item {
+    title: string;
+    text: string;
+    code?: string;
+}
+
+const groups: { id: string; title: string; intro: string; items: Item[] }[] = [
+    {
+        id: "whole",
+        title: "It arrives whole",
+        intro: "Built for big files, slow links and connections that drop.",
+        items: [
+            {
+                title: "Checked block by block",
+                text: "Each block is checked against its BLAKE3 root before it is written, so a damaged transfer fails at the block and not after the file is opened.",
+            },
+            {
+                title: "Resumes where it stopped",
+                text: "A receive that was killed or cut off keeps what it checked. Run it again and it fetches only the rest.",
+                code: "sluice recv <ticket>",
+            },
+            {
+                title: "Sends only what changed",
+                text: "Name the older copy and the receiver rebuilds the file from it, fetching the parts that differ.",
+                code: "sluice recv <ticket> --delta-from ./old",
+            },
+            {
+                title: "Mirrors, and folders that fill as you read",
+                text: "Fetch the same content from more than one sender, or open a ticket as a folder whose files arrive as they are read, on Linux and Windows.",
+                code: "sluice mount <ticket> ./view",
+            },
+        ],
+    },
+    {
+        id: "handover",
+        title: "Easy to hand over",
+        intro: "However the other person likes to receive.",
+        items: [
+            {
+                title: "A link that keeps its secret",
+                text: "A share link carries the ticket after the #, a part of the address a browser never sends to a server. The link opens Sluice, or says how to get it.",
+            },
+            {
+                title: "Short codes",
+                text: "Read out a number and two words instead of pasting a ticket. Both sides meet at your relay with SPAKE2, and a wrong guess burns the code.",
+                code: "sluice send --code --relay <url> ./photos",
+            },
+            {
+                title: "QR codes",
+                text: "The app shows one beside every link, and the command draws one in the terminal.",
+                code: "sluice send --qr ./slides.pdf",
+            },
+            {
+                title: "Your own computers, paired once",
+                text: "Pair a laptop with a desktop once, then send between them with no link at all. What arrives lands in the receiver's inbox.",
+                code: "sluice deliver <device> ./notes",
+            },
+        ],
+    },
+    {
+        id: "private",
+        title: "Nobody in between",
+        intro: "No account to make and nothing kept on a server.",
+        items: [
+            {
+                title: "Post-quantum on every connection",
+                text: "QUIC with TLS 1.3, and every connection has to agree on the hybrid X25519MLKEM768 key exchange or it is closed.",
+            },
+            {
+                title: "Direct when it can be",
+                text: "Two machines that can reach each other connect straight. When routers stand in the way, the transfer goes through a relay you run, which forwards packets it cannot read.",
+            },
+            {
+                title: "No account, no telemetry",
+                text: "There is no sign-up, no hosted storage and no code that reports anything home.",
+            },
+        ],
+    },
+];
+---
+
+<section class="section features" id="features" aria-labelledby="features-title">
+    <div class="wrap">
+        <div class="section-head">
+            <h2 id="features-title">What it does</h2>
+            <p>
+                The <a href={DESIGN}>design</a> explains each part, and the
+                <a href={THREAT_MODEL}>threat model</a> says what it guards against.
+            </p>
+        </div>
+        {
+            groups.map((group) => (
+                <div class="group">
+                    <div class="group-head">
+                        <h3 id={`group-${group.id}`}>{group.title}</h3>
+                        <p>{group.intro}</p>
+                    </div>
+                    <dl class="items">
+                        {group.items.map((item) => (
+                            <div class="item">
+                                <dt>{item.title}</dt>
+                                <dd>
+                                    {item.text}
+                                    {item.code && (
+                                        <code class="item-code" translate="no">
+                                            {item.code}
+                                        </code>
+                                    )}
+                                </dd>
+                            </div>
+                        ))}
+                    </dl>
+                </div>
+            ))
+        }
+    </div>
+</section>
+
+<style>
+    .group {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 2.2fr);
+        gap: var(--space-4);
+        padding-block: var(--space-4);
+        border-top: 1px solid var(--line);
+    }
+
+    .group-head {
+        display: grid;
+        align-content: start;
+        gap: var(--space-1);
+    }
+
+    .group-head p {
+        color: var(--mist);
+    }
+
+    .items {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: var(--space-4) var(--space-4);
+    }
+
+    dt {
+        margin-bottom: 0.35rem;
+        font-weight: 600;
+        font-stretch: 108%;
+    }
+
+    dd {
+        color: var(--mist);
+    }
+
+    .item-code {
+        display: block;
+        width: fit-content;
+        max-width: 100%;
+        margin-top: var(--space-1);
+        color: var(--ink);
+    }
+
+    @media (max-width: 60rem) {
+        .group {
+            grid-template-columns: 1fr;
+            gap: var(--space-3);
+        }
+    }
+
+    @media (max-width: 40rem) {
+        .items {
+            grid-template-columns: 1fr;
+        }
+    }
+</style>

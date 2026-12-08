@@ -1,6 +1,6 @@
 ---
-// The shell both pages share: head, header and footer. The page works with no script at all;
-// the scripts add the theme button, the install tabs and the hero scene.
+// The shell every page shares: head, header and footer. The page works with no script at all;
+// the scripts add the theme button, the install tabs and the copy buttons.
 import {
     ADRS,
     AGENTS,
@@ -31,7 +31,7 @@ interface Props {
 const { title, description, noindex = false } = Astro.props;
 
 // Chromium fetches a same-origin page once the pointer rests on its link, so the next page opens
-// from cache. Prefetch only, not prerender: the hero scene should not start in a hidden page. The
+// from cache. Prefetch only, not prerender, so no page runs its scripts while hidden. The
 // receive page reads its ticket from the address, and the previews are not part of the site.
 const speculation = JSON.stringify({
     prefetch: [
@@ -67,11 +67,12 @@ const columns = [
     {
         title: "Learn",
         links: [
-            ["Send a file", "/#send"],
-            ["Ways in", "/#ways"],
+            ["The desktop app", "/#app"],
+            ["What it does", "/#features"],
+            ["Measurements", "/#proof"],
             ["For developers", DEVELOPERS],
             ["AI agents", AGENTS],
-            ["How it works", "/#how"],
+            ["Run a relay", "/#relay"],
             ["Design", DESIGN],
             ["Specification", SPEC],
             ["Threat model", THREAT_MODEL],
@@ -145,13 +146,12 @@ const columns = [
                     <span>Sluice</span>
                 </a>
                 <nav class="top-nav" aria-label="Main">
-                    <a href="/#send">Send a file</a>
-                    <a href="/#ways">Ways in</a>
-                    <a href="/#how">How it works</a>
+                    <a href="/#app">App</a>
+                    <a href="/#features">Features</a>
                     <a href="/developers/">Developers</a>
                     <a href="/agents/">Agents</a>
+                    <a href="/#relay">Self-host</a>
                     <a href="/#install">Install</a>
-                    <a href="/#security">Security</a>
                     <a class="top-repo" href={REPO}>
                         <svg viewBox="0 0 16 16" aria-hidden="true" width="16" height="16"
                             ><path
