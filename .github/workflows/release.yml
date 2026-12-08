@@ -321,7 +321,7 @@ jobs:
             --file docker/relay/Dockerfile .
       # The distroless image has no shell, so the binary is run directly.
       - name: Relay smoke test
-        run: docker run --rm --entrypoint /usr/local/bin/iroh-relay "sluice-relay:$ARCH" --version
+        run: docker run --rm --entrypoint /usr/local/bin/sluice-relay "sluice-relay:$ARCH" --version
       # The image starts with a read-only root, and its guard refuses each config that would open
       # more than it says (ADR 0019).
       - name: Guard smoke test
@@ -419,7 +419,7 @@ jobs:
             --label "org.opencontainers.image.version=${TAG#v}" \
             --file docker/relay/Dockerfile .
       - name: Relay smoke test
-        run: docker run --rm --entrypoint /usr/local/bin/iroh-relay "sluice-relay:$ARCH" --version
+        run: docker run --rm --entrypoint /usr/local/bin/sluice-relay "sluice-relay:$ARCH" --version
       - name: Guard smoke test
         run: bash docker/smoke-test.sh relay "sluice-relay:$ARCH"
       - name: Build the tool

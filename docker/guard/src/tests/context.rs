@@ -179,3 +179,30 @@ fn every_workflow_builds_the_relay_from_the_repository_root() {
         );
     }
 }
+
+/// Every smoke test that runs a binary of the relay image names one the Dockerfile copies into
+/// `/usr/local/bin`, in the release and in the images check alike.
+#[test]
+fn every_smoke_test_runs_a_binary_the_relay_image_has() {
+    let dockerfile = read(&relay_dir().join("Dockerfile"));
+    let shipped: Vec<&str> = dockerfile
+        .lines()
+        .filter(|line| line.starts_with("COPY"))
+        .filter_map(|line| line.split_whitespace().last())
+        .filter_map(|target| target.strip_prefix("/usr/local/bin/"))
+        .collect();
+    assert!(!shipped.is_empty(), "the relay image ships binaries");
+    for workflow in ["release.yml", "images.yml"] {
+        let text = read(&repo_root().join(".github/workflows").join(workflow));
+        for line in text.lines() {
+            let Some(rest) = line.split("--entrypoint /usr/local/bin/").nth(1) else {
+                continue;
+            };
+            let binary = rest.split_whitespace().next().unwrap_or_default();
+            assert!(
+                shipped.contains(&binary),
+                "{workflow} runs /usr/local/bin/{binary}, which the relay image does not ship"
+            );
+        }
+    }
+}
