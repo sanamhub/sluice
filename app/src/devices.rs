@@ -7,10 +7,9 @@
 //! install holds no connection open and tells no relay it is online.
 
 use std::{
-    collections::HashMap,
     path::PathBuf,
     sync::{
-        Arc,
+        Arc, Mutex,
         atomic::{AtomicBool, AtomicUsize, Ordering},
     },
 };
@@ -24,26 +23,44 @@ use sluice_core::{
     paired::{Paired, PairedDaemon, hex, id_from_hex},
     ticket::{Body, Ticket},
 };
-use tokio::sync::Mutex;
+use tokio::sync::broadcast::error::RecvError;
 
-use crate::engine::{Engine, Report};
+use crate::engine::{Engine, Report, lock};
 use crate::rows::End;
 use crate::settings::Settings;
 use crate::ui;
 
+mod landing;
+
+use landing::Landing;
+
 /// The app's listener, and how many deliveries are running into the inbox now.
 #[derive(Default)]
 pub struct Devices {
+    /// Held only to read or swap, never across an `await`, so a read never waits for a bind.
     listener: Mutex<Option<Arc<Listener>>>,
+    /// Held across a bind or a restart, so two binds never race and a restart waits for a bind.
+    binding: tokio::sync::Mutex<()>,
     listening: AtomicBool,
     running: Arc<AtomicUsize>,
+    /// Why the listener could not start at launch, until it starts.
+    problem: Mutex<Option<String>>,
 }
 
 impl Devices {
     /// Whether the app listens for its devices or a delivery is landing, so closing the window
     /// keeps the app in the tray where a device can still reach it.
     pub fn busy(&self) -> bool {
-        self.listening.load(Ordering::Relaxed) || self.running.load(Ordering::Relaxed) > 0
+        self.listening.load(Ordering::Relaxed) || self.running() > 0
+    }
+
+    /// How many deliveries are landing now.
+    pub fn running(&self) -> usize {
+        self.running.load(Ordering::Relaxed)
+    }
+
+    fn current(&self) -> Option<Arc<Listener>> {
+        lock(&self.listener).clone()
     }
 }
 
@@ -67,6 +84,8 @@ pub struct Overview {
     pub trusted: Vec<Trusted>,
     pub targets: Vec<Target>,
     pub listening: bool,
+    /// Why the app is not listening when it should be.
+    pub problem: Option<String>,
 }
 
 /// A pairing ticket for another device to redeem.
@@ -84,8 +103,8 @@ fn relay_for(settings: &Settings) -> Result<RelayModeChoice, Error> {
     RelayModeChoice::from_flags(settings.relay_url().as_deref(), settings.uses_n0())
 }
 
-/// Both lists as the window shows them.
-pub async fn overview(state: &Devices) -> Result<Overview, Error> {
+/// Both lists as the window shows them. It reads two files, so it runs off the window's thread.
+pub fn overview(state: &Devices) -> Result<Overview, Error> {
     let dir = home_dir()?;
     let trusted = Granted::open(&dir)
         .list()?
@@ -109,11 +128,13 @@ pub async fn overview(state: &Devices) -> Result<Overview, Error> {
     Ok(Overview {
         trusted,
         targets,
-        listening: state.listener.lock().await.is_some(),
+        listening: state.listening.load(Ordering::Relaxed),
+        problem: lock(&state.problem).clone(),
     })
 }
 
-/// The computers this app delivers to, for the Send to choice.
+/// The computers this app delivers to, for the Send to choice. It reads a file, so it runs off the
+/// window's thread.
 pub fn targets() -> Vec<Target> {
     home_dir()
         .and_then(|dir| Paired::open(&dir).list())
@@ -142,16 +163,25 @@ pub fn start_if_trusted(engine: &Arc<Engine>) {
     let task = Arc::clone(engine);
     engine.runtime.spawn(async move {
         // A send that holds the home makes this fail; the next pairing or restart tries again.
-        let _ = listening(&task).await;
+        if let Err(error) = listening(&task).await {
+            let problem = format!(
+                "Sluice is not listening for your devices, so they cannot send here now: {error}"
+            );
+            eprintln!("sluice: {problem}");
+            *lock(&task.devices.problem) = Some(problem);
+        }
     });
 }
 
 /// The listener, bound now if it is not running.
 async fn listening(engine: &Arc<Engine>) -> Result<Arc<Listener>, Error> {
     let state = &engine.devices;
-    let mut slot = state.listener.lock().await;
-    if let Some(listener) = slot.as_ref() {
-        return Ok(Arc::clone(listener));
+    if let Some(listener) = state.current() {
+        return Ok(listener);
+    }
+    let _binding = state.binding.lock().await;
+    if let Some(listener) = state.current() {
+        return Ok(listener);
     }
     let settings = engine.settings();
     let relay = relay_for(&settings)?;
@@ -166,7 +196,8 @@ async fn listening(engine: &Arc<Engine>) -> Result<Arc<Listener>, Error> {
     drop(home);
     listener.register();
     forward(engine, &listener, Arc::clone(&state.running));
-    *slot = Some(Arc::clone(&listener));
+    *lock(&state.listener) = Some(Arc::clone(&listener));
+    *lock(&state.problem) = None;
     state.listening.store(true, Ordering::Relaxed);
     Ok(listener)
 }
@@ -184,8 +215,10 @@ fn busy_home(error: &Error) -> Error {
 /// Stops the listener, so the next use binds one with the current settings.
 pub async fn restart(engine: &Arc<Engine>) {
     let state = &engine.devices;
-    let old = state.listener.lock().await.take();
+    let binding = state.binding.lock().await;
+    let old = lock(&state.listener).take();
     state.listening.store(false, Ordering::Relaxed);
+    drop(binding);
     if let Some(old) = old {
         old.stop();
         old.endpoint().close().await;
@@ -194,16 +227,28 @@ pub async fn restart(engine: &Arc<Engine>) {
 }
 
 /// Shows every delivery in the window as a receive, under an id from the window's own counter.
+/// The count of running deliveries is the size of the map, so the two cannot drift apart.
 fn forward(engine: &Arc<Engine>, listener: &Listener, running: Arc<AtomicUsize>) {
     let mut reports = listener.deliveries();
     let task = Arc::clone(engine);
     engine.runtime.spawn(async move {
-        let mut ids: HashMap<u64, (u64, PathBuf)> = HashMap::new();
+        let mut landing = Landing::default();
         loop {
             let report = match reports.recv().await {
                 Ok(report) => report,
-                Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => continue,
-                Err(tokio::sync::broadcast::error::RecvError::Closed) => return,
+                Err(RecvError::Lagged(missed)) => {
+                    // An end may be among the missed reports, so every row open now is closed
+                    // rather than left moving for ever.
+                    eprintln!("sluice: missed {missed} delivery reports");
+                    post_ends(landing.lost());
+                    running.store(0, Ordering::Relaxed);
+                    continue;
+                }
+                Err(RecvError::Closed) => {
+                    post_ends(landing.lost());
+                    running.store(0, Ordering::Relaxed);
+                    return;
+                }
             };
             match report {
                 Delivery::Started {
@@ -213,37 +258,30 @@ fn forward(engine: &Arc<Engine>, listener: &Listener, running: Arc<AtomicUsize>)
                     size,
                 } => {
                     let row = task.next_id();
-                    running.fetch_add(1, Ordering::Relaxed);
                     let name = path
                         .file_name()
                         .map(|n| n.to_string_lossy().into_owned())
                         .unwrap_or_default();
-                    ids.insert(id, (row, path));
+                    landing.started(id, row, path);
                     let from = label_of(&from);
                     ui::post(move |app| app.on_arrival(row, &from, &name, size));
                 }
                 Delivery::Progress { id, event } => {
-                    if let Some(&(row, _)) = ids.get(&id) {
+                    if let Some(row) = landing.row(id) {
                         ui::post(move |app| app.on_report(row, Report::Event(event)));
                     }
                 }
-                Delivery::Ended { id, error } => {
-                    let Some((row, path)) = ids.remove(&id) else {
-                        continue;
-                    };
-                    running.fetch_sub(1, Ordering::Relaxed);
-                    let end = match error {
-                        None => End::Received(path),
-                        Some(message) => End::Failed {
-                            cancelled: false,
-                            message,
-                        },
-                    };
-                    ui::post(move |app| app.on_report(row, Report::End(end)));
-                }
+                Delivery::Ended { id, error } => post_ends(landing.ended(id, error)),
             }
+            running.store(landing.count(), Ordering::Relaxed);
         }
     });
+}
+
+fn post_ends(ends: impl IntoIterator<Item = (u64, End)>) {
+    for (row, end) in ends {
+        ui::post(move |app| app.on_report(row, Report::End(end)));
+    }
 }
 
 /// What this app calls the device with `id`.
@@ -308,10 +346,10 @@ pub async fn join(text: &str, name: Option<String>) -> Result<String, Error> {
 }
 
 /// Stops trusting a device: it can no longer deliver here, and a delivery it has open is closed.
-pub async fn untrust(engine: &Arc<Engine>, id: &str) -> Result<(), Error> {
+/// It writes a file, so it runs off the window's thread.
+pub fn untrust(engine: &Arc<Engine>, id: &str) -> Result<(), Error> {
     let id = parse_id(id)?;
-    let listener = engine.devices.listener.lock().await.clone();
-    match listener {
+    match engine.devices.current() {
         Some(listener) => {
             listener.revoke(&id)?;
         }
@@ -322,13 +360,14 @@ pub async fn untrust(engine: &Arc<Engine>, id: &str) -> Result<(), Error> {
     Ok(())
 }
 
-/// Renames a device that may deliver here.
+/// Renames a device that may deliver here. It writes a file, so it runs off the window's thread.
 pub fn relabel(id: &str, label: &str) -> Result<(), Error> {
     Granted::open(&home_dir()?).rename(&parse_id(id)?, label.trim())?;
     Ok(())
 }
 
-/// Takes a computer off the list this app delivers to.
+/// Takes a computer off the list this app delivers to. It writes a file, so it runs off the
+/// window's thread.
 pub fn drop_target(id: &str) -> Result<(), Error> {
     Paired::open(&home_dir()?).remove(&parse_id(id)?)?;
     Ok(())
