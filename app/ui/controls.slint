@@ -1,0 +1,218 @@
+// The window's own controls. The standard widgets draw their own frame, so the actions that carry
+// the palette's meaning (the brass gate, the quiet outline, the text link) are drawn here.
+
+import { Theme } from "theme.slint";
+
+export enum ButtonKind { gate, quiet, link }
+
+/// The 2 px water ring a focused control shows, 3 px outside a shape of `around-width` by
+/// `around-height`.
+export component FocusRing inherits Rectangle {
+    in property <bool> shown;
+    in property <length> radius;
+    in property <length> around-width;
+    in property <length> around-height;
+    x: -3px;
+    y: -3px;
+    width: root.around-width + 6px;
+    height: root.around-height + 6px;
+    border-radius: root.radius + 3px;
+    border-width: root.shown ? 2px : 0px;
+    border-color: Theme.water;
+}
+
+/// A button. `gate` is the one action a screen asks for; `quiet` is every other action; `link` steps
+/// back or changes a detail.
+export component Button inherits Rectangle {
+    in property <string> text;
+    in property <ButtonKind> kind: ButtonKind.quiet;
+    in property <bool> enabled: true;
+    in property <bool> small: false;
+    /// What a screen reader says, when the visible text alone is not enough.
+    in property <string> label: root.text;
+    callback clicked();
+    forward-focus: scope;
+
+    property <bool> hovered: touch.has-hover && root.enabled;
+    min-height: root.kind == ButtonKind.link ? 24px : root.small ? 28px : root.kind == ButtonKind.gate ? 40px : 36px;
+    min-width: caption.preferred-width + (root.kind == ButtonKind.link ? 0px : root.small ? 18px : 34px);
+    horizontal-stretch: 0;
+    border-radius: Theme.radius-s;
+    background: root.kind == ButtonKind.gate
+        ? (root.hovered ? Theme.brass.brighter(6%) : Theme.brass)
+        : root.kind == ButtonKind.quiet && root.hovered ? Theme.stone-2 : transparent;
+    border-width: root.kind == ButtonKind.quiet ? 1px : 0px;
+    border-color: Theme.line-strong;
+    opacity: root.enabled ? 1.0 : 0.5;
+
+    scope := FocusScope {
+        enabled: root.enabled;
+        accessible-role: button;
+        accessible-label: root.label;
+        accessible-enabled: root.enabled;
+        accessible-action-default => {
+            if (root.enabled) {
+                root.clicked();
+            }
+        }
+        key-pressed(event) => {
+            if (event.text == Key.Return || event.text == " ") {
+                root.clicked();
+                return accept;
+            }
+            reject
+        }
+        caption := Text {
+            width: 100%;
+            height: 100%;
+            text: root.text;
+            font-size: root.small ? Theme.step--1 : Theme.step-0;
+            font-weight: root.kind == ButtonKind.quiet ? 400 : 650;
+            color: root.kind == ButtonKind.gate ? Theme.brass-ink
+                : root.kind == ButtonKind.link ? Theme.water-deep : Theme.ink;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+            accessible-role: none;
+        }
+        // A link reads as one: underlined, in the deep water colour.
+        if root.kind == ButtonKind.link: Rectangle {
+            y: parent.height / 2 + 9px;
+            x: (parent.width - caption.preferred-width) / 2;
+            width: caption.preferred-width;
+            height: 1px;
+            background: Theme.water-deep;
+        }
+        touch := TouchArea {
+            enabled: root.enabled;
+            mouse-cursor: pointer;
+            clicked => { root.clicked(); }
+        }
+    }
+    FocusRing {
+        shown: scope.has-focus;
+        radius: Theme.radius-s;
+        around-width: root.width;
+        around-height: root.height;
+    }
+}
+
+/// One choice of several: a round mark and its sentence. The owner sets `checked` when `chosen`
+/// fires, so the state lives in one place.
+export component Choice inherits Rectangle {
+    in property <string> text;
+    in property <bool> checked;
+    callback chosen();
+    forward-focus: scope;
+    min-height: 26px;
+    horizontal-stretch: 1;
+
+    scope := FocusScope {
+        accessible-role: radio-button;
+        accessible-label: root.text;
+        accessible-checked: root.checked;
+        accessible-action-default => { root.chosen(); }
+        key-pressed(event) => {
+            if (event.text == " " || event.text == Key.Return) {
+                root.chosen();
+                return accept;
+            }
+            reject
+        }
+        HorizontalLayout {
+            spacing: 10px;
+            alignment: start;
+            VerticalLayout {
+                alignment: center;
+                Rectangle {
+                    width: 16px;
+                    height: 16px;
+                    border-radius: 8px;
+                    border-width: 1.5px;
+                    border-color: root.checked ? Theme.water-deep : Theme.line-strong;
+                    background: Theme.field;
+                    Rectangle {
+                        width: 8px;
+                        height: 8px;
+                        border-radius: 4px;
+                        background: root.checked ? Theme.water-deep : transparent;
+                    }
+                }
+            }
+            Text {
+                text: root.text;
+                color: Theme.ink;
+                font-size: Theme.step-0;
+                wrap: word-wrap;
+                vertical-alignment: center;
+                accessible-role: none;
+            }
+        }
+        TouchArea {
+            mouse-cursor: pointer;
+            clicked => { root.chosen(); }
+        }
+    }
+    FocusRing {
+        shown: scope.has-focus;
+        radius: Theme.radius-s;
+        around-width: root.width;
+        around-height: root.height;
+    }
+}
+
+/// A short explanation in the quiet ink.
+export component Hint inherits Text {
+    color: Theme.mist;
+    font-size: Theme.step--1;
+    wrap: word-wrap;
+}
+
+/// What went wrong and what to do, on a soft red ground. Announced when it appears.
+export component ErrorNote inherits Rectangle {
+    in property <string> text;
+    border-radius: Theme.radius-s;
+    background: Theme.danger-soft;
+    accessible-role: AccessibleRole.text;
+    accessible-label: root.text;
+    accessible-live-region: assertive;
+    HorizontalLayout {
+        padding: 10px;
+        Text {
+            text: root.text;
+            color: Theme.danger;
+            font-size: Theme.step--1;
+            wrap: word-wrap;
+            accessible-role: none;
+        }
+    }
+}
+
+/// A panel's or a dialog's title.
+export component Heading inherits Text {
+    in property <bool> large: true;
+    color: Theme.ink;
+    font-size: root.large ? Theme.step-2 : Theme.step-1;
+    font-weight: 700;
+    accessible-role: AccessibleRole.text;
+}
+
+/// A label above a field.
+export component FieldLabel inherits Text {
+    color: Theme.mist;
+    font-size: Theme.step--1;
+}
+
+/// A raised panel: the Send and Receive locks, and the dialogs' cards.
+export component Panel inherits Rectangle {
+    in property <length> inset: Theme.space-3;
+    background: Theme.stone;
+    border-width: 1px;
+    border-color: Theme.line;
+    border-radius: Theme.radius-l;
+    VerticalLayout {
+        padding: root.inset;
+        spacing: Theme.space-2;
+        alignment: start;
+        @children
+    }
+}

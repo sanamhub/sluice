@@ -1,0 +1,53 @@
+// The site's palette, a canal at night, sized for a window. Two accents, each with one meaning:
+// water is data in motion (a progress level, a live connection) and never a button; brass is the
+// gate, the one action on a screen that asks to be pressed. Light and dark follow the system.
+
+import { Palette } from "std-widgets.slint";
+
+export global Theme {
+    // 0 follows the system; 1 is light and 2 dark, for the snapshots that review both.
+    in property <int> scheme: 0;
+    changed scheme => {
+        Palette.color-scheme = scheme == 1 ? ColorScheme.light : scheme == 2 ? ColorScheme.dark : ColorScheme.unknown;
+    }
+
+    // The standard widgets resolve the system's scheme into `Palette.background`; reading it back is
+    // the one place the markup sees the system's light or dark setting live.
+    out property <bool> dark: Palette.background.to-hsv().value < 0.5;
+
+    // Set from Rust for the system: a monospaced face every system has, for tickets and codes.
+    in property <string> mono: "monospace";
+
+    out property <color> basin: dark ? #081820 : #eef3f1;
+    out property <color> basin-deep: dark ? #050f15 : #e1eae7;
+    // Where a person types: white on the light theme, so a field never reads as disabled.
+    out property <color> field: dark ? #050f15 : #ffffff;
+    out property <color> stone: dark ? #10262e : #ffffff;
+    out property <color> stone-2: dark ? #15313a : #f5f8f7;
+    out property <color> line: dark ? #1f3e48 : #d2dfdc;
+    out property <color> line-strong: dark ? #2f5866 : #a9c0bc;
+    out property <color> ink: dark ? #e4eff0 : #0d2229;
+    out property <color> mist: dark ? #8faab1 : #4b6269;
+    out property <color> water: dark ? #7adce8 : #0b7c8c;
+    out property <color> water-deep: dark ? #2b8fa0 : #075c69;
+    out property <color> water-soft: dark ? #7adce81f : #0b7c8c1a;
+    out property <color> brass: dark ? #e0b26a : #94621a;
+    out property <color> brass-ink: dark ? #241806 : #ffffff;
+    out property <color> brass-soft: dark ? #e0b26a24 : #94621a1f;
+    out property <color> danger: dark ? #f19a8f : #a3302a;
+    out property <color> danger-soft: dark ? #f19a8f1a : #a3302a14;
+    out property <color> scrim: #050f1599;
+
+    out property <length> step--1: 13px;
+    out property <length> step-0: 15px;
+    out property <length> step-1: 18px;
+    out property <length> step-2: 24px;
+
+    out property <length> space-1: 8px;
+    out property <length> space-2: 16px;
+    out property <length> space-3: 24px;
+
+    out property <length> radius-s: 6px;
+    out property <length> radius-m: 12px;
+    out property <length> radius-l: 18px;
+}

@@ -1,0 +1,110 @@
+// Receive: paste a link or a ticket, see what it offers, then take it.
+
+import { TextEdit } from "std-widgets.slint";
+import { Theme } from "theme.slint";
+import { Button, ButtonKind, ErrorNote, FieldLabel, Heading, Hint, Panel } from "controls.slint";
+import { ReceiveStage } from "types.slint";
+
+export global ReceiveState {
+    in-out property <string> text;
+    in property <ReceiveStage> stage;
+    /// One name, or `3 items`.
+    in property <string> title;
+    /// `1.2 GB`, or `14 files, 1.2 GB`.
+    in property <string> sum;
+    /// The first few top-level names, when there are several.
+    in property <[string]> items;
+    /// `and 6 more`, or empty.
+    in property <string> more;
+    in property <string> save-to;
+    in property <string> error;
+    callback edited(string);
+    callback choose-out();
+    callback take();
+}
+
+export component ReceivePanel inherits Panel {
+    accessible-role: region;
+    accessible-label: "Receive";
+    Heading { text: "Receive"; }
+
+    VerticalLayout {
+        spacing: 6px;
+        FieldLabel { text: "Paste the link or ticket you were given"; }
+        TextEdit {
+            height: 84px;
+            text <=> ReceiveState.text;
+            placeholder-text: "https://sluicedrop.com/r#sluice1…";
+            wrap: char-wrap;
+            font-size: Theme.step--1;
+            accessible-label: "Link or ticket";
+            edited(text) => { ReceiveState.edited(text); }
+        }
+    }
+
+    if ReceiveState.stage == ReceiveStage.empty && ReceiveState.text == "": Hint {
+        text: "The sender's Sluice shows the ticket as text and as a QR code. Nothing is saved until you press Receive, and every block is checked against the ticket as it arrives.";
+    }
+
+    if ReceiveState.stage == ReceiveStage.checking: Hint {
+        text: "Asking the sender what it offers…";
+        accessible-live-region: polite;
+    }
+
+    if ReceiveState.stage == ReceiveStage.offer: VerticalLayout {
+        spacing: Theme.space-1;
+        alignment: start;
+        Text {
+            text: ReceiveState.title;
+            accessible-live-region: polite;
+            color: Theme.ink;
+            font-size: Theme.step-1;
+            font-weight: 600;
+            wrap: word-wrap;
+        }
+        Text {
+            text: ReceiveState.sum;
+            color: Theme.mist;
+            font-size: Theme.step-0;
+        }
+        for name in ReceiveState.items: Text {
+            text: "•  " + name;
+            color: Theme.mist;
+            font-size: Theme.step-0;
+            overflow: elide;
+        }
+        if ReceiveState.more != "": Text {
+            text: "   " + ReceiveState.more;
+            color: Theme.mist;
+            font-size: Theme.step-0;
+        }
+        HorizontalLayout {
+            spacing: Theme.space-1;
+            alignment: start;
+            Text {
+                text: "Saves to " + ReceiveState.save-to;
+                color: Theme.mist;
+                font-size: Theme.step--1;
+                vertical-alignment: center;
+                overflow: elide;
+                horizontal-stretch: 1;
+            }
+            Button {
+                kind: ButtonKind.link;
+                text: "Change";
+                label: "Change where it saves";
+                clicked => { ReceiveState.choose-out(); }
+            }
+        }
+        HorizontalLayout {
+            alignment: start;
+            Button {
+                kind: ButtonKind.gate;
+                text: "Receive";
+                clicked => { ReceiveState.take(); }
+            }
+        }
+    }
+
+    if ReceiveState.error != "": ErrorNote { text: ReceiveState.error; }
+}

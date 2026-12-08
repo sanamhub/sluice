@@ -1,0 +1,92 @@
+# cargo-deny for the desktop app, which is a workspace of its own (ADR 0009). It starts from the
+# root deny.toml and adds what the window's tree needs.
+
+[graph]
+all-features = true
+
+[advisories]
+version = 2
+yanked = "deny"
+ignore = [
+  { id = "RUSTSEC-2023-0089", reason = "atomic-polyfill via postcard 1.1 and heapless 0.7 (iroh-blobs, iroh-relay)" },
+  { id = "RUSTSEC-2024-0436", reason = "paste via netlink-packet-core and netdev (iroh)" },
+  { id = "RUSTSEC-2024-0370", reason = "proc-macro-error via genawaiter and bao-tree (iroh-blobs)" },
+  { id = "RUSTSEC-2026-0543", reason = "chrono via iroh-blobs, rmcp and schemars, and wmi (netwatch, iroh)" },
+  { id = "RUSTSEC-2026-0620", reason = "curve25519-dalek 4.1.3 via spake2 0.4.0; the AVX-512 backend needs nightly, Sluice builds on stable" },
+]
+
+[licenses]
+version = 2
+confidence-threshold = 0.9
+allow = [
+  "Apache-2.0",
+  "MIT",
+  "BSD-2-Clause",
+  "BSD-3-Clause",
+  "ISC",
+  "Unicode-3.0",
+  "Zlib",
+  "0BSD",      # recvmsg and doctest-file, via interprocess
+  "Unlicense", # clipboard-win, via arboard
+  "BSL-1.0",   # error-code, via arboard
+  "MPL-2.0",   # option-ext, via dirs
+]
+
+[[licenses.exceptions]]
+crate = "webpki-roots"
+allow = ["CDLA-Permissive-2.0"]
+
+[[licenses.exceptions]]
+crate = "webpki-root-certs"
+allow = ["CDLA-Permissive-2.0"]
+
+# Slint is triple licensed; the app uses its Royalty-free 2.0 option, with the attribution badge
+# on the download pages (ADR 0009). Allowed for Slint's own crates only.
+
+[[licenses.exceptions]]
+crate = "slint"
+allow = ["LicenseRef-Slint-Royalty-free-2.0"]
+
+[[licenses.exceptions]]
+crate = "slint-build"
+allow = ["LicenseRef-Slint-Royalty-free-2.0"]
+
+[[licenses.exceptions]]
+crate = "slint-macros"
+allow = ["LicenseRef-Slint-Royalty-free-2.0"]
+
+[[licenses.exceptions]]
+crate = "i-slint-backend-selector"
+allow = ["LicenseRef-Slint-Royalty-free-2.0"]
+
+[[licenses.exceptions]]
+crate = "i-slint-backend-winit"
+allow = ["LicenseRef-Slint-Royalty-free-2.0"]
+
+[[licenses.exceptions]]
+crate = "i-slint-common"
+allow = ["LicenseRef-Slint-Royalty-free-2.0"]
+
+[[licenses.exceptions]]
+crate = "i-slint-compiler"
+allow = ["LicenseRef-Slint-Royalty-free-2.0"]
+
+[[licenses.exceptions]]
+crate = "i-slint-core"
+allow = ["LicenseRef-Slint-Royalty-free-2.0"]
+
+[[licenses.exceptions]]
+crate = "i-slint-core-macros"
+allow = ["LicenseRef-Slint-Royalty-free-2.0"]
+
+[[licenses.exceptions]]
+crate = "i-slint-renderer-software"
+allow = ["LicenseRef-Slint-Royalty-free-2.0"]
+
+[[licenses.exceptions]]
+crate = "i-slint-backend-testing"
+allow = ["LicenseRef-Slint-Royalty-free-2.0"]
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"

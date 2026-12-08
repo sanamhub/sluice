@@ -1,0 +1,27 @@
+// The values Rust hands the window. Each panel reads its own global, which Rust fills.
+
+/// One transfer in the list.
+export struct TransferRow {
+    id: int,
+    sending: bool,
+    name: string,
+    status: string,
+    /// How full the row is, 0 to 1.
+    level: float,
+    /// `waiting`, `moving`, `done`, `failed` or `cancelled`.
+    phase: string,
+    can-stop: bool,
+    can-reveal: bool,
+    can-retry: bool,
+}
+
+/// A paired computer or device.
+export struct DeviceRow {
+    id: string,
+    name: string,
+    meta: string,
+}
+
+export enum SendStage { idle, preparing, ready }
+
+export enum ReceiveStage { empty, checking, offer }

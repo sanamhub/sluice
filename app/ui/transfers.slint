@@ -1,0 +1,130 @@
+// Transfers: each one fills like a lock as its bytes arrive, with the one action it has now.
+
+import { Theme } from "theme.slint";
+import { Button, Heading } from "controls.slint";
+import { TransferRow } from "types.slint";
+
+export global TransfersState {
+    in property <[TransferRow]> rows;
+    /// The last start or end, said once by a screen reader; progress is never said.
+    in property <string> spoken;
+    callback stop(int);
+    callback reveal(int);
+    callback retry(int);
+}
+
+component Row inherits Rectangle {
+    in property <TransferRow> entry;
+    min-height: 60px;
+    border-radius: Theme.radius-m;
+    border-width: 1px;
+    border-color: Theme.line;
+    background: Theme.stone;
+    clip: true;
+    accessible-role: list-item;
+    accessible-label: (root.entry.sending ? "Sending " : "Receiving ") + root.entry.name;
+    accessible-description: root.entry.status;
+
+    // The water level of a lock filling.
+    level := Rectangle {
+        x: 0;
+        width: root.width * (root.entry.phase == "failed" || root.entry.phase == "cancelled" ? 0 : root.entry.level);
+        animate width { duration: 400ms; easing: ease-out; }
+        background: root.entry.phase == "done" ? Theme.brass-soft : Theme.water-soft;
+        accessible-role: progress-indicator;
+        accessible-value: round(root.entry.level * 100) + "%";
+        accessible-value-minimum: 0;
+        accessible-value-maximum: 100;
+        accessible-value-step: 1;
+        Rectangle {
+            x: parent.width - 2px;
+            width: root.entry.phase == "moving" || root.entry.phase == "waiting" ? 2px : 0px;
+            background: Theme.water;
+        }
+    }
+
+    HorizontalLayout {
+        padding-left: 16px;
+        padding-right: 12px;
+        padding-top: 10px;
+        padding-bottom: 10px;
+        spacing: Theme.space-2;
+        VerticalLayout {
+            alignment: center;
+            horizontal-stretch: 1;
+            HorizontalLayout {
+                spacing: 6px;
+                Text {
+                    text: root.entry.sending ? "Sending" : "Receiving";
+                    color: Theme.mist;
+                    font-size: Theme.step-0;
+                    horizontal-stretch: 0;
+                    accessible-role: none;
+                }
+                Text {
+                    text: root.entry.name;
+                    color: Theme.ink;
+                    font-size: Theme.step-0;
+                    font-weight: 600;
+                    overflow: elide;
+                    horizontal-stretch: 1;
+                    accessible-role: none;
+                }
+            }
+            Text {
+                text: root.entry.status;
+                color: root.entry.phase == "failed" ? Theme.danger : Theme.mist;
+                font-size: Theme.step--1;
+                overflow: elide;
+                accessible-role: none;
+            }
+        }
+        VerticalLayout {
+            alignment: center;
+            if root.entry.can-reveal: Button {
+                text: "Show in folder";
+                label: "Show " + root.entry.name + " in its folder";
+                clicked => { TransfersState.reveal(root.entry.id); }
+            }
+            if root.entry.can-retry: Button {
+                text: "Try again";
+                label: "Try again: " + root.entry.name;
+                clicked => { TransfersState.retry(root.entry.id); }
+            }
+            if root.entry.can-stop: Button {
+                text: "Stop";
+                label: "Stop " + root.entry.name;
+                clicked => { TransfersState.stop(root.entry.id); }
+            }
+        }
+    }
+}
+
+export component TransferList inherits Rectangle {
+    accessible-role: list;
+    accessible-label: "Transfers";
+    VerticalLayout {
+        spacing: Theme.space-1;
+        Heading {
+            text: "Transfers";
+            large: false;
+        }
+        if TransfersState.rows.length == 0: Text {
+            text: "Nothing yet. What you send and receive shows here, with how it is going.";
+            color: Theme.mist;
+            font-size: Theme.step-0;
+            wrap: word-wrap;
+        }
+        for entry in TransfersState.rows: Row { entry: entry; }
+    }
+    // A transfer's start and end are said once; its numbers changing are not.
+    Text {
+        width: 0px;
+        height: 0px;
+        text: TransfersState.spoken;
+        color: transparent;
+        accessible-role: text;
+        accessible-label: TransfersState.spoken;
+        accessible-live-region: polite;
+    }
+}

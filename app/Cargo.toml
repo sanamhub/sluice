@@ -1,0 +1,87 @@
+[package]
+name = "sluice-app"
+version = "0.2.0"
+edition = "2024"
+rust-version = "1.94"
+license = "Apache-2.0 OR MIT"
+description = "The Sluice desktop app: send and receive files with no terminal"
+repository = "https://github.com/sanamhub/sluice"
+publish = false
+
+# A workspace of its own: Slint's tree stays out of the CLI's build, its lockfile and its
+# `cargo deny` run, as the relay's does.
+[workspace]
+
+[dependencies]
+# ADR 0009: the software renderer on every system. The default set minus femtovg, plus the tray
+# and the winit accessor that the file drops need.
+slint = { version = "1.19", default-features = false, features = [
+    "std",
+    "backend-winit",
+    "renderer-software",
+    "accessibility",
+    "compat-1-2",
+    "system-tray",
+    "unstable-winit-030",
+] }
+sluice-core = { path = "../crates/sluice-core" }
+sluice-embed = { path = "../sdk/sluice-embed" }
+tokio = { version = "1", features = ["rt-multi-thread", "sync", "time"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+qrcodegen = "1.8"
+dirs = "6"
+url = "2.5.9"
+# One instance: a second launch hands its link to the first over a local socket.
+interprocess = "2"
+# The file and folder pickers. The XDG portal on Linux, driven by pollster, so no GTK is linked.
+rfd = "0.17"
+# Already in the tree through Slint's winit backend; text only.
+arboard = { version = "3", default-features = false, features = ["wayland-data-control"] }
+
+# PNG output for `--snapshot`, which renders every screen light and dark for review. Off in the
+# shipped app.
+image = { version = "0.25", default-features = false, features = ["png"], optional = true }
+
+[features]
+default = []
+snapshot = ["dep:image"]
+
+[target."cfg(windows)".dependencies]
+# `sluice://` registered for this user under HKCU.
+windows-registry = "0.6"
+
+[target."cfg(target_os = \"macos\")".dependencies]
+# The Apple Event that carries a `sluice://` link to a running app.
+objc2 = "0.6"
+objc2-foundation = { version = "0.3", features = ["NSAppleEventManager", "NSAppleEventDescriptor", "NSString"] }
+
+[build-dependencies]
+slint-build = "1.19"
+
+[target."cfg(windows)".build-dependencies]
+# The executable's icon, and the manifest that declares per-monitor DPI awareness.
+winres = "0.1"
+embed-manifest = "1.5"
+
+[dev-dependencies]
+# Slint's headless backend for the window tests. An internal crate, so its version equals slint's.
+i-slint-backend-testing = "=1.19.1"
+tempfile = "3"
+
+[lints.rust]
+unsafe_code = "deny"
+
+[lints.clippy]
+pedantic = { level = "warn", priority = -1 }
+module_name_repetitions = "allow"
+must_use_candidate = "allow"
+missing_errors_doc = "allow"
+missing_panics_doc = "allow"
+
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = "s"
+strip = true
+panic = "abort"

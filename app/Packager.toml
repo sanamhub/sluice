@@ -1,0 +1,52 @@
+# cargo-packager configuration for the desktop app (ADR 0009). The app-release workflow builds the
+# app and the `sluice` command, copies both into `dist/`, and runs
+# `cargo packager --config Packager.toml --out-dir dist --formats <formats>` with the formats for
+# its system: NSIS on Windows, .app on macOS (the workflow makes the .dmg), .deb and .AppImage on
+# Linux. Paths are relative to this file.
+name = "sluice-app"
+productName = "Sluice"
+version = "0.2.0"
+identifier = "dev.sluice.app"
+description = "Send files to anyone, verified and resumable."
+longDescription = "Send a file or a folder to anyone with a link. Every block is verified, an interrupted transfer resumes, and nothing passes through a server that can read it."
+homepage = "https://sluicedrop.com"
+authors = ["Sanam Pakuwal"]
+publisher = "Sanam Pakuwal"
+licenseFile = "../LICENSE-MIT"
+category = "Utility"
+
+# The app and the `sluice` command beside it: the app runs `sluice mcp` for an AI assistant, and a
+# user gets the command too.
+binaries = [
+    { path = "sluice-app", main = true },
+    { path = "sluice" },
+]
+
+icons = [
+    "icons/32x32.png",
+    "icons/128x128.png",
+    "icons/128x128@2x.png",
+    "icons/icon.png",
+    "icons/icon.ico",
+    "icons/icon.icns",
+]
+
+# The website's receive page opens `sluice://receive#<ticket>`. Windows registers it from the app
+# itself, per user, each time it starts.
+deepLinkProtocols = [{ schemes = ["sluice"], role = "viewer" }]
+
+# A per-user install that needs no administrator rights. cargo-packager's default folder,
+# `%LOCALAPPDATA%\Sluice`, is Sluice's home `%LOCALAPPDATA%\sluice` on case-insensitive Windows,
+# so the template is cargo-packager's own with one change: it installs under
+# `%LOCALAPPDATA%\Programs\Sluice`.
+[nsis]
+installMode = "currentUser"
+template = "packaging/installer.nsi"
+installerIcon = "icons/icon.ico"
+
+[macos]
+minimumSystemVersion = "11.0"
+
+# The window draws itself; these are what winit and the tray load at run time.
+[deb]
+depends = ["libxkbcommon0", "libfontconfig1", "libdbus-1-3"]
