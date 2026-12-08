@@ -6,12 +6,13 @@ All notable changes to Sluice are in this file. The format follows
 
 ## [Unreleased]
 
-## [0.2.2](https://github.com/sanamhub/sluice/compare/v0.1.1...v0.2.2) - 2026-12-08
+## [0.2.3](https://github.com/sanamhub/sluice/compare/v0.1.1...v0.2.3) - 2026-12-08
 
-Sluice becomes programmable and gets a desktop app. Upgrade both sides of a transfer. The `v0.2.0`
-and `v0.2.1` tags built no release, so 0.2.2 is the first 0.2 release: `v0.2.0` gave the relay image
-the wrong build context, and `v0.2.1` stopped at three serde_json advisories published that day
-(RUSTSEC-2026-0649, RUSTSEC-2026-0650 and RUSTSEC-2026-0659), fixed in serde_json 1.0.157.
+Sluice becomes programmable and gets a desktop app. Upgrade both sides of a transfer. The `v0.2.0`,
+`v0.2.1` and `v0.2.2` tags built no release, so 0.2.3 is the first 0.2 release: `v0.2.0` gave the
+relay image the wrong build context, `v0.2.1` stopped at three serde_json advisories published that
+day (RUSTSEC-2026-0649, RUSTSEC-2026-0650 and RUSTSEC-2026-0659, fixed in serde_json 1.0.157), and
+`v0.2.2`'s relay smoke test ran a binary the image no longer ships.
 
 ### Added
 

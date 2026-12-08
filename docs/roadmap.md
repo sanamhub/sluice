@@ -1,16 +1,16 @@
 # Roadmap
 
 What 1.0 includes, what comes after, and what Sluice does not build. A milestone is done when its
-exit criteria pass, so there are no dates. Status as of 2026-12-08, after the 0.2.2 release.
+exit criteria pass, so there are no dates. Status as of 2026-12-08, after the 0.2.3 release.
 
 | Milestone | Ends with | Status |
 |---|---|---|
 | [Transport measurement](#transport-measurement) | Published numbers that decide QUIC alone or QUIC plus a TCP bulk path | Open: needs the VPS run |
 | [Engine and CLI](#engine-and-cli) | `send` and `recv` that meet the performance targets, with a public benchmark page | Built in 0.1.0; the benchmark page and the exit runs are open |
-| [Programmable](#programmable) | An agent or a program drives transfers without a shell | Built in 0.2.2; macOS mount, remote control and the exit runs are open |
+| [Programmable](#programmable) | An agent or a program drives transfers without a shell | Built in 0.2.3; macOS mount, remote control and the exit runs are open |
 | [Front door](#front-door) | The README and the website lead with sending a file | Done |
 | [For everyone](#for-everyone) | A person who never opened a terminal sends a 5 GB folder | Desktop app shipped; Slint move, stores, browser send and the website relay are open |
-| [Reach](#reach) | Go, C#, generated clients and a Helm chart | Done in 0.2.2 |
+| [Reach](#reach) | Go, C#, generated clients and a Helm chart | Done in 0.2.3 |
 | [Post-quantum](#post-quantum) | ADR 0044's plan carried out | Hybrid everywhere is done; ML-KEM-1024 and ML-DSA are open |
 | [Later](#later-if-measurements-ask-for-it) | Work that waits for a measurement or for demand | Not started |
 
