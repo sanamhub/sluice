@@ -36,8 +36,8 @@ pub enum ServeEnd {
     Interrupted,
 }
 
-/// The grace period after the last content root is delivered while a receiver keeps its connection
-/// open. A test uses a short one so the rule can be watched without waiting half a minute.
+/// The grace period after the last content root is delivered, and every receiver still connected
+/// has asked for every root, while a receiver keeps its connection open. A test uses a short one so the rule can be watched without waiting half a minute.
 pub(super) const GRACE: Duration = Duration::from_secs(if cfg!(test) { 2 } else { 30 });
 
 /// Waits for the grace period, or for ever when none has started. A plain `Option` cannot be
