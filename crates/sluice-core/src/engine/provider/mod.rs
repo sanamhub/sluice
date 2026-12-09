@@ -313,11 +313,12 @@ impl Provider {
                     }
                 }
                 event = self.done.recv() => match event {
-                    Some(event) => wait.event(event),
+                    Some(event) => wait.event(event, |connection| self.policy.asked_by(connection)),
                     None => return Err(Error::Bug("the provider event task stopped".into())),
                 },
                 // A receiver that keeps its connection open must not keep this sender alive: every
-                // root was delivered, so stop after the grace period even without the close.
+                // root was delivered and nobody still open has a root left to ask for, so stop after
+                // the grace period even without the close.
                 _ = wait_grace(&mut wait.grace) => {
                     self.hold_receipts(false, &mut opened, &wait.wanted, events).await;
                     return Ok(ServeEnd::Downloaded);

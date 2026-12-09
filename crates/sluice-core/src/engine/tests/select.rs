@@ -219,6 +219,51 @@ async fn a_partial_receive_does_not_end_a_one_time_send() {
     assert!(matches!(end, StopEnd::Downloaded), "{end:?}");
 }
 
+/// A one-time send does not stop between the requests of a receiver that has more to ask for.
+/// After a partial receive took the big file, a whole receive fetches the pack first, which is the
+/// last root nobody took, and asks for the big file only once the pack is in. Throttled to 256 KiB
+/// a second, the 768 KiB pack takes about three seconds to read, longer than the test grace, so a
+/// grace that started when the last owed root went out would close the send before that second
+/// request. One network failure is allowed, so such a close fails the receive at once.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_one_time_send_waits_for_a_receiver_with_more_to_ask_for() {
+    const MIB: usize = 1 << 20;
+    let dir = tempfile::tempdir().unwrap();
+    let tree = dir.path().join("tree");
+    fs::create_dir(&tree).unwrap();
+    fs::write(tree.join("big.bin"), vec![7u8; MIB]).unwrap();
+    fs::write(tree.join("small.txt"), vec![1u8; 768 * 1024]).unwrap();
+    let (outgoing, text) = prepared_paths(&dir, &[tree]).await;
+    let (tx, _rx) = tokio::sync::mpsc::unbounded_channel();
+    let serving = tokio::spawn(async move { outgoing.serve(Keep::One, &tx).await });
+
+    let (tx, _rx) = tokio::sync::mpsc::unbounded_channel();
+    super::receive(
+        &text,
+        &selecting(&dir.path().join("part"), &["tree/big.bin"]),
+        &tx,
+    )
+    .await
+    .unwrap();
+
+    let (tx, _rx) = tokio::sync::mpsc::unbounded_channel();
+    let out = dir.path().join("all");
+    let mut slow = options(&out);
+    slow.rate = Some(crate::engine::Rate::new(256 * 1024).unwrap());
+    slow.max_network_failures = 1;
+    super::receive(&text, &slow, &tx).await.unwrap();
+    assert_eq!(
+        fs::read(out.join("tree").join("big.bin")).unwrap().len(),
+        MIB
+    );
+    let end = tokio::time::timeout(Duration::from_secs(30), serving)
+        .await
+        .expect("the send did not stop after the whole ticket arrived")
+        .unwrap()
+        .unwrap();
+    assert!(matches!(end, StopEnd::Downloaded), "{end:?}");
+}
+
 /// A provider of a two-file manifest that serves `tree/a.txt` and has no bytes for `tree/b.txt`,
 /// whose root no policy allows. A receive that asks for the second file fails.
 async fn provider_without_one_blob(dir: &TempDir) -> (Provider, String) {
