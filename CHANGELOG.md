@@ -6,6 +6,18 @@ All notable changes to Sluice are in this file. The format follows
 
 ## [Unreleased]
 
+## [0.2.4](https://github.com/sanamhub/sluice/compare/v0.2.3...v0.2.4) - 2026-12-09
+
+### Added
+
+- *(app)* the desktop app is a Slint window with no webview
+- *(cli)* add examples, environment, exit codes and --quiet to help
+
+### Fixed
+
+- *(send)* exit 130 when ctrl+c stops a send before its download
+- *(send)* a one-time send waits for a receiver with roots left to ask for
+
 ## [0.2.3](https://github.com/sanamhub/sluice/compare/v0.1.1...v0.2.3) - 2026-12-08
 
 Sluice becomes programmable and gets a desktop app. Upgrade both sides of a transfer. The `v0.2.0`,
