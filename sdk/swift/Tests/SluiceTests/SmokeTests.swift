@@ -2,10 +2,13 @@ import Foundation
 import Sluice
 import XCTest
 
+// At file scope, where `version` is the library's and not XCTestCase's own static member.
+private let libraryVersion = version()
+
 // Runs the generated Swift against the macOS slice of the XCFramework a release carries.
 final class SmokeTests: XCTestCase {
     func testTheVersionIsSemver() {
-        XCTAssertNotNil(version().range(of: #"^\d+\.\d+\.\d+"#, options: .regularExpression))
+        XCTAssertNotNil(libraryVersion.range(of: #"^\d+\.\d+\.\d+"#, options: .regularExpression))
     }
 
     func testABadTicketThrowsAPolicyError() throws {

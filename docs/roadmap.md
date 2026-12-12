@@ -80,7 +80,8 @@ bulk path (ADR 0016). If neither reaches the 10 GbE target, the target is revise
 - [x] The daemon's page on loopback, `sluice ui` (ADR 0036).
 - [x] In-process bindings over one Rust facade: Python, Node and the C header (ADR 0042).
 - [x] Kotlin and Swift sources generated in CI.
-- [ ] Kotlin and Swift packaged with a release, as an AAR and an XCFramework.
+- [x] Kotlin and Swift packaged with a release, as an AAR and an XCFramework, in `sdk/kotlin` and
+      `sdk/swift`.
 - [x] Delta transfers with `recv --delta-from` (ADR 0005, ADR 0035).
 - [x] Mirrors with `recv --mirror` (ADR 0043).
 - [x] `sluice mount` on Linux (FUSE) and Windows (Cloud Files) (ADR 0043).
