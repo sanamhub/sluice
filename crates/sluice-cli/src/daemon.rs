@@ -56,10 +56,20 @@ pub struct DaemonArgs {
 #[derive(Subcommand)]
 pub enum Action {
     /// Print the running daemon's version and its jobs
-    Status,
+    Status {
+        /// Ask the daemon this device paired with under this name, with a control grant, instead
+        /// of the local one
+        #[arg(long, value_name = "NAME")]
+        remote: Option<String>,
+    },
     /// Stop the running daemon: its jobs end as cancelled, a receive keeps its partial store, and
     /// the socket or pipe is removed
-    Stop,
+    Stop {
+        /// Stop the daemon this device paired with under this name, with a control grant, instead
+        /// of the local one
+        #[arg(long, value_name = "NAME")]
+        remote: Option<String>,
+    },
 }
 
 pub fn run(args: &DaemonArgs, output: &Output) -> Result<u8, Error> {
@@ -68,10 +78,10 @@ pub fn run(args: &DaemonArgs, output: &Output) -> Result<u8, Error> {
         .build()
         .map_err(|e| Error::Storage(format!("cannot start the daemon's runtime: {e}")))?;
     runtime.block_on(async {
-        match args.action {
+        match &args.action {
             None => serve(args, output).await,
-            Some(Action::Status) => client::status(output).await,
-            Some(Action::Stop) => client::stop(output).await,
+            Some(Action::Status { remote }) => client::status(output, remote.as_deref()).await,
+            Some(Action::Stop { remote }) => client::stop(output, remote.as_deref()).await,
         }
     })
 }

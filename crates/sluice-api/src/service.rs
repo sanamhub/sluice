@@ -213,6 +213,12 @@ impl Service {
     fn limits() -> Limits {
         Limits::default()
     }
+
+    /// The job table, for a test in another module that needs a job without a transfer.
+    #[cfg(test)]
+    pub(crate) fn jobs(&self) -> &Table {
+        &self.inner.jobs
+    }
 }
 
 /// The text of a ticket a request carries, which is never copied anywhere but the task that uses it.

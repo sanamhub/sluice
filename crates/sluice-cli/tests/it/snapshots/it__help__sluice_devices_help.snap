@@ -29,9 +29,13 @@ Options:
   -q, --quiet
           Print no progress or summary lines on stderr. Results, warnings and errors still print, and so does every line that says a transfer is relayed or names a receiver
 
+      --remote <NAME>
+          Manage the devices of the daemon this device paired with under this name, with a control grant, instead of the local one
+
   -h, --help
           Print help (see a summary with '-h')
 
 Examples:
   sluice devices list
   sluice devices revoke phone
+  sluice devices list --remote nas        The devices of the daemon this device calls nas

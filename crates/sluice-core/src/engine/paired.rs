@@ -21,10 +21,12 @@ use tokio::sync::{Mutex as AsyncMutex, broadcast};
 
 use super::conn::ConnIds;
 use super::endpoint::Receiver;
+use super::paired::control::{ControlGate, ControlHandler};
 use super::paired::limits::{Held, Limits};
 use super::paired::pair::{DEFAULT_TTL, MAX_TTL, PairHandler, Pairing};
 use super::{
-    ALPN, ALPN_BLOBS, ALPN_DELIVER, ALPN_PAIR, Congestion, RelayModeChoice, endpoint, now_ms,
+    ALPN, ALPN_BLOBS, ALPN_CONTROL, ALPN_DELIVER, ALPN_PAIR, Congestion, RelayModeChoice, endpoint,
+    now_ms,
 };
 use crate::device::{Devices, Grant};
 use crate::ticket::{Body, Ticket};
@@ -33,6 +35,7 @@ pub use deliver::Delivery;
 use deliver::{DeliverHandler, Deliverer, Inbox};
 
 mod attached;
+mod control;
 mod deliver;
 mod limits;
 mod pair;
@@ -40,6 +43,7 @@ mod pair;
 pub use attached::Attached;
 pub(in crate::engine) use attached::attach_for;
 use attached::{AttachedBlobs, AttachedSluice, Slots};
+pub use control::{ControlStream, MAX_CONTROL_CONNECTIONS};
 
 /// How many connection reports the daemon holds for an attached send that has fallen behind. A
 /// report is a few bytes and a send reads them as they arrive, so this is far more than it needs.
@@ -47,6 +51,9 @@ const REPORTS_BUFFER: usize = 256;
 /// How many delivery reports wait for a watcher that has fallen behind. A watcher that falls
 /// further behind misses progress, never the content.
 const DELIVERIES_BUFFER: usize = 1024;
+/// How many accepted control streams wait for the control service. Each one already holds one of
+/// the 32 places, so this only paces the handoff.
+const CONTROL_QUEUE: usize = 1;
 
 pub use deliver::Inbox as InboxFolder;
 
@@ -82,12 +89,17 @@ pub struct Listener {
     _reports_task: AbortOnDropHandle<()>,
     /// What each delivery into the inbox does, for a window or a log that shows it.
     deliveries: broadcast::Sender<Delivery>,
+    /// Whether the control ALPN is offered, which follows the `control` grants.
+    control: Arc<ControlGate>,
+    /// The control streams the gate accepted, until the control service takes them.
+    control_streams: Mutex<Option<tokio::sync::mpsc::Receiver<control::ControlStream>>>,
     stopped: AtomicBool,
 }
 
 impl Listener {
     /// Binds the daemon's endpoint from `$SLUICE_HOME/identity.key` and serves pairing and delivery
-    /// on it. A delivery listener exists only when `inbox` is given.
+    /// on it. A delivery listener exists only when `inbox` is given, and the control listener only
+    /// while a device holds a `control` grant.
     pub async fn bind(
         home: &Home,
         relay: RelayModeChoice,
@@ -153,6 +165,13 @@ impl Listener {
         let held = Held::default();
         let slots = Slots::default();
         let (deliveries, _) = broadcast::channel(DELIVERIES_BUFFER);
+        let (streams, control_streams) = tokio::sync::mpsc::channel(CONTROL_QUEUE);
+        let control = Arc::new(ControlGate::new(
+            endpoint.clone(),
+            devices.clone(),
+            inbox.is_some(),
+            streams,
+        ));
         let mut router = Router::builder(endpoint.clone())
             .accept(ALPN_BLOBS, AttachedBlobs(slots.clone()))
             .accept(ALPN, AttachedSluice(slots.clone()))
@@ -162,6 +181,7 @@ impl Listener {
                     pairing: Arc::clone(&pairing),
                     limits: Limits::default(),
                     held: held.clone(),
+                    control: Arc::clone(&control),
                 },
             );
         if let Some(inbox) = inbox {
@@ -177,10 +197,22 @@ impl Listener {
                 },
             );
         }
+        let router = router
+            .accept(
+                ALPN_CONTROL,
+                ControlHandler {
+                    gate: Arc::clone(&control),
+                    held: held.clone(),
+                },
+            )
+            .spawn();
+        // The router offers every ALPN it has a handler for, and the gate takes the control ALPN
+        // back out unless a `control` grant is already on disk.
+        control.refresh();
         let listener = Arc::new(Self {
             dir: home.path().to_path_buf(),
             endpoint,
-            _router: router.spawn(),
+            _router: router,
             devices,
             pairing,
             held,
@@ -190,6 +222,8 @@ impl Listener {
             reports,
             _reports_task: reports_task,
             deliveries,
+            control,
+            control_streams: Mutex::new(Some(control_streams)),
             stopped: AtomicBool::new(false),
         });
         Ok(listener)
@@ -251,14 +285,31 @@ impl Listener {
         &self.devices
     }
 
-    /// Removes a grant, forgets the ticket that made it, and closes that peer's connections.
+    /// Removes a grant, forgets the ticket that made it, and closes that peer's connections, its
+    /// control connections and their watch streams among them. The control listener stops when
+    /// this was the last `control` grant.
     pub fn revoke(&self, endpoint_id: &[u8; 32]) -> Result<bool, Error> {
         let removed = self.devices.revoke(endpoint_id)?;
         if removed.is_some() {
             self.pairing.forget(*endpoint_id);
             self.held.close(*endpoint_id);
+            self.control.refresh();
         }
         Ok(removed.is_some())
+    }
+
+    /// Whether the control listener is on, which is while some device holds a `control` grant.
+    pub fn serves_control(&self) -> bool {
+        self.control.is_on()
+    }
+
+    /// The control streams the listener accepts, each from a peer that held a `control` grant when
+    /// it opened it. The first caller gets them, and a later one gets `None`.
+    pub fn control_streams(&self) -> Option<tokio::sync::mpsc::Receiver<control::ControlStream>> {
+        self.control_streams
+            .lock()
+            .unwrap_or_else(|p| p.into_inner())
+            .take()
     }
 
     /// Registers this listener for `home`, so a send started for that home attaches to it.
@@ -303,4 +354,4 @@ fn listener_for(home: &Home) -> Option<Arc<Listener>> {
 }
 
 mod remote;
-pub use remote::{PairOutcome, deliver_to, redeem};
+pub use remote::{ControlDialer, PairOutcome, deliver_to, redeem};

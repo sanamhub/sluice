@@ -34,7 +34,7 @@ fn an_alpn_case_must_match_the_registration_order_and_what_is_served() {
         (1, "sluice/1", true),
         (2, "/sluice/pair/1", true),
         (3, "/sluice/deliver/1", true),
-        (4, "/sluice/control/1", false),
+        (4, "/sluice/control/1", true),
     ];
     let body: Vec<String> = cases
         .iter()
