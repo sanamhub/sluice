@@ -44,6 +44,16 @@ sdk/node/*.node
 sdk/python/.venv/
 sdk/python/dist/
 sdk/sluice-ffi/example
+# Written by sdk/kotlin/build-aar.sh and sdk/swift/build-xcframework.sh, and by Gradle and SwiftPM.
+sdk/kotlin/.gradle/
+sdk/kotlin/.kotlin/
+sdk/kotlin/build/
+sdk/kotlin/local.properties
+sdk/kotlin/src/main/kotlin/
+sdk/kotlin/src/main/jniLibs/
+sdk/swift/.build/
+sdk/swift/SluiceFFI.xcframework/
+sdk/swift/Sources/
 
 # The desktop app's own workspace: its build, its packages and its snapshots.
 app/target/
