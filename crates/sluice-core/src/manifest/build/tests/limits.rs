@@ -4,7 +4,7 @@
 use super::common::*;
 use crate::Error;
 use crate::manifest::build::build;
-use crate::manifest::{Build, Limits, Manifest};
+use crate::manifest::{Build, FromDisk, Limits, Manifest};
 
 fn entries(max_entries: u64) -> Limits {
     Limits {

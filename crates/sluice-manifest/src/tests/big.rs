@@ -9,7 +9,7 @@
 
 use std::time::Instant;
 
-use crate::manifest::{Limits, Manifest};
+use crate::{Limits, Manifest};
 
 const ENTRIES: usize = 1_000_000;
 const FILES_PER_FOLDER: usize = 100;

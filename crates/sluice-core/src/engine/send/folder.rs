@@ -19,7 +19,7 @@ use super::copy::{check_room, chunks, open_blocking, read_packed, stopped};
 use super::{Congestion, Outgoing, Provider, RelayModeChoice, Scratch, serving, storage};
 use crate::{
     Error, Home,
-    manifest::{Build, Built, ConfinedArg, Kind, Loc, Manifest},
+    manifest::{Build, Built, ConfinedArg, FromDisk, Kind, Loc, Manifest},
     ticket::{Body, Format, Ticket},
 };
 

@@ -1,7 +1,7 @@
 //! The sender's side: a manifest from a folder, and the list of what a receiver would refuse.
 //!
 //! A receiver rejects a manifest that breaks a rule, so a sender that built one anyway would send
-//! a folder that cannot arrive. [`Manifest::build`] finds every name that would be rejected and
+//! a folder that cannot arrive. [`FromDisk::build`] finds every name that would be rejected and
 //! lists them all, so one run tells the user everything to fix. It returns that list as data and
 //! not as an error message: error text can reach a log, and file names stay out of logs.
 
@@ -32,6 +32,7 @@ pub use disk::DiskPaths;
 pub use finding::{Finding, Reason};
 
 use super::{Limits, Manifest};
+
 use crate::Error;
 
 /// A manifest, where its files are on disk, and the entries that were left out of it.
@@ -39,7 +40,7 @@ use crate::Error;
 /// # Examples
 ///
 /// ```
-/// use sluice_core::manifest::{Build, Manifest};
+/// use sluice_core::manifest::{Build, FromDisk, Manifest};
 ///
 /// let folder = tempfile::tempdir()?;
 /// std::fs::write(folder.path().join("a.txt"), "hello")?;
@@ -67,7 +68,7 @@ pub struct Built {
 /// # Examples
 ///
 /// ```
-/// use sluice_core::manifest::{Build, Manifest, Reason};
+/// use sluice_core::manifest::{Build, FromDisk, Manifest, Reason};
 ///
 /// let folder = tempfile::tempdir()?;
 /// // U+202E reverses what follows it, so this shows as `reportexe.pdf` and ends in `.exe`.
@@ -115,7 +116,7 @@ impl Refusal {
     }
 }
 
-/// What [`Manifest::build`] made of a folder.
+/// What [`FromDisk::build`] made of a folder.
 ///
 /// It is one type with two cases, and not an error for the second, because the list is the
 /// answer: the CLI prints it and `--json` can return it. An `Err` is for what is wrong with the
@@ -124,7 +125,7 @@ impl Refusal {
 /// # Examples
 ///
 /// ```
-/// use sluice_core::manifest::{Build, Manifest};
+/// use sluice_core::manifest::{Build, FromDisk, Manifest};
 ///
 /// let folder = tempfile::tempdir()?;
 /// match Manifest::build(folder.path())? {
@@ -141,7 +142,9 @@ pub enum Build {
     Refused(Refusal),
 }
 
-impl Manifest {
+/// The walk of a folder into a [`Manifest`], which the native build adds to `sluice-manifest`'s
+/// type: the manifest and its rules read no disk, and this reads the disk.
+pub trait FromDisk: Sized {
     /// Builds the manifest of a folder, with a `Dir` entry for every folder under it. A file of 1
     /// byte to under [`PACK_THRESHOLD`](super::pack::PACK_THRESHOLD) goes into a pack, as
     /// `SPEC.md` section 9 says, and any other file is a blob with its BLAKE3 root. The packs are
@@ -169,7 +172,7 @@ impl Manifest {
     /// # Examples
     ///
     /// ```
-    /// use sluice_core::manifest::{Build, Kind, Manifest};
+    /// use sluice_core::manifest::{Build, FromDisk, Kind, Manifest};
     ///
     /// let folder = tempfile::tempdir()?;
     /// std::fs::create_dir(folder.path().join("docs"))?;
@@ -183,22 +186,20 @@ impl Manifest {
     /// assert_eq!(kinds, [("docs", Kind::Dir), ("docs/a.txt", Kind::File)]);
     /// # Ok::<(), Box<dyn std::error::Error>>(())
     /// ```
-    pub fn build(root: &Path) -> Result<Build, Error> {
-        Self::build_with_limits(root, Limits::default())
-    }
+    fn build(root: &Path) -> Result<Build, Error>;
 
-    /// [`Manifest::build`], refusing a folder whose manifest would be over `limits` instead of
+    /// [`FromDisk::build`], refusing a folder whose manifest would be over `limits` instead of
     /// the defaults. A sender has no reason to raise them, because a receiver on the defaults
     /// would reject what it sent. A test lowers them to reach them with a small folder.
     ///
     /// # Errors
     ///
-    /// As for [`Manifest::build`], with `limits` in place of the defaults.
+    /// As for [`FromDisk::build`], with `limits` in place of the defaults.
     ///
     /// # Examples
     ///
     /// ```
-    /// use sluice_core::{Error, manifest::{Limits, Manifest}};
+    /// use sluice_core::{Error, manifest::{FromDisk, Limits, Manifest}};
     ///
     /// let folder = tempfile::tempdir()?;
     /// for name in ["a", "b", "c"] {
@@ -210,27 +211,18 @@ impl Manifest {
     /// assert!(err.to_string().contains("3 entries"));
     /// # Ok::<(), Box<dyn std::error::Error>>(())
     /// ```
-    pub fn build_with_limits(root: &Path, limits: Limits) -> Result<Build, Error> {
-        let meta = std::fs::metadata(root)
-            .map_err(|e| Error::Storage(format!("cannot read the folder to send: {}", e.kind())))?;
-        if !meta.is_dir() {
-            return Err(Error::Policy(
-                "the path to send is not a folder".to_string(),
-            ));
-        }
-        build_either(&[root.to_path_buf()], limits, |_| {}, false)
-    }
+    fn build_with_limits(root: &Path, limits: Limits) -> Result<Build, Error>;
 
     /// Builds one manifest from several arguments, as `sluice send a.mov photos/` does.
     ///
     /// Every argument is one top-level entry: a file its own name, a folder a `Dir` entry with its
     /// contents beneath it. A folder given on its own therefore arrives inside a folder of its own
     /// name, as copying it in a file manager does. The name checks, packing and limits are the ones
-    /// [`Manifest::build`] documents.
+    /// [`FromDisk::build`] documents.
     ///
     /// # Examples
     /// ```
-    /// use sluice_core::manifest::{Build, Manifest};
+    /// use sluice_core::manifest::{Build, FromDisk, Manifest};
     ///
     /// let dir = tempfile::tempdir()?;
     /// std::fs::write(dir.path().join("a.txt"), "a")?;
@@ -245,22 +237,43 @@ impl Manifest {
     /// assert_eq!(names, ["a.txt", "photos", "photos/b.txt"]);
     /// # Ok::<(), Box<dyn std::error::Error>>(())
     /// ```
-    pub fn build_paths(paths: &[PathBuf]) -> Result<Build, Error> {
-        build_either(paths, Limits::default(), |_| {}, true)
-    }
+    fn build_paths(paths: &[PathBuf]) -> Result<Build, Error>;
 
     /// Builds the manifest of folders and files a caller opened and proved itself, such as a daemon's
     /// roots. Every listing and every open is relative to a handle, never following a link, so
     /// nothing can lead out of the folders given; an entry that is a link, a file with more than one
     /// name, or on another volume refuses the build, and the error names the entry. Each file is
     /// found again below its handle by `Built::disk`, with the identity it had here.
-    pub fn build_confined(args: Vec<ConfinedArg>) -> Result<Build, Error> {
+    fn build_confined(args: Vec<ConfinedArg>) -> Result<Build, Error>;
+}
+
+impl FromDisk for Manifest {
+    fn build(root: &Path) -> Result<Build, Error> {
+        Self::build_with_limits(root, Limits::default())
+    }
+
+    fn build_with_limits(root: &Path, limits: Limits) -> Result<Build, Error> {
+        let meta = std::fs::metadata(root)
+            .map_err(|e| Error::Storage(format!("cannot read the folder to send: {}", e.kind())))?;
+        if !meta.is_dir() {
+            return Err(Error::Policy(
+                "the path to send is not a folder".to_string(),
+            ));
+        }
+        build_either(&[root.to_path_buf()], limits, |_| {}, false)
+    }
+
+    fn build_paths(paths: &[PathBuf]) -> Result<Build, Error> {
+        build_either(paths, Limits::default(), |_| {}, true)
+    }
+
+    fn build_confined(args: Vec<ConfinedArg>) -> Result<Build, Error> {
         let walked = below::walk(args)?;
         finish(walked, Limits::default(), |_| {})
     }
 }
 
-/// [`Manifest::build_with_limits`] with a hook that runs for each file between its last byte and
+/// [`FromDisk::build_with_limits`] with a hook that runs for each file between its last byte and
 /// the second look at its size and time, so a test can change a file there, which a real run
 /// cannot do on purpose. `name_roots` decides whether each argument contributes a top-level entry
 /// of its own name.

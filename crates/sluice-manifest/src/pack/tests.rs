@@ -4,8 +4,8 @@ use proptest::prelude::*;
 
 use super::*;
 use crate::Error;
-use crate::manifest::path::ManifestPath;
-use crate::manifest::{Entry, Kind, Limits, Loc, Manifest, PackRef};
+use crate::path::ManifestPath;
+use crate::{Entry, Kind, Limits, Loc, Manifest, PackRef};
 
 const T: u64 = PACK_THRESHOLD;
 const G: u64 = PACK_TARGET;

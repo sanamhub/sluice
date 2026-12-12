@@ -2,7 +2,7 @@
 //! that keeps it and a case that breaks it, and the decoder and `Manifest::new` agree on both.
 
 use super::common::*;
-use crate::manifest::{Entry, Kind, Loc, Manifest, PackRef, wire};
+use crate::{Entry, Kind, Loc, Manifest, PackRef, wire};
 
 fn at(name: &str, pack_index: u32, offset: u64, len: u64) -> Entry {
     let loc = Loc::Packed {

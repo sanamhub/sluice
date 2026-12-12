@@ -1,7 +1,7 @@
 //! Decoding rules 1 to 6 of `SPEC.md` section 8: the limits, the version and the bytes.
 
 use super::common::*;
-use crate::manifest::{Limits, Manifest};
+use crate::{Limits, Manifest};
 
 const EMPTY: [u8; 3] = [1, 0, 0];
 

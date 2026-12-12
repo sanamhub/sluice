@@ -5,7 +5,7 @@ use proptest::prelude::*;
 use unicode_normalization::{UNICODE_VERSION, UnicodeNormalization, is_nfc};
 
 use super::common::*;
-use crate::manifest::path::fold_key as key;
+use crate::path::fold_key as key;
 
 #[test]
 fn full_folding_joins_a_string_with_its_expansion() {

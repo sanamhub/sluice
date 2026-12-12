@@ -9,130 +9,35 @@ use unicode_normalization::{UnicodeNormalization, is_nfc};
 
 use crate::Error;
 
-pub(in crate::manifest) mod ignorable;
-
-use ignorable::is_ignorable;
+mod ignorable;
 
 /// The longest path, in UTF-8 bytes (rule 1).
-pub(super) const MAX_PATH_BYTES: usize = 4096;
+pub const MAX_PATH_BYTES: usize = 4096;
 /// The longest component, in UTF-8 bytes (rule 5). It is the NTFS and ext4 limit.
 const MAX_COMPONENT_BYTES: usize = 255;
 /// How many characters of an offending component an error quotes. A hostile path is up to
 /// 4096 bytes and arrives from a stranger, so the error must not copy it into a log.
 const QUOTED_CHARS: usize = 32;
 
-/// A manifest path that passed every receiver rule: relative, in NFC, with forward slashes, and
-/// with no component that Windows, macOS or Linux would read as something other than a file name.
-///
-/// It holds the text only. Joining it onto a directory is the writer's job, because a symlink
-/// that is already on disk is outside what the text can say.
+/// Rule 9: the names a receive gives the store it writes beside the output and a temporary folder
+/// during a write. A manifest that could name one of them would let a sender write into, or plant,
+/// the folder a later receive resumes from.
+pub const RESERVED_PREFIXES: [&str; 2] = [".sluice-partial-", ".sluice-tmp-"];
+
+/// A rule a path breaks. Kept apart from an error type so the tests and the vectors can compare
+/// the rule number without reading a message that is for people.
 ///
 /// # Examples
 ///
 /// ```
-/// use sluice_core::manifest::path::ManifestPath;
-///
-/// let path = ManifestPath::parse("photos/2026/IMG_0001.jpg")?;
-/// assert_eq!(path.as_str(), "photos/2026/IMG_0001.jpg");
-/// assert_eq!(path.components().collect::<Vec<_>>(), ["photos", "2026", "IMG_0001.jpg"]);
-///
-/// assert!(ManifestPath::parse("../etc/passwd").is_err());
-/// # Ok::<(), sluice_core::Error>(())
+/// let violation = sluice_manifest::path::check("a/../b").unwrap_err();
+/// assert_eq!(violation.rule, 4);
+/// assert_eq!(violation.message(), r#"manifest path rule 4: component ".." is not a name"#);
 /// ```
-#[derive(Clone, Debug, PartialEq, Eq, Hash)]
-pub struct ManifestPath(String);
-
-impl ManifestPath {
-    /// Applies the eight rules of `SPEC.md` section 8 and keeps the path if it passes them all.
-    ///
-    /// The path is never normalized: text that is not in NFC is rejected, because two spellings
-    /// of one name would name one file. The error is [`Error::Policy`]. Its message names the
-    /// lowest rule the path breaks and quotes at most 32 characters of the offending component,
-    /// so it is safe to log whatever the sender wrote.
-    ///
-    /// # Examples
-    ///
-    /// ```
-    /// use sluice_core::{Error, manifest::path::ManifestPath};
-    ///
-    /// assert!(ManifestPath::parse("a/.hidden/..a").is_ok());
-    ///
-    /// let err = ManifestPath::parse("a/../b").unwrap_err();
-    /// assert!(matches!(err, Error::Policy(_)));
-    /// assert_eq!(
-    ///     err.to_string(),
-    ///     r#"policy denied: manifest path rule 4: component ".." is not a name"#
-    /// );
-    /// ```
-    pub fn parse(path: &str) -> Result<Self, Error> {
-        match check(path) {
-            Ok(()) => Ok(Self(path.to_owned())),
-            Err(violation) => Err(Error::Policy(violation.message())),
-        }
-    }
-
-    /// [`ManifestPath::parse`] for a decoder that reports the rule number and never the text, so
-    /// a manifest from a stranger cannot reach a log through its own error.
-    pub(super) fn parse_rule(path: &str) -> Result<Self, u8> {
-        check(path)
-            .map(|()| Self(path.to_owned()))
-            .map_err(|v| v.rule)
-    }
-
-    /// The path as it was parsed, with `/` between components.
-    ///
-    /// # Examples
-    ///
-    /// ```
-    /// use sluice_core::manifest::path::ManifestPath;
-    ///
-    /// assert_eq!(ManifestPath::parse("é/日本語.txt")?.as_str(), "é/日本語.txt");
-    /// # Ok::<(), sluice_core::Error>(())
-    /// ```
-    pub fn as_str(&self) -> &str {
-        &self.0
-    }
-
-    /// The components in order. None is empty, and none is `.` or `..`.
-    ///
-    /// # Examples
-    ///
-    /// ```
-    /// use sluice_core::manifest::path::ManifestPath;
-    ///
-    /// let path = ManifestPath::parse("a/b/c")?;
-    /// assert_eq!(path.components().last(), Some("c"));
-    /// # Ok::<(), sluice_core::Error>(())
-    /// ```
-    pub fn components(&self) -> std::str::Split<'_, char> {
-        self.0.split('/')
-    }
-
-    /// This path joined under `root`, one component at a time. A single `join` of the whole text
-    /// would keep the `/` separators on Windows, which then print beside `\` in one path and make
-    /// a message hard to read and a long-path call refuse the name.
-    ///
-    /// # Examples
-    ///
-    /// ```
-    /// use std::path::Path;
-    /// use sluice_core::manifest::path::ManifestPath;
-    ///
-    /// let path = ManifestPath::parse("a/b.txt")?;
-    /// assert_eq!(path.under(Path::new("out")), Path::new("out").join("a").join("b.txt"));
-    /// # Ok::<(), sluice_core::Error>(())
-    /// ```
-    pub fn under(&self, root: &std::path::Path) -> std::path::PathBuf {
-        self.components()
-            .fold(root.to_path_buf(), |at, name| at.join(name))
-    }
-}
-
-/// A rule a path breaks. Kept apart from [`Error`] so the tests and the vectors can compare the
-/// rule number without reading a message that is for people.
 #[derive(Debug)]
-struct Violation<'a> {
-    rule: u8,
+pub struct Violation<'a> {
+    /// The number of the rule, 1 to 9.
+    pub rule: u8,
     reason: String,
     component: Option<&'a str>,
 }
@@ -154,7 +59,9 @@ impl<'a> Violation<'a> {
         }
     }
 
-    fn message(&self) -> String {
+    /// The rule and the reason, quoting at most 32 characters of the offending component with its
+    /// control characters escaped, so it is safe to log whatever the sender wrote.
+    pub fn message(&self) -> String {
         let rule = self.rule;
         match self.component {
             Some(component) => {
@@ -182,7 +89,14 @@ fn quote(component: &str) -> String {
 /// The vectors say that a path with two faults names the lowest rule, so every rule is looked at
 /// and the minimum is kept, instead of returning at the first fault found while reading left to
 /// right.
-fn check(path: &str) -> Result<(), Violation<'_>> {
+///
+/// # Examples
+///
+/// ```
+/// assert!(sluice_manifest::path::check("photos/2026/IMG_0001.jpg").is_ok());
+/// assert_eq!(sluice_manifest::path::check("a/con.txt").unwrap_err().rule, 8);
+/// ```
+pub fn check(path: &str) -> Result<(), Violation<'_>> {
     if path.is_empty() {
         return Err(Violation::path(1, "is empty"));
     }
@@ -208,13 +122,20 @@ fn check(path: &str) -> Result<(), Violation<'_>> {
     }
 }
 
-/// The lowest rule among 2 and 4 to 8 that one name breaks. The sender asks it of one name at a
+/// The lowest rule among 2 and 4 to 9 that one name breaks. A sender asks it of one name at a
 /// time, so that a folder with a bad name is listed once and not once for everything below it.
-pub(super) fn component_rule(component: &str) -> Option<u8> {
+///
+/// # Examples
+///
+/// ```
+/// assert_eq!(sluice_manifest::path::component_rule("notes.txt"), None);
+/// assert_eq!(sluice_manifest::path::component_rule("a:b"), Some(6));
+/// ```
+pub fn component_rule(component: &str) -> Option<u8> {
     component_violation(component).map(|v| v.rule)
 }
 
-/// The lowest rule among 2 and 4 to 8 that one component breaks.
+/// The lowest rule among 2 and 4 to 9 that one component breaks.
 fn component_violation(component: &str) -> Option<Violation<'_>> {
     let broken = |rule, reason: &str| Some(Violation::component(rule, reason, component));
     if !is_nfc(component) {
@@ -253,11 +174,6 @@ fn component_violation(component: &str) -> Option<Violation<'_>> {
     None
 }
 
-/// Rule 9: the names a receive gives the store it writes beside the output and a temporary folder
-/// during a write. A manifest that could name one of them would let a sender write into, or plant,
-/// the folder a later receive resumes from.
-pub const RESERVED_PREFIXES: [&str; 2] = [".sluice-partial-", ".sluice-tmp-"];
-
 /// Rule 9 compares the key of a name with the prefix, because a folder a receive keeps its store in
 /// is one name whatever spelling of it the file system resolves: Windows and macOS resolve case,
 /// macOS also resolves the composed and decomposed forms, and APFS folds some letters beyond ASCII,
@@ -294,7 +210,14 @@ fn starts_with_reserved(name: &str, prefix: &str) -> bool {
 /// before the last NFKC so that an `i` put beside a combining mark composes with it: read after it,
 /// the key of `𝚤` and a grave accent would be `i` and a grave, and keying that again would give the
 /// precomposed letter. A key of ASCII text cannot hold U+0131, so the common case returns early.
-pub(crate) fn fold_key(name: &str) -> String {
+///
+/// # Examples
+///
+/// ```
+/// assert_eq!(sluice_manifest::path::fold_key("Readme.md"), sluice_manifest::path::fold_key("README.md"));
+/// assert_eq!(sluice_manifest::path::fold_key("straße"), sluice_manifest::path::fold_key("STRASSE"));
+/// ```
+pub fn fold_key(name: &str) -> String {
     let kept: String = name.chars().filter(|c| !is_ignorable(*c)).collect();
     let composed: String = kept.nfkc().collect();
     let folded = UniCase::unicode(&composed).to_folded_case();
@@ -311,6 +234,27 @@ pub(crate) fn fold_key(name: &str) -> String {
     read.nfkc().collect()
 }
 
+/// Whether `c` has the Unicode property `Default_Ignorable_Code_Point`, which the key drops: a name
+/// may keep one, and a file system may compare it as though it were not there.
+pub(crate) fn is_ignorable(c: char) -> bool {
+    ignorable::is_ignorable(c)
+}
+
+/// The characters that can change what a terminal shows: the C0 and C1 controls, and the
+/// bidirectional formatting characters. Path rule 6 refuses them.
+pub(crate) fn is_display_control(c: char) -> bool {
+    matches!(
+        c,
+        '\u{0}'..='\u{1f}'
+            | '\u{7f}'..='\u{9f}'
+            | '\u{61c}'
+            | '\u{200e}'
+            | '\u{200f}'
+            | '\u{202a}'..='\u{202e}'
+            | '\u{2066}'..='\u{2069}'
+    )
+}
+
 /// The cheap check for a prefix that is already ASCII and usually matches that way.
 fn starts_with_ignore_ascii_case(name: &str, prefix: &str) -> bool {
     name.len() >= prefix.len()
@@ -322,14 +266,8 @@ fn starts_with_ignore_ascii_case(name: &str, prefix: &str) -> bool {
 /// a UI draws, so a name with U+202E in it can show `exe.txt` for a file that ends in `.exe`, and a
 /// control character can write an escape sequence into the line the name is printed in.
 fn is_forbidden(c: char) -> bool {
-    matches!(c, '\\' | ':' | '<' | '>' | '"' | '|' | '?' | '*')
-        || super::show::is_display_control(c)
+    matches!(c, '\\' | ':' | '<' | '>' | '"' | '|' | '?' | '*') || is_display_control(c)
 }
-
-/// The printed form of a path or a message that came from elsewhere: every character that could
-/// change what a terminal shows written as an escape. [`super::show::shown`] says what it escapes
-/// and why, and this path is where the command line looks for it.
-pub use super::show::shown;
 
 /// Rule 8. Windows reads `con.tar.gz` and `CON .txt` as the console, so the name is what comes
 /// before the first `.`, without trailing spaces. U+0131 counts as `I`: it is not clear that a
@@ -368,6 +306,118 @@ fn is_reserved_device_name(component: &str) -> bool {
         matches!(chars.next(), Some('0'..='9' | '¹' | '²' | '³')) && chars.next().is_none()
     })
 }
+
+/// A manifest path that passed every receiver rule: relative, in NFC, with forward slashes, and
+/// with no component that Windows, macOS or Linux would read as something other than a file name.
+///
+/// It holds the text only. Joining it onto a directory is the writer's job, because a symlink
+/// that is already on disk is outside what the text can say.
+///
+/// # Examples
+///
+/// ```
+/// use sluice_manifest::path::ManifestPath;
+///
+/// let path = ManifestPath::parse("photos/2026/IMG_0001.jpg")?;
+/// assert_eq!(path.as_str(), "photos/2026/IMG_0001.jpg");
+/// assert_eq!(path.components().collect::<Vec<_>>(), ["photos", "2026", "IMG_0001.jpg"]);
+///
+/// assert!(ManifestPath::parse("../etc/passwd").is_err());
+/// # Ok::<(), sluice_manifest::Error>(())
+/// ```
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct ManifestPath(String);
+
+impl ManifestPath {
+    /// Applies the eight rules of `SPEC.md` section 8 and keeps the path if it passes them all.
+    ///
+    /// The path is never normalized: text that is not in NFC is rejected, because two spellings
+    /// of one name would name one file. The error is [`Error::Policy`]. Its message names the
+    /// lowest rule the path breaks and quotes at most 32 characters of the offending component,
+    /// so it is safe to log whatever the sender wrote.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use sluice_manifest::{Error, path::ManifestPath};
+    ///
+    /// assert!(ManifestPath::parse("a/.hidden/..a").is_ok());
+    ///
+    /// let err = ManifestPath::parse("a/../b").unwrap_err();
+    /// assert!(matches!(err, Error::Policy(_)));
+    /// assert_eq!(
+    ///     err.to_string(),
+    ///     r#"policy denied: manifest path rule 4: component ".." is not a name"#
+    /// );
+    /// ```
+    pub fn parse(path: &str) -> Result<Self, Error> {
+        match check(path) {
+            Ok(()) => Ok(Self(path.to_owned())),
+            Err(violation) => Err(Error::Policy(violation.message())),
+        }
+    }
+
+    /// [`ManifestPath::parse`] for a decoder that reports the rule number and never the text, so
+    /// a manifest from a stranger cannot reach a log through its own error.
+    pub fn parse_rule(path: &str) -> Result<Self, u8> {
+        check(path)
+            .map(|()| Self(path.to_owned()))
+            .map_err(|v| v.rule)
+    }
+
+    /// The path as it was parsed, with `/` between components.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use sluice_manifest::path::ManifestPath;
+    ///
+    /// assert_eq!(ManifestPath::parse("é/日本語.txt")?.as_str(), "é/日本語.txt");
+    /// # Ok::<(), sluice_manifest::Error>(())
+    /// ```
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+
+    /// The components in order. None is empty, and none is `.` or `..`.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use sluice_manifest::path::ManifestPath;
+    ///
+    /// let path = ManifestPath::parse("a/b/c")?;
+    /// assert_eq!(path.components().last(), Some("c"));
+    /// # Ok::<(), sluice_manifest::Error>(())
+    /// ```
+    pub fn components(&self) -> std::str::Split<'_, char> {
+        self.0.split('/')
+    }
+
+    /// This path joined under `root`, one component at a time. A single `join` of the whole text
+    /// would keep the `/` separators on Windows, which then print beside `\` in one path and make
+    /// a message hard to read and a long-path call refuse the name.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use std::path::Path;
+    /// use sluice_manifest::path::ManifestPath;
+    ///
+    /// let path = ManifestPath::parse("a/b.txt")?;
+    /// assert_eq!(path.under(Path::new("out")), Path::new("out").join("a").join("b.txt"));
+    /// # Ok::<(), sluice_manifest::Error>(())
+    /// ```
+    pub fn under(&self, root: &std::path::Path) -> std::path::PathBuf {
+        self.components()
+            .fold(root.to_path_buf(), |at, name| at.join(name))
+    }
+}
+
+/// The printed form of a path or a message that came from elsewhere: every character that could
+/// change what a terminal shows written as an escape. [`super::show::shown`] says what it escapes
+/// and why, and this path is where the command line looks for it.
+pub use super::show::shown;
 
 #[cfg(test)]
 mod ignorable_tests;

@@ -15,7 +15,7 @@ const MAX_MODE: u32 = 0o7777;
 /// # Examples
 ///
 /// ```
-/// use sluice_core::manifest::Kind;
+/// use sluice_manifest::Kind;
 ///
 /// assert_ne!(Kind::File, Kind::Dir);
 /// assert_eq!(Kind::Symlink as u8, 2);
@@ -37,7 +37,7 @@ pub enum Kind {
 /// # Examples
 ///
 /// ```
-/// use sluice_core::manifest::Loc;
+/// use sluice_manifest::Loc;
 ///
 /// let alone = Loc::Blob { root: [7; 32] };
 /// let inside = Loc::Packed { pack_index: 0, offset: 4096, len: 100 };
@@ -70,7 +70,7 @@ pub enum Loc {
 /// # Examples
 ///
 /// ```
-/// use sluice_core::manifest::PackRef;
+/// use sluice_manifest::PackRef;
 ///
 /// let pack = PackRef { root: [1; 32], size: 64 << 20 };
 /// assert_eq!(pack.size, 67_108_864);
@@ -91,7 +91,7 @@ pub struct PackRef {
 /// # Examples
 ///
 /// ```
-/// use sluice_core::manifest::{Entry, Kind, Loc, path::ManifestPath};
+/// use sluice_manifest::{Entry, Kind, Loc, path::ManifestPath};
 ///
 /// let entry = Entry {
 ///     path: ManifestPath::parse("docs/readme.txt")?,
@@ -103,7 +103,7 @@ pub struct PackRef {
 ///     link_target: None,
 /// };
 /// assert_eq!(entry.path.as_str(), "docs/readme.txt");
-/// # Ok::<(), sluice_core::Error>(())
+/// # Ok::<(), sluice_manifest::Error>(())
 /// ```
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Entry {

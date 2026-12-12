@@ -15,7 +15,7 @@ use crate::Error;
 /// # Examples
 ///
 /// ```
-/// use sluice_core::manifest::{link::LinkTarget, path::ManifestPath};
+/// use sluice_manifest::{link::LinkTarget, path::ManifestPath};
 ///
 /// let target = LinkTarget::parse("../shared/data")?;
 /// assert_eq!(target.as_str(), "../shared/data");
@@ -25,7 +25,7 @@ use crate::Error;
 /// assert!(!target.stays_inside(&ManifestPath::parse("link")?));
 ///
 /// assert!(LinkTarget::parse("/etc/passwd").is_err());
-/// # Ok::<(), sluice_core::Error>(())
+/// # Ok::<(), sluice_manifest::Error>(())
 /// ```
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct LinkTarget(String);
@@ -39,7 +39,7 @@ impl LinkTarget {
     /// # Examples
     ///
     /// ```
-    /// use sluice_core::{Error, manifest::link::LinkTarget};
+    /// use sluice_manifest::{Error, link::LinkTarget};
     ///
     /// assert!(LinkTarget::parse("a/../b").is_ok());
     ///
@@ -61,7 +61,7 @@ impl LinkTarget {
     }
 
     /// [`LinkTarget::parse`] for callers that want the rule number and not a message.
-    pub(super) fn parse_rule(text: &str) -> Result<Self, u8> {
+    pub fn parse_rule(text: &str) -> Result<Self, u8> {
         // Before anything walks the text, so a megabyte of hostile input costs one comparison.
         if text.is_empty() || text.len() > MAX_PATH_BYTES {
             return Err(1);
@@ -87,10 +87,10 @@ impl LinkTarget {
     /// # Examples
     ///
     /// ```
-    /// use sluice_core::manifest::link::LinkTarget;
+    /// use sluice_manifest::link::LinkTarget;
     ///
     /// assert_eq!(LinkTarget::parse("日本/語")?.as_str(), "日本/語");
-    /// # Ok::<(), sluice_core::Error>(())
+    /// # Ok::<(), sluice_manifest::Error>(())
     /// ```
     pub fn as_str(&self) -> &str {
         &self.0
@@ -102,14 +102,14 @@ impl LinkTarget {
     /// # Examples
     ///
     /// ```
-    /// use sluice_core::manifest::{link::LinkTarget, path::ManifestPath};
+    /// use sluice_manifest::{link::LinkTarget, path::ManifestPath};
     ///
     /// let link = ManifestPath::parse("a/b/link")?;
     /// assert!(LinkTarget::parse("../../x")?.stays_inside(&link));
     /// assert!(!LinkTarget::parse("../../../x")?.stays_inside(&link));
     /// // Going down first and back up is fine. The text is all that is looked at.
     /// assert!(LinkTarget::parse("c/../../x")?.stays_inside(&link));
-    /// # Ok::<(), sluice_core::Error>(())
+    /// # Ok::<(), sluice_manifest::Error>(())
     /// ```
     pub fn stays_inside(&self, link: &ManifestPath) -> bool {
         // The folder that holds the link is the path without its last component.
