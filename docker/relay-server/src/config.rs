@@ -1,5 +1,5 @@
 //! `relay.toml`, the same schema the guard checked. Every key and every default is iroh-relay
-//! 1.6.0's, plus the guard's own `[meet]` table. An unknown key is refused here too, so a config
+//! 1.7.0's, plus the guard's own `[meet]` table. An unknown key is refused here too, so a config
 //! the guard passed is one this binary reads the same way.
 
 use std::net::{Ipv6Addr, SocketAddr};
@@ -79,7 +79,7 @@ pub struct Limits {
     pub max_burst_bytes: Option<NonZeroU32>,
 }
 
-/// iroh-relay 1.6.0's `access` values.
+/// iroh-relay 1.7.0's `access` values.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "lowercase", deny_unknown_fields)]
 pub enum AccessConfig {
@@ -264,7 +264,7 @@ impl Config {
 }
 
 /// `relay_urls` as written: every entry must parse, and the list must not be empty, as iroh-relay
-/// 1.6.0 refuses either when it reads the file.
+/// 1.7.0 refuses either when it reads the file.
 fn explicit_urls(urls: Vec<String>) -> Result<RelayUrls, ConfigError> {
     let urls = urls
         .iter()
@@ -274,7 +274,7 @@ fn explicit_urls(urls: Vec<String>) -> Result<RelayUrls, ConfigError> {
 }
 
 impl TlsFile {
-    /// iroh-relay 1.6.0's fallback (`Config::relay_urls` in its main.rs): an `https://` URL for each
+    /// iroh-relay 1.7.0's fallback (`Config::relay_urls` in its main.rs): an `https://` URL for each
     /// plain host name in `tls.hostname`, with the HTTPS port when it is not 443. None when the
     /// relay serves plain HTTP or binds a random port, whose public port is unknown.
     fn relay_urls(&self) -> Option<RelayUrls> {

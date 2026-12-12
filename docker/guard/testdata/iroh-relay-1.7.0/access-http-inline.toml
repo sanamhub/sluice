@@ -1,0 +1,2 @@
+# iroh-relay 1.7.0, src/main.rs:1066-1068, test_access_config.
+access.http = { url = "https://example.com/foo" }

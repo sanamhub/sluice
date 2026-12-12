@@ -1,0 +1,4 @@
+# iroh-relay 1.7.0, src/main.rs:914-918, test_rate_limit_config.
+[limits.client.rx]
+bytes_per_second = 400
+max_burst_bytes = 800

@@ -48,10 +48,10 @@ version = "0.2.3"
 edition = "2024"
 rust-version = "1.91"
 license = "Apache-2.0 OR MIT"
-# The installers dist writes download from this repository's GitHub releases. The homepage points at
-# the same place until the project has a domain.
+# The installers dist writes download from this repository's GitHub releases. The homepage is the
+# website, which cargo also requires to differ from the repository.
 repository = "https://github.com/sanamhub/sluice"
-homepage = "https://github.com/sanamhub/sluice"
+homepage = "https://sluicedrop.com"
 
 [workspace.dependencies]
 anyhow = "1"
@@ -82,11 +82,11 @@ getrandom = "0.4"
 insta = { version = "1", default-features = false }
 # tls-aws-lc-rs and not the default tls-ring: ADR 0018. metrics turns on the socket counters,
 # which are no-ops without it.
-iroh = { version = "1.6", default-features = false, features = ["metrics", "portmapper", "tls-aws-lc-rs"] }
+iroh = { version = "1.7", default-features = false, features = ["metrics", "portmapper", "tls-aws-lc-rs"] }
 # iroh does not re-export RelayQuicConfig, which names the UDP port of address discovery. Same
 # release as iroh, so the probe's own test server and the relay image come from one version. The
 # probe tests add its server feature.
-iroh-relay = { version = "1.6", default-features = false }
+iroh-relay = { version = "1.7", default-features = false }
 # 0.94.0 to 0.103.0 accept unauthenticated push and are yanked. 0.104.1 is the first release whose
 # collector cannot delete a blob a tag still holds, which is what every store here relies on
 # (ADR 0030), and 0.105.0 writes a blob's files before it records that the store holds them, which
@@ -98,17 +98,14 @@ iroh-mdns-address-lookup = "0.6.1"
 # Constant-time comparison of a pairing ticket's 32-byte secret. Already in the tree through
 # ed25519-dalek, so no new version.
 subtle = "2.6"
-# The AEAD and HKDF of a short code's exchange. Already in the tree through iroh-relay's server
-# feature and the browser build's TLS, so the code adds no cipher implementation.
-ring = "0.17"
 # iroh re-exports neither the congestion controllers nor the rustls handshake data.
-noq = { version = "1.4", default-features = false, features = ["rustls"] }
+noq = { version = "1.7", default-features = false, features = ["rustls"] }
 # Only for StreamExt on iroh-blobs' GetProgress stream. The version Cargo.lock already resolves
 # through iroh.
 n0-future = "0.3.2"
 # Earlier releases leak session secrets through Debug. prefer-post-quantum ranks X25519MLKEM768
 # first. Without it the group is offered but X25519 wins, and the handshake silently downgrades.
-rustls = { version = "0.23.46", default-features = false, features = [
+rustls = { version = "0.23.49", default-features = false, features = [
   "std",
   "aws-lc-rs",
   "prefer-post-quantum",
@@ -122,7 +119,7 @@ libc = "0.2.191"
 # tree gets no second copy.
 rustix = { version = "1.1.5", default-features = false, features = ["fs", "process", "std"] }
 # Safe getrusage for the CPU time fields. Unix only; rustix has no getrusage.
-nix = { version = "0.31", default-features = false, features = ["resource"] }
+nix = { version = "0.32", default-features = false, features = ["resource"] }
 # Self-signed certificate for the probe's test server. Already resolved through iroh-relay's
 # server feature.
 rcgen = "0.14"
@@ -138,7 +135,7 @@ globset = "0.4.21"
 prost = "0.14.5"
 # The official Rust SDK of the Model Context Protocol, for `sluice mcp`. Pinned exactly: a release
 # changes the protocol surface the tool list is checked against, so it has to be a decision.
-rmcp = { version = "=3.9.0", default-features = false, features = ["server", "macros", "transport-io"] }
+rmcp = { version = "=3.13.0", default-features = false, features = ["server", "macros", "transport-io"] }
 # The loopback listener of the page `sluice daemon --ui` serves: the HTTP/1 server, and the body types
 # its answers use. hyper is already in the tree through tonic.
 hyper = { version = "1.12", default-features = false, features = ["http1", "server"] }
@@ -192,11 +189,11 @@ url = "2.5.8"
 zeroize = { version = "1", default-features = false, features = ["alloc"] }
 # Pinned exactly: the version has to equal the wasm-bindgen CLI that the wasm-hash workflow installs
 # and `cargo xtask wasm-hash` runs, and a lockfile update must not move it on its own.
-wasm-bindgen = "=0.2.129"
+wasm-bindgen = "=0.2.130"
 # Only xtask uses it, to check which features each wasm-hash build needs. Without its `simd` feature
 # it cannot read SIMD instructions, and the defaults add a component-model parser and serde that
 # xtask never uses.
-wasmparser = { version = "=0.262.0", default-features = false, features = [
+wasmparser = { version = "=0.264.0", default-features = false, features = [
   "std",
   "validate",
   "features",

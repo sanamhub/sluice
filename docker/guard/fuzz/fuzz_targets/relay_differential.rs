@@ -1,8 +1,8 @@
 #![no_main]
 
-//! The same text through the guard and through a loose mirror of how iroh-relay 1.6.0 reads it:
+//! The same text through the guard and through a loose mirror of how iroh-relay 1.7.0 reads it:
 //! no unknown key refused, a missing `access` read as everyone, `enable_relay` true unless written,
-//! and `enable_metrics` true unless written (main.rs:94-159 and 370-389). Whatever the guard lets
+//! and `enable_metrics` true unless written (main.rs:94-159 and 373-392). Whatever the guard lets
 //! start is what iroh-relay would run: closed means iroh-relay's own `access` is an allowlist, an
 //! HTTP check or shared tokens, and open means it is open with a byte limit. The relay half is on
 //! in both. `--behind-proxy` and a `[tls]` table agree. The environment variable is modelled too: a
@@ -18,13 +18,13 @@ use serde::Deserialize;
 use sluice_relay_guard::{Mode, check_config};
 use url::Url;
 
-/// iroh-relay 1.6.0's `Config`, as loose as it is there. Only the fields the assertions read are
+/// iroh-relay 1.7.0's `Config`, as loose as it is there. Only the fields the assertions read are
 /// named, and every other key is ignored, as iroh-relay ignores keys it does not know.
 #[derive(Deserialize)]
 struct Loose {
     #[serde(default = "on")]
     enable_relay: bool,
-    /// `Option` here, where iroh-relay defaults it to true (main.rs:145 and 384-386): the
+    /// `Option` here, where iroh-relay defaults it to true (main.rs:145 and 387-389): the
     /// assertion is that someone wrote it, since the default serves metrics with no login.
     enable_metrics: Option<bool>,
     #[serde(default)]
@@ -43,7 +43,7 @@ struct LooseMeet {
     ttl_seconds: Option<u32>,
 }
 
-/// `struct Limits`, main.rs:510-518, down to the one number open mode needs.
+/// `struct Limits`, main.rs:513-521, down to the one number open mode needs.
 #[derive(Deserialize)]
 struct LooseLimits {
     client: Option<LooseClient>,
@@ -59,7 +59,7 @@ struct LooseRate {
     bytes_per_second: Option<u32>,
 }
 
-/// `struct TlsConfig`, main.rs:399-462, down to the setting that turns HTTPS off.
+/// `struct TlsConfig`, main.rs:402-465, down to the setting that turns HTTPS off.
 #[derive(Deserialize)]
 struct LooseTls {
     #[serde(default)]
@@ -74,7 +74,7 @@ struct LooseHttp {
     url: String,
 }
 
-/// `cfg_defaults::enable_relay`, main.rs:376-378.
+/// `cfg_defaults::enable_relay`, main.rs:379-381.
 fn on() -> bool {
     true
 }

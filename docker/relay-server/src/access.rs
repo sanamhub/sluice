@@ -1,4 +1,4 @@
-//! The access rules `iroh-relay` 1.6.0 has today, with the meeting place sharing the same policy:
+//! The access rules `iroh-relay` 1.7.0 has today, with the meeting place sharing the same policy:
 //! an allowlist, a denylist, shared tokens, an HTTP check, or everyone. The config's strings are
 //! parsed here, so a bad one is refused before a listener starts.
 
@@ -12,7 +12,7 @@ use reqwest::StatusCode;
 
 use crate::config::AccessConfig;
 
-/// The headers iroh-relay 1.6.0 sends to an HTTP access check.
+/// The headers iroh-relay 1.7.0 sends to an HTTP access check.
 const X_IROH_ENDPOINT_ID: &str = "X-Iroh-Endpoint-Id";
 const X_IROH_NODE_ID_DEPRECATED: &str = "X-Iroh-NodeId";
 

@@ -31,16 +31,16 @@ cannot open an endpoint: Missing or incompatible rustls crypto provider configur
 
 The provider is not optional: `iroh`'s own documentation says the crypto provider is the only
 mandatory option on the endpoint builder, and its `Minimal` and `N0` presets set it from whichever
-TLS feature is enabled (`iroh-1.6.0/src/endpoint/presets.rs`). So the count that builds and the count
+TLS feature is enabled (`iroh-1.7.0/src/endpoint/presets.rs`). So the count that builds and the count
 that runs are different counts, and a browser endpoint needs `ring` after all.
 
-**The key exchange is post-quantum.** `ring` has no ML-KEM group, so `crates/sluice-wasm/src/pq.rs`
-adds `X25519MLKEM768` to `ring`'s provider: RustCrypto's `ml-kem` 0.3 supplies ML-KEM-768, `ring`
-supplies X25519, and the shares and secrets are joined in the order rustls joins them for the same
-group. Every endpoint the module opens offers that group and nothing else (ADR 0040), so a tab passes
-the rule of `SPEC.md` section 3 that a native peer applies, and a peer that only knows `X25519` gets
-no handshake. `key_exchange()` reports the group a tab's last handshake agreed on, and `fetch_blob`
-refuses content from a connection that was not the hybrid.
+**The key exchange is post-quantum.** `ring` has no ML-KEM group, and `noq` 1.7 ships one for it:
+`noq_proto::crypto::rustls::X25519MLKEM768`, with RustCrypto's `ml-kem` for ML-KEM-768 and `ring`
+for X25519, in the layout rustls uses for the same group. `crates/sluice-pq` builds the tab's
+provider from it. Every endpoint the module opens offers that group and nothing else (ADR 0040), so
+a tab passes the rule of `SPEC.md` section 3 that a native peer applies, and a peer that only knows
+`X25519` gets no handshake. `key_exchange()` reports the group a tab's last handshake agreed on, and
+`fetch_blob` refuses content from a connection that was not the hybrid.
 
 The proof is `crates/sluice-wasm/tests/interop.rs`: the tab's provider against `aws-lc-rs`, the
 native build's, on loopback. Both ends record the group that completed, and both say
