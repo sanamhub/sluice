@@ -184,6 +184,13 @@ async fn a_receipt_arrives_after_a_one_download_send() {
     assert_eq!(receipt.total_len(), size);
     assert!(receipt.is_of(&root));
     assert!(receipt.utc_ms().abs_diff(now_ms()) < 300_000);
+    // Both sides set HYBRID_RECEIPTS, so the receipt is version 2.
+    assert!(receipt.key_hash().is_some());
+    assert!(
+        fs::read_to_string(&receipt_path)
+            .unwrap()
+            .starts_with("sluicereceipt2")
+    );
 }
 
 /// A sender whose answer is late still delivers it: the hold lasts until the record is written and

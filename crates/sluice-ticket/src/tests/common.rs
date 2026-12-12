@@ -21,6 +21,16 @@ pub(super) fn live_body() -> Body {
     Body::Live {
         stream_id: [0x33; 16],
         sender_key: KEY,
+        key_hash: None,
+    }
+}
+
+/// A Live body of `kind` 3, which names the sender's composite key by its hash.
+pub(super) fn hybrid_live_body() -> Body {
+    Body::Live {
+        stream_id: [0x33; 16],
+        sender_key: KEY,
+        key_hash: Some([0x66; 32]),
     }
 }
 

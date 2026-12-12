@@ -9,9 +9,8 @@ use std::{
     time::Duration,
 };
 
-use ed25519_dalek::SigningKey;
 use iroh_blobs::{api::TempTag, store::fs::FsStore};
-use sluice_live::{SEGMENT_BYTES, Sender};
+use sluice_live::{SEGMENT_BYTES, Sender, hybrid::SigningKey};
 use tokio::io::AsyncReadExt;
 
 use super::LiveLog;
@@ -84,7 +83,7 @@ pub async fn prepare_live_with_rate(
         rate,
     )
     .await?;
-    let ticket = match ticket_of(&provider, stream.sender_key, stream.stream_id, expiry_ms) {
+    let ticket = match ticket_of(&provider, &stream, expiry_ms) {
         Ok(ticket) => ticket,
         Err(e) => {
             // Stopping the provider closes the store and removes the folder with it.
@@ -116,22 +115,25 @@ pub async fn prepare_live_with_rate(
     })
 }
 
-/// One new live stream: its id, the key that signs its segments, the sender that seals them and the
+/// One new live stream: its id, the keys that sign its segments, the sender that seals them and the
 /// log the provider serves.
 struct Stream {
     sender: Sender,
     log: Arc<LiveLog>,
     sender_key: [u8; 32],
+    key_hash: [u8; 32],
     stream_id: [u8; 16],
 }
 
+/// A version 2 stream, signed with the hybrid of the identity's Ed25519 key and the ML-DSA-65 key
+/// derived from the same seed (ADR 0044).
 fn new_stream(home: &Home) -> Result<Stream, Error> {
-    let key = SigningKey::from_bytes(&home.identity()?.secret_seed());
-    let sender_key = key.verifying_key().to_bytes();
+    let key = SigningKey::from_seed(&home.identity()?.secret_seed());
+    let (sender_key, key_hash) = (key.ed25519_key(), key.key_hash());
     let mut stream_id = [0u8; 16];
     getrandom::fill(&mut stream_id)
         .map_err(|e| Error::Storage(format!("cannot name a live stream: {e}")))?;
-    let sender = Sender::new(key, stream_id, SEGMENT_BYTES, now_ms())
+    let sender = Sender::new_hybrid(key, stream_id, SEGMENT_BYTES, now_ms())
         .map_err(|e| Error::Storage(format!("cannot start a live stream: {e}")))?;
     let log = Arc::new(LiveLog::new(
         sender.log_open(),
@@ -141,6 +143,7 @@ fn new_stream(home: &Home) -> Result<Stream, Error> {
         sender,
         log,
         sender_key,
+        key_hash,
         stream_id,
     })
 }
@@ -169,8 +172,7 @@ fn checked_path(path: &Path) -> Result<(String, u64), Error> {
 
 fn ticket_of(
     provider: &Provider,
-    sender_key: [u8; 32],
-    stream_id: [u8; 16],
+    stream: &Stream,
     expiry_ms: Option<u64>,
 ) -> Result<Ticket, Error> {
     let addr = provider.addr();
@@ -184,8 +186,9 @@ fn ticket_of(
         relay_url,
         expiry_ms,
         Body::Live {
-            stream_id,
-            sender_key,
+            stream_id: stream.stream_id,
+            sender_key: stream.sender_key,
+            key_hash: Some(stream.key_hash),
         },
     )
     .map_err(Error::from)

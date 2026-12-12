@@ -36,9 +36,13 @@ pub(super) fn write(ticket: &Ticket) -> Vec<u8> {
         Body::Live {
             stream_id,
             sender_key,
+            key_hash,
         } => {
             put(&mut out, stream_id);
             put(&mut out, sender_key);
+            if let Some(key_hash) = key_hash {
+                put(&mut out, key_hash);
+            }
         }
         Body::Pairing { secret, grant } => {
             put(&mut out, secret);
@@ -60,8 +64,11 @@ fn put<T: Serialize>(out: &mut Vec<u8>, value: &T) {
 fn kind_byte(body: &Body) -> u8 {
     match body {
         Body::Static { .. } => 0,
-        Body::Live { .. } => 1,
+        Body::Live { key_hash: None, .. } => 1,
         Body::Pairing { .. } => 2,
+        Body::Live {
+            key_hash: Some(_), ..
+        } => 3,
     }
 }
 
@@ -76,8 +83,8 @@ pub(super) fn read(bytes: &[u8]) -> Result<Ticket, Error> {
     let mut reader = Reader { rest: bytes };
     let _version: u8 = reader.take()?;
     let kind: u8 = reader.take()?;
-    if kind > 2 {
-        return Err(refuse("kind is not 0, 1 or 2"));
+    if kind > 3 {
+        return Err(refuse("kind is not 0, 1, 2 or 3"));
     }
     let endpoint_id = reader.take()?;
     let addrs = reader.addrs()?;
@@ -85,8 +92,9 @@ pub(super) fn read(bytes: &[u8]) -> Result<Ticket, Error> {
     let expiry: Option<u64> = reader.take()?;
     let body = match kind {
         0 => reader.static_body()?,
-        1 => reader.live_body()?,
-        _ => reader.pairing_body()?,
+        1 => reader.live_body(false)?,
+        2 => reader.pairing_body()?,
+        _ => reader.live_body(true)?,
     };
     if matches!(&body, Body::Pairing { .. }) && expiry.is_none() {
         // Rule 3: the field is required for a Pairing body, so its absence is a decoding rule and
@@ -153,12 +161,15 @@ impl Reader<'_> {
         Ok(Body::Static { root, size, format })
     }
 
-    fn live_body(&mut self) -> Result<Body, Error> {
+    /// A Live body, with the hash of the composite key for `kind` 3.
+    fn live_body(&mut self, hybrid: bool) -> Result<Body, Error> {
         let stream_id = self.take()?;
         let sender_key = self.take()?;
+        let key_hash = if hybrid { Some(self.take()?) } else { None };
         Ok(Body::Live {
             stream_id,
             sender_key,
+            key_hash,
         })
     }
 

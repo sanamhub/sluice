@@ -11,6 +11,7 @@
 //! tail, belong to the transfer layer, which this crate hands the sealed `segment_root` and `len`.
 
 mod error;
+pub mod hybrid;
 mod receiver;
 mod records;
 mod sender;

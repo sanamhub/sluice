@@ -1,9 +1,12 @@
-//! The receipt is a signature over 80 bytes and a label, so every refusal here is one a third
-//! party's decoder must make too.
+//! The receipt is a signature over its signed bytes and a label, so every refusal here is one a
+//! third party's decoder must make too. Version 1 is signed with Ed25519 alone and version 2 with
+//! the hybrid.
 
 use ed25519_dalek::{Signer, SigningKey};
 
-use super::{LEN, PREFIX, Receipt, commitment, refuse};
+use super::{
+    HYBRID_PREFIX, HYBRID_RECORD_LEN, PREFIX, RECORD_LEN as LEN, Receipt, commitment, refuse,
+};
 use crate::ticket::base32;
 
 fn key() -> SigningKey {
@@ -14,7 +17,7 @@ fn receipt() -> Receipt {
     Receipt::sign(&key(), commitment(&[9; 32]), 1024, 1_800_000_000_000)
 }
 
-/// The text form of 144 bytes, for the cases a signer cannot make: a key that must be refused, or a
+/// The text form of the 144 bytes of version 1, for the cases a signer cannot make: a key that must be refused, or a
 /// signature under another label.
 fn crafted(bytes: [u8; LEN]) -> String {
     format!("{PREFIX}{}", base32::encode(&bytes))
@@ -56,7 +59,7 @@ fn the_text_is_read_in_either_case() {
     );
 }
 
-/// The 144 bytes a record carries are the same receipt the text holds, and any other length is
+/// The 144 bytes a version 1 record carries are the same receipt the text holds, and any other length is
 /// refused before the bytes are read as fields.
 #[test]
 fn the_record_bytes_are_the_text_without_the_prefix() {
@@ -170,7 +173,7 @@ fn a_small_order_key_is_refused() {
     assert!(error.to_string().contains("large order"), "{error}");
 }
 
-/// A body that is not 144 bytes is refused with its length and never its bytes, and one so long
+/// A version 1 body that is not 144 bytes is refused with its length and never its bytes, and one so long
 /// that its text is longer than a receipt's is refused before it is decoded.
 #[test]
 fn a_short_or_long_body_is_refused() {
@@ -182,13 +185,13 @@ fn a_short_or_long_body_is_refused() {
         let text = format!("{PREFIX}{}", base32::encode(&short));
         let error = Receipt::decode(&text).unwrap_err();
         assert!(
-            error.to_string().contains("receipt is 144"),
+            error.to_string().contains("receipt of its version is 144"),
             "{length}: {error}"
         );
     }
     let bytes = base32::decode_bytes(&crafted([0; LEN])[PREFIX.len()..]).unwrap();
     let mut long = bytes.to_vec();
-    long.resize(200, 0);
+    long.resize(HYBRID_RECORD_LEN + 100, 0);
     let text = format!("{PREFIX}{}", base32::encode(&long));
     let error = Receipt::decode(&text).unwrap_err();
     assert!(error.to_string().contains("at most"), "{error}");
@@ -201,7 +204,7 @@ fn a_prefix_that_is_not_its_own_is_refused() {
     let text = receipt().encode();
     let error = Receipt::decode(&text.replacen(PREFIX, "sluice1", 1)).unwrap_err();
     assert!(error.to_string().contains("prefix"), "{error}");
-    let error = Receipt::decode(&"a".repeat(300)).unwrap_err();
+    let error = Receipt::decode(&"a".repeat(9000)).unwrap_err();
     assert!(error.to_string().contains("at most"), "{error}");
 }
 
@@ -223,4 +226,82 @@ fn a_character_outside_the_alphabet_is_refused_by_place() {
 fn a_refusal_never_quotes_the_receipt() {
     let error = refuse("is not a receipt");
     assert!(error.to_string().starts_with("policy denied: receipt "));
+}
+
+fn hybrid_key() -> sluice_live::hybrid::SigningKey {
+    sluice_live::hybrid::SigningKey::from_seed(&[7; 32])
+}
+
+fn hybrid_receipt() -> Receipt {
+    Receipt::sign_hybrid(&hybrid_key(), commitment(&[9; 32]), 1024, 1_800_000_000_000)
+}
+
+/// Version 2 is 5,405 bytes behind its own prefix: the ML-DSA-65 key among the signed bytes, then
+/// both halves of the signature. The Ed25519 half is the identity's own key.
+#[test]
+fn a_hybrid_receipt_round_trips_with_its_fields() {
+    assert_eq!(
+        receipt().key_hash(),
+        None,
+        "version 1 names no composite key"
+    );
+    let receipt = hybrid_receipt();
+    let text = receipt.encode();
+    assert!(text.starts_with(HYBRID_PREFIX));
+    assert_eq!(text.len(), HYBRID_PREFIX.len() + 8648);
+    let read = Receipt::decode(&text).unwrap();
+    assert_eq!(read, receipt);
+    assert!(read.is_of(&[9; 32]));
+    assert_eq!(read.total_len(), 1024);
+    assert_eq!(read.sender_key(), key().verifying_key().as_bytes());
+    assert_eq!(read.utc_ms(), 1_800_000_000_000);
+    assert_eq!(read.key_hash(), Some(hybrid_key().key_hash()));
+    read.verify().unwrap();
+    assert_eq!(receipt.to_bytes().len(), HYBRID_RECORD_LEN);
+    assert_eq!(Receipt::from_bytes(&receipt.to_bytes()).unwrap(), receipt);
+}
+
+/// The prefix says the version, so the bytes of one version behind the other's prefix are refused.
+#[test]
+fn a_prefix_and_a_length_of_two_versions_are_refused() {
+    let v2 = hybrid_receipt().encode();
+    let error = Receipt::decode(&v2.replacen(HYBRID_PREFIX, PREFIX, 1)).unwrap_err();
+    assert!(
+        error.to_string().contains("of its version is 144"),
+        "{error}"
+    );
+    let v1 = receipt().encode();
+    let error = Receipt::decode(&v1.replacen(PREFIX, HYBRID_PREFIX, 1)).unwrap_err();
+    assert!(
+        error.to_string().contains("of its version is 5405"),
+        "{error}"
+    );
+}
+
+/// Both halves have to verify: a changed byte of either one, or of the ML-DSA-65 key, is refused.
+#[test]
+fn each_half_of_a_hybrid_receipt_is_checked() {
+    let bytes = hybrid_receipt().to_bytes();
+    // A byte of the ML-DSA-65 key, of the ML-DSA-65 half, and of the Ed25519 half.
+    for at in [100, 2100, HYBRID_RECORD_LEN - 10] {
+        let mut changed = bytes.clone();
+        changed[at] ^= 1;
+        let error = Receipt::from_bytes(&changed).unwrap().verify().unwrap_err();
+        assert!(
+            error.to_string().contains("does not verify"),
+            "{at}: {error}"
+        );
+    }
+}
+
+/// A version 1 signature of the same fields is not the Ed25519 half of version 2: the halves sign
+/// RFC 10073's composite message under `sluice/receipt/2`.
+#[test]
+fn a_version_1_signature_is_not_the_ed25519_half() {
+    let mut bytes = hybrid_receipt().to_bytes();
+    let v1 = receipt().to_bytes();
+    let end = bytes.len();
+    bytes[end - 64..].copy_from_slice(&v1[80..]);
+    let error = Receipt::from_bytes(&bytes).unwrap().verify().unwrap_err();
+    assert!(error.to_string().contains("does not verify"), "{error}");
 }

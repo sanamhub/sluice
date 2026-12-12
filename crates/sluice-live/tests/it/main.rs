@@ -4,6 +4,7 @@ mod common;
 
 mod close_rules;
 mod frame_rules;
+mod hybrid;
 mod key;
 mod open_rules;
 mod props;

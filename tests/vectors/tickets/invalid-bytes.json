@@ -31,6 +31,8 @@
     { "ticket": "sluice10401248h248h248h248h248h248h248h248h248h248h248h248h2480000r001248h248h248h248h248h248h248h248h248h248h248h248h24ap0400", "valid": false, "reason": "an expiry of 0 in two bytes" },
     { "ticket": "sluice10401248h248h248h248h248h248h248h248h248h248h248h248h2480000r300048h248h248h248h248h248h248h248h248h248h248h248h248har0g0", "valid": false, "reason": "an expiry of 1 in three bytes" },
     { "ticket": "sluice10401248h248h248h248h248h248h248h248h248h248h248h248h2480000zzzzzzzzzzzzzzzzqy8h248h248h248h248h248h248h248h248h248h248h248h248h2ng100", "valid": false, "reason": "an expiry varint of 11 bytes" },
-    { "ticket": "sluice10401248h248h248h248h248h248h248h248h248h248h248h248h2480000248h248h248h248h248h248h248h248h248h248h248h248h248ncg8000", "valid": false, "reason": "a size of 300 in three bytes" }
+    { "ticket": "sluice10401248h248h248h248h248h248h248h248h248h248h248h248h2480000248h248h248h248h248h248h248h248h248h248h248h248h248ncg8000", "valid": false, "reason": "a size of 300 in three bytes" },
+    {"ticket": "sluice1041h248h248h248h248h248h248h248h248h248h248h248h248h248000036csk6csk6csk6csk6csk6csk6nananananananananananananananananananananananananan", "valid": false, "reason": "kind 3 with the key_hash missing, which a kind 1 body would end at"},
+    {"ticket": "sluice10421248h248h248h248h248h248h248h248h248h248h248h248h248000036csk6csk6csk6csk6csk6csk6nananananananananananananananananananananananananancsk6csk6csk6csk6csk6csk6csk6csk6csk6csk6csk6csk6csk0", "valid": false, "reason": "kind 4 is unknown"}
   ]
 }

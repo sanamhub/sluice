@@ -156,6 +156,7 @@ fn live_text() -> String {
     let body = Body::Live {
         stream_id: [0; 16],
         sender_key: [0x11; 32],
+        key_hash: None,
     };
     Ticket::new([0x11; 32], vec![], None, None, body)
         .expect("a ticket")

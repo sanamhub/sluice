@@ -41,6 +41,8 @@ pub fn open_with(segment_bytes: u32) -> LogOpen {
         sender_key: public(),
         segment_bytes,
         started: 1_800_000_000_000,
+        pq_key: None,
+        pq_sig: None,
         sig: [0; 64],
     };
     open.sig = sign(OPEN, &STREAM, &open.encode()[..60]);
@@ -54,6 +56,7 @@ pub fn open() -> LogOpen {
 pub fn frame(entry: LogEntry) -> Frame {
     Frame {
         entry,
+        pq_sig: None,
         sig: sign(ENTRY, &STREAM, &entry.encode()),
     }
 }
@@ -87,6 +90,7 @@ pub fn close(total_len: u64, last_entry_hash: [u8; 32]) -> LogClose {
         total_len,
         closed: 1_800_000_000_001,
         last_entry_hash,
+        pq_sig: None,
         sig: [0; 64],
     };
     close.sig = sign(CLOSE, &STREAM, &close.encode()[..80]);

@@ -99,12 +99,17 @@ pub enum Body {
         /// How the bytes are laid out.
         format: Format,
     },
-    /// A growing file, `kind` 1.
+    /// A growing file: `kind` 1 for a log signed with Ed25519 alone, `kind` 3 for one signed with
+    /// the hybrid Ed25519 and ML-DSA-65 signature (`SPEC.md` section 6).
     Live {
         /// The id of the stream, 16 bytes.
         stream_id: [u8; 16],
-        /// The Ed25519 key that signs the stream.
+        /// The Ed25519 key that signs the stream, or its Ed25519 half.
         sender_key: [u8; 32],
+        /// For `kind` 3, the BLAKE3 hash of the sender's composite key, the ML-DSA-65 key and
+        /// then `sender_key`. It is what ties the ML-DSA-65 key the stream opens with to the
+        /// ticket, so a forger of Ed25519 alone cannot sign a stream this ticket accepts.
+        key_hash: Option<[u8; 32]>,
     },
     /// An invitation to pair a device with a daemon, `kind` 2. `SPEC.md` section 4.
     Pairing {
@@ -177,7 +182,7 @@ impl Ticket {
     /// ```
     /// use sluice_ticket::{Body, Ticket};
     ///
-    /// let live = Body::Live { stream_id: [3; 16], sender_key: [3; 32] };
+    /// let live = Body::Live { stream_id: [3; 16], sender_key: [3; 32], key_hash: None };
     /// let with = |relay: Option<&str>| {
     ///     Ticket::new([1; 32], vec![], relay.map(String::from), None, live.clone())
     /// };
@@ -230,12 +235,18 @@ impl Ticket {
     /// ```
     /// use sluice_ticket::{Body, Ticket};
     ///
-    /// let body = Body::Live { stream_id: [0; 16], sender_key: [1; 32] };
+    /// let body = Body::Live { stream_id: [0; 16], sender_key: [1; 32], key_hash: None };
     /// let ticket = Ticket::new([1; 32], vec![], None, None, body)?;
     /// // 85 bytes: version, kind, the key, an empty address list, two absent options and the
     /// // 48 bytes of the body. That is 136 characters of base32.
     /// assert_eq!(ticket.encode().len(), "sluice1".len() + 136);
     /// assert!(ticket.encode().starts_with("sluice1040"));
+    ///
+    /// // A hybrid stream's ticket names its composite key by a hash, 32 bytes more.
+    /// let body = Body::Live { stream_id: [0; 16], sender_key: [1; 32], key_hash: Some([2; 32]) };
+    /// let ticket = Ticket::new([1; 32], vec![], None, None, body)?;
+    /// assert_eq!(ticket.encode().len(), "sluice1".len() + 188);
+    /// assert!(ticket.encode().starts_with("sluice1041"));
     /// # Ok::<(), sluice_ticket::Error>(())
     /// ```
     pub fn encode(&self) -> String {
@@ -287,7 +298,7 @@ impl Ticket {
     /// ```
     /// use sluice_ticket::{Body, Ticket};
     ///
-    /// let body = Body::Live { stream_id: [0; 16], sender_key: [1; 32] };
+    /// let body = Body::Live { stream_id: [0; 16], sender_key: [1; 32], key_hash: None };
     /// let ticket = Ticket::new([1; 32], vec![], None, Some(1000), body)?;
     /// assert!(!ticket.is_expired(999));
     /// assert!(ticket.is_expired(1000));

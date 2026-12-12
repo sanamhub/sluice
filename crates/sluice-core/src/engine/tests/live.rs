@@ -29,6 +29,13 @@ async fn a_file_that_grows_is_followed_until_its_close() {
     )
     .await
     .unwrap();
+    // A new stream is version 2: its ticket names the identity's composite key by its hash.
+    let key = sluice_live::hybrid::SigningKey::from_seed(&home.identity().unwrap().secret_seed());
+    assert!(matches!(
+        outgoing.ticket.body(),
+        Body::Live { sender_key, key_hash: Some(hash), .. }
+            if *sender_key == key.ed25519_key() && *hash == key.key_hash()
+    ));
     let text = outgoing.ticket.encode();
     let (tx, _rx) = tokio::sync::mpsc::unbounded_channel();
     let serving = tokio::spawn(async move { outgoing.serve(Keep::One, &tx).await });
@@ -102,6 +109,7 @@ async fn fixture(dir: &TempDir, home: &Home) -> Fixture {
         Body::Live {
             stream_id,
             sender_key,
+            key_hash: None,
         },
     )
     .unwrap();
