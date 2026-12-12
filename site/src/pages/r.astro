@@ -5,6 +5,7 @@
 // the app, the command, and the download; without script the page says how to do it by hand.
 import { RELEASES } from "../data/links";
 import Base from "../layouts/Base.astro";
+import ReceiveApp from "../components/send/ReceiveApp.svelte";
 ---
 
 <Base
@@ -40,6 +41,8 @@ import Base from "../layouts/Base.astro";
                 <span class="visually-hidden" role="status"></span>
             </div>
 
+            <ReceiveApp client:only="svelte" />
+
             <noscript>
                 <p>
                     Install Sluice from <a href={RELEASES}>its releases</a>, then paste everything
@@ -52,6 +55,9 @@ import Base from "../layouts/Base.astro";
 
 <script>
     import { copyButton } from "../scripts/copy";
+    import { register } from "../scripts/offline";
+
+    register();
 
     const ticket = decodeURIComponent(location.hash.slice(1)).trim();
     const valid = /^sluice1[0-9a-z]{20,}$/i.test(ticket);

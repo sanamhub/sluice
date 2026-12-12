@@ -121,11 +121,13 @@ bulk path (ADR 0016). If neither reaches the 10 GbE target, the target is revise
 - [x] A share link opens the website with the ticket in its fragment and offers the app.
 - [x] Sending from a tab: the browser build sends a file or a folder over a relay, with the native
       manifest and packs, and a native receive takes its ticket (ADR 0040).
-- [ ] The website's send screens.
+- [x] The website's send screens: `/send/` makes a link and a QR code, and `/r` receives into a
+      folder, the browser's private storage or memory, with the file list confirmed first.
 - [ ] The website's relay: the relay image in `open` mode with a per-visitor rate and size cap, on a
       host the project runs (ADR 0040). The image and its `[visitor]` limits per IP are built, with
       the deploy steps in `docker/relay/README.md`. Needs a host from the owner.
-- [ ] The PWA, for phones until a mobile app exists.
+- [x] The PWA, for phones until a mobile app exists: an installable manifest, a service worker that
+      keeps the pages and the module offline, and a share target that opens `/send/` with the files.
 - [x] The daemon's page meets WCAG 2.2 AA, with a test for what its text can show (ADR 0036).
 - [ ] The app and the website checked with a screen reader on each platform.
 

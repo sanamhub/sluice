@@ -117,6 +117,8 @@ const columns = [
         <meta name="description" content={description} />
         {noindex ? <meta name="robots" content="noindex" /> : <link rel="canonical" href={canonical} />}
         <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+        <link rel="manifest" href="/manifest.webmanifest" />
+        <link rel="apple-touch-icon" href="/icons/icon-192.png" />
         <Fonts />
         {
             !noindex && (
@@ -146,6 +148,7 @@ const columns = [
                     <span>Sluice</span>
                 </a>
                 <nav class="top-nav" aria-label="Main">
+                    <a href="/send/">Send</a>
                     <a href="/#app">App</a>
                     <a href="/#features">Features</a>
                     <a href="/developers/">Developers</a>
@@ -194,7 +197,7 @@ const columns = [
                         Files go straight from one computer to another, checked block by block. Free
                         and open source under <a href={LICENSES}>Apache-2.0 or MIT</a>.
                     </p>
-                    <p class="muted">No analytics, no cookies, and no request to another origin.</p>
+                    <p class="muted">No analytics and no cookies. A page talks to a relay only when you send or receive.</p>
                 </div>
                 {
                     columns.map((column) => (

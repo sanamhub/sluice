@@ -6,6 +6,7 @@ mod conformance;
 mod fuzz_seeds;
 mod man;
 mod package;
+mod site_wasm;
 mod ticket;
 mod tree;
 mod unicode_ignorable;
@@ -27,6 +28,13 @@ struct Cli {
 enum Command {
     /// Build both `sluice-wasm-hash` variants and write the assets the browser page loads
     WasmHash,
+    /// Build `sluice-wasm` into `site/public/wasm/`, or with `--check` fail if the committed module
+    /// was built from other sources than the ones in the tree
+    SiteWasm {
+        /// Compare the committed module's stamp with the tree instead of building
+        #[arg(long)]
+        check: bool,
+    },
     /// Run every test vector under `tests/vectors/` against this implementation
     Conformance,
     /// Build `sluice` in release and fail if a median start takes over 30 ms
@@ -73,6 +81,7 @@ enum Command {
 fn main() -> anyhow::Result<()> {
     match Cli::parse().command {
         Command::WasmHash => wasm_hash::run(),
+        Command::SiteWasm { check } => site_wasm::run(check),
         Command::Conformance => conformance::run(),
         Command::ColdStart => cold_start::run(),
         Command::FuzzSeeds { target, dir } => fuzz_seeds::run(target, &dir),
