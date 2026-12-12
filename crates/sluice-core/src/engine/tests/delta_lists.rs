@@ -165,7 +165,9 @@ async fn a_third_build_is_refused_while_two_hold_the_permits() {
     // Until stopped: the sender must not end on its grace period while the test waits on builds.
     let serving =
         tokio::spawn(async move { outgoing.serve(Keep::UntilStopped, &no_events()).await });
-    delta.delay_builds(Duration::from_secs(8));
+    // Long enough that neither held build ends before the receive below asks, on any runner. The
+    // wait stops as soon as its requester's connection closes, so the test does not sit it out.
+    delta.delay_builds(Duration::from_secs(120));
     let ticket = Ticket::decode(&text).unwrap();
     let asker = Receiver::open(RelayModeChoice::Disabled, super::Congestion::Cubic)
         .await
