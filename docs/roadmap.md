@@ -113,7 +113,8 @@ bulk path (ADR 0016). If neither reaches the 10 GbE target, the target is revise
 - [x] Installers with no bought certificate: a `.dmg` signed ad hoc with the "Open Anyway" steps on
       the download page, an AppImage and a `.deb`, and an unsigned Windows installer.
 - [ ] Store listings: Flathub, winget and the Microsoft Store, which signs the Windows package.
-      Manifests are prepared; the owner submits them.
+      The manifests are prepared in `packaging/app/` and filled by each app release; the owner submits
+      them (`packaging/README.md`).
 - [x] Receiving in a tab: the browser build reads a ticket and receives over a relay, with the same
       post-quantum key exchange as the native build (ADR 0040).
 - [x] A share link opens the website with the ticket in its fragment and offers the app.
