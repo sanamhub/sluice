@@ -14,7 +14,7 @@ use crate::{Error, ErrorKind};
 /// One command, with ids that may name no job. The save tests build queues from these too.
 #[derive(Clone, Debug)]
 pub(super) enum Op {
-    Add(Priority, Work),
+    Add(Priority, Box<Work>),
     Pause(u64),
     Resume(u64),
     Cancel(u64),
@@ -84,7 +84,7 @@ fn work() -> impl Strategy<Value = Work> {
 pub(super) fn op() -> impl Strategy<Value = Op> {
     let id = 0u64..40;
     prop_oneof![
-        6 => (priority(), work()).prop_map(|(p, w)| Op::Add(p, w)),
+        6 => (priority(), work()).prop_map(|(p, w)| Op::Add(p, Box::new(w))),
         2 => id.clone().prop_map(Op::Pause),
         2 => id.clone().prop_map(Op::Resume),
         1 => id.clone().prop_map(Op::Cancel),
@@ -100,7 +100,7 @@ pub(super) fn op() -> impl Strategy<Value = Op> {
 /// Applies `op` to the queue at `now`, the clock before the command.
 fn apply(queue: &mut Queue, now: u64, op: &Op) -> Result<Vec<Action>, Error> {
     match *op {
-        Op::Add(priority, ref work) => queue.add(work.clone(), priority).map(|(_, a)| a),
+        Op::Add(priority, ref work) => queue.add((**work).clone(), priority).map(|(_, a)| a),
         Op::Pause(id) => queue.pause(JobId(id)),
         Op::Resume(id) => queue.resume(JobId(id)),
         Op::Cancel(id) => queue.cancel(JobId(id)),

@@ -36,6 +36,8 @@ struct Fields {
     format: Option<String>,
     stream_id: Option<String>,
     sender_key: Option<String>,
+    /// The hash of the sender's composite key, which makes a Live ticket `kind` 3.
+    key_hash: Option<String>,
     secret: Option<String>,
     grant: Option<String>,
 }
@@ -98,6 +100,7 @@ fn expected(f: &Fields) -> Result<Ticket, String> {
         "live" => Body::Live {
             stream_id: hex(f.stream_id.as_deref().ok_or("no stream_id")?)?,
             sender_key: hex(f.sender_key.as_deref().ok_or("no sender_key")?)?,
+            key_hash: f.key_hash.as_deref().map(hex).transpose()?,
         },
         "pairing" => Body::Pairing {
             secret: hex(f.secret.as_deref().ok_or("no secret")?)?,

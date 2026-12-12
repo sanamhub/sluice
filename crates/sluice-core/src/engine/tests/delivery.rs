@@ -156,6 +156,7 @@ async fn a_live_ticket_is_refused_before_any_byte() {
         Body::Live {
             stream_id: [1; 16],
             sender_key: *iroh::SecretKey::generate().public().as_bytes(),
+            key_hash: None,
         },
     )
     .unwrap()

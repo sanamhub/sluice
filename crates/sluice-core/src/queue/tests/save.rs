@@ -131,6 +131,7 @@ pub(super) fn live_body() -> Body {
     Body::Live {
         stream_id: [9; 16],
         sender_key: [0x55; 32],
+        key_hash: None,
     }
 }
 

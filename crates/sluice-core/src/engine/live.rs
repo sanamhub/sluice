@@ -25,8 +25,8 @@ use tokio::{
 use super::hello;
 use crate::Error;
 
-/// The longest record either side may write: the 144 bytes of a `LogClose`.
-const MAX_RECORD: usize = 144;
+/// The longest record either side may write: the 5,385 bytes of a version 2 `LogOpen`.
+const MAX_RECORD: usize = LogOpen::HYBRID_LEN;
 
 /// One live stream as the provider serves it: the signed opening record, every frame sealed so
 /// far, the close once the file stops growing, and the roots the static policy answers for.
@@ -101,8 +101,9 @@ impl LiveLog {
     /// Adds a sealed frame and allows its segment root. The frame is pushed before the root, so a
     /// receiver that sees the frame can always fetch the bytes it names.
     pub(super) fn push(&self, frame: Frame) {
+        let root = Hash::from(frame.entry.segment_root);
         lock(&self.frames).push(frame);
-        lock(&self.allowed).insert(Hash::from(frame.entry.segment_root));
+        lock(&self.allowed).insert(root);
         let _ = self.signals.send(());
     }
 
@@ -174,7 +175,7 @@ impl LiveLog {
                 let frames = lock(&self.frames);
                 let new_frames = frames[sent..].to_vec();
                 sent = frames.len();
-                (new_frames, *lock(&self.close))
+                (new_frames, lock(&self.close).clone())
             };
             for frame in new_frames {
                 write_record(send, &frame.encode()).await?;
@@ -215,8 +216,8 @@ async fn write_record(send: &mut SendStream, record: &[u8]) -> Result<(), Error>
         .map_err(|e| Error::Network(format!("the live stream stopped: {}", crate::plain(&e))))
 }
 
-/// Reads one record. The length is a varint and no record is longer than a `LogClose`, so a
-/// provider cannot make the receiver set aside more than 144 bytes for one.
+/// Reads one record. The length is a varint and no record is longer than a version 2 `LogOpen`, so a
+/// provider cannot make the receiver set aside more than 5,385 bytes for one.
 pub(super) async fn read_record(recv: &mut RecvStream) -> Result<Vec<u8>, Error> {
     let len = hello::read_stream_varint(recv).await.map_err(stream)?;
     let len = usize::try_from(len).map_err(|_| {

@@ -5,6 +5,8 @@ use std::time::Duration;
 
 use super::receipts::{BODY, with_receipt};
 use super::*;
+use sluice_live::hybrid::SigningKey;
+
 use crate::receipt::Receipt;
 
 /// A record that breaks one receiver rule is absent, and the transfer that carried it finished:
@@ -14,7 +16,21 @@ async fn a_record_that_breaks_a_rule_is_absent_and_the_transfer_finishes() {
     let now = now_ms();
     type Build = Box<dyn Fn([u8; 32], u64, [u8; 32]) -> Vec<u8>>;
     let cases: Vec<(&str, Build)> = vec![
-        // Rule 1: the record's length is not 144.
+        // Rule 1: a sender that set HYBRID_RECEIPTS owes version 2, so the 144 bytes of a
+        // version 1 receipt are absent, however well signed: the ML-DSA-65 half cannot be stripped.
+        (
+            "version 1",
+            Box::new(move |root, size, key| {
+                let old = Receipt::sign(
+                    SigningKey::from_seed(&key).ed25519(),
+                    crate::receipt::commitment(&root),
+                    size,
+                    now,
+                );
+                record(&old)
+            }),
+        ),
+        // Rule 1: the record's length is not one a receipt has.
         (
             "length",
             Box::new(move |_root, _size, _key| {
@@ -27,8 +43,8 @@ async fn a_record_that_breaks_a_rule_is_absent_and_the_transfer_finishes() {
         (
             "sender_key",
             Box::new(move |root, size, _key| {
-                let other = Receipt::sign(
-                    &ed25519_dalek::SigningKey::from_bytes(&[8; 32]),
+                let other = Receipt::sign_hybrid(
+                    &SigningKey::from_seed(&[8; 32]),
                     crate::receipt::commitment(&root),
                     size,
                     now,
@@ -40,8 +56,8 @@ async fn a_record_that_breaks_a_rule_is_absent_and_the_transfer_finishes() {
         (
             "root",
             Box::new(move |_root, size, key| {
-                let other = Receipt::sign(
-                    &ed25519_dalek::SigningKey::from_bytes(&key),
+                let other = Receipt::sign_hybrid(
+                    &SigningKey::from_seed(&key),
                     crate::receipt::commitment(&[10; 32]),
                     size,
                     now,
@@ -49,15 +65,16 @@ async fn a_record_that_breaks_a_rule_is_absent_and_the_transfer_finishes() {
                 record(&other)
             }),
         ),
-        // Rule 4: the time is outside the clock window.
+        // Rule 4: the time is outside the clock window, by twice the window, so the time the
+        // transfer takes cannot bring it back inside.
         (
             "time",
             Box::new(move |root, size, key| {
-                let late = Receipt::sign(
-                    &ed25519_dalek::SigningKey::from_bytes(&key),
+                let late = Receipt::sign_hybrid(
+                    &SigningKey::from_seed(&key),
                     crate::receipt::commitment(&root),
                     size,
-                    now + 300_001,
+                    now + 600_000,
                 );
                 record(&late)
             }),
@@ -66,8 +83,8 @@ async fn a_record_that_breaks_a_rule_is_absent_and_the_transfer_finishes() {
         (
             "signature",
             Box::new(move |root, size, key| {
-                let good = Receipt::sign(
-                    &ed25519_dalek::SigningKey::from_bytes(&key),
+                let good = Receipt::sign_hybrid(
+                    &SigningKey::from_seed(&key),
                     crate::receipt::commitment(&root),
                     size,
                     now,
@@ -82,6 +99,12 @@ async fn a_record_that_breaks_a_rule_is_absent_and_the_transfer_finishes() {
     for (name, build) in cases {
         let dir = tempfile::tempdir().unwrap();
         let (outgoing, text) = prepared(&dir, BODY).await;
+        // The sender's own identity seed, so a case breaks its one rule and no other.
+        let seed = Home::open(&dir.path().join("home"))
+            .unwrap()
+            .identity()
+            .unwrap()
+            .secret_seed();
         let ticket = Ticket::decode(&text).unwrap();
         let Body::Static { root, size, .. } = ticket.body() else {
             panic!("a file ticket is static");
@@ -89,7 +112,7 @@ async fn a_record_that_breaks_a_rule_is_absent_and_the_transfer_finishes() {
         outgoing
             .provider
             .receipts()
-            .force_record(build(*root, *size, *ticket.endpoint_id()));
+            .force_record(build(*root, *size, seed));
         let serve = tokio::spawn(async move { outgoing.serve(Keep::One, &no_events()).await });
         let out = dir.path().join("received");
         let receipt_path = dir.path().join("receipt.txt");
@@ -109,7 +132,8 @@ async fn a_record_that_breaks_a_rule_is_absent_and_the_transfer_finishes() {
 }
 
 fn record(receipt: &Receipt) -> Vec<u8> {
-    let mut bytes = crate::engine::hello::varint_bytes(144);
-    bytes.extend_from_slice(&receipt.to_bytes());
+    let body = receipt.to_bytes();
+    let mut bytes = crate::engine::hello::varint_bytes(body.len() as u64);
+    bytes.extend_from_slice(&body);
     bytes
 }

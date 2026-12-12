@@ -32,10 +32,13 @@ fn body() -> impl Strategy<Value = Body> {
                 },
             }
         }),
-        (any::<[u8; 16]>(), key()).prop_map(|(stream_id, sender_key)| Body::Live {
-            stream_id,
-            sender_key
-        }),
+        (any::<[u8; 16]>(), key(), any::<Option<[u8; 32]>>()).prop_map(
+            |(stream_id, sender_key, key_hash)| Body::Live {
+                stream_id,
+                sender_key,
+                key_hash,
+            }
+        ),
     ]
 }
 

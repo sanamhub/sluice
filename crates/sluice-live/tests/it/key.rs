@@ -63,7 +63,7 @@ fn every_case_of_every_live_vector_file_carries_that_public_key() {
         }
         files += 1;
     }
-    assert_eq!(files, 6, "the live vector files");
+    assert_eq!(files, 7, "the live vector files");
     assert_eq!(others, OTHER_KEYS.len(), "every named exception is a case");
     assert!(cases > others, "{cases} cases");
 }

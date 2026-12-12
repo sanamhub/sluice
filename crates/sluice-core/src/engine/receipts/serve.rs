@@ -22,12 +22,14 @@ const REQUEST_WAIT: Duration = Duration::from_secs(10);
 /// Answers one request on a `sluice/1` stream, after both greetings, and finishes the stream. A
 /// request that is not 32 bytes or arrives too late writes nothing, and so does a refused one. The
 /// answer is counted once the asker has it, or has closed the connection, and never later than
-/// [`HOLD`] after it was written.
+/// [`HOLD`] after it was written. The answer is version 2 when `hybrid`, which is when both
+/// greetings set `HYBRID_RECEIPTS`.
 pub(in crate::engine) async fn serve_request(
     receipts: &Receipts,
     conn: &iroh::endpoint::Connection,
     recv: &mut RecvStream,
     mut send: SendStream,
+    hybrid: bool,
 ) -> std::io::Result<()> {
     // Open from the greeting, so a request still being read keeps the hold open, for at most the
     // request window.
@@ -36,7 +38,7 @@ pub(in crate::engine) async fn serve_request(
     let Ok(Ok(root)) = timeout(REQUEST_WAIT, read_request(recv)).await else {
         return send.finish().map_err(std::io::Error::other);
     };
-    let Some(receipt) = receipts.answer(peer, root, now_ms()) else {
+    let Some(receipt) = receipts.answer(peer, root, now_ms(), hybrid) else {
         return send.finish().map_err(std::io::Error::other);
     };
     let written = write_answer(receipts, &receipt, &mut send).await;
@@ -71,8 +73,9 @@ async fn write_answer(
     }
     #[cfg(not(test))]
     let _ = receipts;
-    let mut record = varint_bytes(crate::receipt::RECORD_LEN as u64);
-    record.extend_from_slice(&receipt.to_bytes());
+    let bytes = receipt.to_bytes();
+    let mut record = varint_bytes(bytes.len() as u64);
+    record.extend_from_slice(&bytes);
     send.write_all(&record).await?;
     send.flush().await?;
     Ok(true)

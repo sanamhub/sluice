@@ -46,13 +46,40 @@ pub async fn receive_live(
     finish(opened, outcome, options, events, started).await
 }
 
-/// The stream id and sender key a live ticket names.
-fn live_ids(ticket: &Ticket) -> Result<([u8; 16], [u8; 32]), Error> {
+/// What a live ticket names the stream by: its id, the sender's Ed25519 key and, for a version 2
+/// stream, the hash of the sender's composite key.
+#[derive(Clone, Copy)]
+struct LiveIds {
+    stream_id: [u8; 16],
+    sender_key: [u8; 32],
+    key_hash: Option<[u8; 32]>,
+}
+
+impl LiveIds {
+    /// The log of the version the ticket names, from the opening record. A version 2 ticket reads
+    /// only a version 2 stream, so a provider cannot strip the ML-DSA-65 half.
+    fn receiver(&self, open: &[u8]) -> Result<LogReceiver, sluice_live::Error> {
+        match self.key_hash {
+            None => LogReceiver::new(self.stream_id, self.sender_key, open),
+            Some(key_hash) => {
+                LogReceiver::new_hybrid(self.stream_id, self.sender_key, key_hash, open)
+            }
+        }
+    }
+}
+
+/// The stream a live ticket names.
+fn live_ids(ticket: &Ticket) -> Result<LiveIds, Error> {
     match ticket.body() {
         Body::Live {
             stream_id,
             sender_key,
-        } => Ok((*stream_id, *sender_key)),
+            key_hash,
+        } => Ok(LiveIds {
+            stream_id: *stream_id,
+            sender_key: *sender_key,
+            key_hash: *key_hash,
+        }),
         Body::Static { .. } => Err(Error::Policy("this ticket is not live".to_string())),
         Body::Pairing { .. } => Err(Error::Policy("this ticket is not live".to_string())),
     }
@@ -168,7 +195,7 @@ fn check_target(target: &Path, force: bool) -> Result<(), Error> {
 async fn open_stream(
     opened: &Opened,
     ticket: &Ticket,
-    stream: ([u8; 16], [u8; 32]),
+    stream: LiveIds,
     events: &UnboundedSender<Event>,
 ) -> Result<(iroh::endpoint::RecvStream, LogReceiver), Error> {
     let conn = opened.receiver.connect(ticket, events.clone()).await?;
@@ -181,7 +208,7 @@ async fn open_stream(
         ));
     }
     let open = read_record(&mut recv).await?;
-    let log = LogReceiver::new(stream.0, stream.1, &open).map_err(|e| {
+    let log = stream.receiver(&open).map_err(|e| {
         Error::Verify(format!(
             "the live stream did not open: {}",
             crate::plain(&e)
@@ -193,7 +220,7 @@ async fn open_stream(
 async fn exchange(
     opened: &Opened,
     ticket: &Ticket,
-    stream: ([u8; 16], [u8; 32]),
+    stream: LiveIds,
     options: &ReceiveOptions,
     events: &UnboundedSender<Event>,
 ) -> Result<u64, Error> {

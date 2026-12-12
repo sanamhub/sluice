@@ -100,6 +100,7 @@ fn a_ticket_that_names_a_bad_key_is_refused_by_new_and_by_decode() {
             let body = Body::Live {
                 stream_id: [0x33; 16],
                 sender_key,
+                key_hash: None,
             };
             let built = Ticket::new(endpoint_id, vec![], None, None, body);
             let err = built.expect_err("Ticket::new refuses it").to_string();
