@@ -50,6 +50,9 @@ fn each_example_is_closed_open_or_refused_for_its_ids() {
             true => text.clone(),
             false => format!("{text}\n[limits.client.rx]\nbytes_per_second = 1\n"),
         };
+        let rated = format!(
+            "{rated}\n[visitor]\nconnections_per_ip = 1\nbytes_per_ip = 1048576\nwindow_seconds = 60\n"
+        );
         let open = check_config(&rated, Mode::Open, None, behind_proxy).is_ok();
         let want = match name.as_str() {
             // The README's placeholder is not an id, in either list.

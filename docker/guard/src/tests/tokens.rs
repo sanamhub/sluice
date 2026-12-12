@@ -4,7 +4,8 @@
 use super::m;
 use crate::{Mode, check_config};
 
-const RATE: &str = "\n[limits.client.rx]\nbytes_per_second = 2097152\n";
+// The two limits `--open` needs: a byte rate per client, and the per-IP limits.
+const RATE: &str = "\n[limits.client.rx]\nbytes_per_second = 2097152\n[visitor]\nconnections_per_ip = 16\nbytes_per_ip = 2147483648\nwindow_seconds = 3600\n";
 
 fn tokens(list: &str) -> String {
     m(&format!("[access]\nshared_token = {list}\n"))

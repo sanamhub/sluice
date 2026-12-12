@@ -3,7 +3,8 @@ use crate::{Mode, check_config};
 
 /// An id `sluice id` could print.
 const ID: &str = "68852edc24884118b7c22e87f75094674a9b3268ba83b3005e4da869de4ed964";
-const RATE: &str = "\n[limits.client.rx]\nbytes_per_second = 2097152\n";
+// The two limits `--open` needs: a byte rate per client, and the per-IP limits.
+const RATE: &str = "\n[limits.client.rx]\nbytes_per_second = 2097152\n[visitor]\nconnections_per_ip = 16\nbytes_per_ip = 2147483648\nwindow_seconds = 3600\n";
 
 fn refused(text: &str, mode: Mode, says: &str) -> String {
     let message = check_config(text, mode, None, false)
@@ -328,4 +329,33 @@ fn a_misspelled_meet_key_is_refused() {
         Mode::Closed,
         "needs `rate_per_ip`, `max_plates` and `ttl_seconds`",
     );
+}
+
+#[test]
+fn an_open_relay_needs_the_per_ip_limits_inside_their_bounds() {
+    let rate_only = m("access = \"everyone\"\n\n[limits.client.rx]\nbytes_per_second = 2097152\n");
+    refused(&rate_only, Mode::Open, "--open needs a `[visitor]` table");
+    for (visitor, message) in [
+        (
+            "connections_per_ip = 0\nbytes_per_ip = 1048576\nwindow_seconds = 60",
+            "connections_per_ip",
+        ),
+        (
+            "connections_per_ip = 1\nbytes_per_ip = 1000\nwindow_seconds = 60",
+            "bytes_per_ip",
+        ),
+        (
+            "connections_per_ip = 1\nbytes_per_ip = 1048576\nwindow_seconds = 59",
+            "window_seconds",
+        ),
+        (
+            "connections_per_ip = 1\nbytes_per_ip = 1048576",
+            "window_seconds",
+        ),
+    ] {
+        let text = m(&format!(
+            "access = \"everyone\"\n\n[limits.client.rx]\nbytes_per_second = 2097152\n\n[visitor]\n{visitor}\n"
+        ));
+        refused(&text, Mode::Open, message);
+    }
 }
