@@ -25,6 +25,8 @@
 # * the GitHub release is made as a draft with every file, then published, and `host` refuses to
 #   start when a release or draft for the tag is already there
 #   (docs/runbooks/releasing.md);
+# * the Android AAR and the Swift XCFramework and package (ADR 0042) are built beside the binaries,
+#   and `host` attests and attaches them with dist's files;
 # * every artifact `host` reads is kept 30 days and the image artifacts 35, so each outlives the
 #   run that would read it;
 # * the steps dist writes for system packages, containers and announcements are gone, because
@@ -473,6 +475,74 @@ jobs:
           if-no-files-found: error
           retention-days: 35
 
+  # The Android AAR and the Swift XCFramework of ADR 0042, built and tested as sdk.yml does, and
+  # attached to the release by `host`. They push nothing. Four Android ABIs and five Apple targets
+  # each build the engine once, so each job gets 90 minutes.
+  mobile-android:
+    needs: plan
+    if: needs.plan.outputs.publishing == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      TAG: ${{ needs.plan.outputs.tag }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Rust
+        run: rustup toolchain install --profile minimal
+      - name: Install cargo-ndk
+        run: cargo install cargo-ndk --version 4.1.2 --locked
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          gradle-version: "9.9.4"
+          # A release builds from nothing a pull request could have written.
+          cache-disabled: true
+      - name: Build and test the AAR
+        run: |
+          export ANDROID_NDK_HOME="$ANDROID_NDK_LATEST_HOME"
+          bash sdk/kotlin/build-aar.sh
+          cd sdk/kotlin
+          gradle --no-daemon assembleRelease testReleaseUnitTest
+          mkdir -p "$RUNNER_TEMP/mobile"
+          cp build/outputs/aar/sluice-android-release.aar \
+            "$RUNNER_TEMP/mobile/sluice-android-${TAG#v}.aar"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mobile-android
+          path: ${{ runner.temp }}/mobile/
+          if-no-files-found: error
+          retention-days: 30
+
+  # The Swift package's manifest names the XCFramework by the URL `host` uploads it to, and by its
+  # checksum (sdk/swift/package-release.sh).
+  mobile-swift:
+    needs: plan
+    if: needs.plan.outputs.publishing == 'true'
+    runs-on: macos-15
+    timeout-minutes: 90
+    env:
+      TAG: ${{ needs.plan.outputs.tag }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Rust
+        run: rustup toolchain install --profile minimal
+      - name: Build and test the XCFramework
+        run: |
+          bash sdk/swift/build-xcframework.sh
+          cd sdk/swift
+          swift test
+          url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/download/$TAG/SluiceFFI.xcframework.zip"
+          bash package-release.sh "${TAG#v}" "$url" "$RUNNER_TEMP/mobile"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mobile-swift
+          path: ${{ runner.temp }}/mobile/
+          if-no-files-found: error
+          retention-days: 30
+
   # Publishes the GitHub release. It waits in the `release` environment for an approval before it
   # starts (docs/runbooks/releasing.md). Uploads a few MB and signs one attestation: 30 minutes is
   # plenty.
@@ -483,8 +553,11 @@ jobs:
       - build-global-artifacts
       - image-build-amd64
       - image-build-arm64
+      - mobile-android
+      - mobile-swift
     # Only when publishing, and only if plan, local and global did not fail (skipped is fine) and
-    # the images built. A failed image build stops the release before anything is public.
+    # the images and the mobile packages built. A failed build stops the release before anything is
+    # public.
     # `!cancelled()` and not `always()`, so a cancelled run publishes nothing.
     if: >-
       !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.publishing == 'true' &&
@@ -493,7 +566,9 @@ jobs:
       (needs.build-local-artifacts.result == 'skipped' ||
        needs.build-local-artifacts.result == 'success') &&
       needs.image-build-amd64.result == 'success' &&
-      needs.image-build-arm64.result == 'success'
+      needs.image-build-arm64.result == 'success' &&
+      needs.mobile-android.result == 'success' &&
+      needs.mobile-swift.result == 'success'
     environment: release
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -562,7 +637,16 @@ jobs:
         run: |
           # Remove the granular manifests
           rm -f artifacts/*-dist-manifest.json
-      # Provenance for every file of the release: archives, installers, checksums and the SBOM.
+      # The AAR, the XCFramework and the Swift package, beside dist's files, so the attestation
+      # and the draft below cover them too.
+      - name: Download the mobile packages
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: mobile-*
+          path: artifacts
+          merge-multiple: true
+      # Provenance for every file of the release: archives, installers, checksums, the SBOM and the
+      # mobile packages.
       - name: Attest
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:

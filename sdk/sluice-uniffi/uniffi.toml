@@ -1,0 +1,13 @@
+# The names UniFFI gives the generated Kotlin and Swift. Python keeps its defaults, the module
+# `sluice` of sdk/python.
+
+[bindings.kotlin]
+# The reverse of sluicedrop.com, the site's domain. sdk/kotlin builds the AAR under this namespace.
+package_name = "com.sluicedrop.sluice"
+
+[bindings.swift]
+# The Swift module of sdk/swift, and the C module under it that the XCFramework carries. SwiftPM
+# requires the binary target and the XCFramework to share a name, and the C module takes it too.
+module_name = "Sluice"
+ffi_module_name = "SluiceFFI"
+ffi_module_filename = "SluiceFFI"
