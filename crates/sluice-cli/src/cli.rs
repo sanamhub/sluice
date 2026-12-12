@@ -125,8 +125,8 @@ pub enum Command {
     /// read
     ///
     /// Every block a program reads is verified against the ticket's root before it is returned, and
-    /// kept until the folder is unmounted. Linux needs FUSE; on Windows the folder must be empty,
-    /// on NTFS and outside AppData\Local\Temp. macOS is planned.
+    /// kept until the folder is unmounted. Linux needs FUSE and macOS needs macFUSE; on Windows the
+    /// folder must be empty, on NTFS and outside AppData\Local\Temp.
     #[command(after_help = help::MOUNT)]
     Mount(mount::MountArgs),
     /// Check a receipt: the sender's signed statement that it offered some content

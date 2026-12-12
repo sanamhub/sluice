@@ -51,3 +51,61 @@ fn a_folder_listed_after_its_files_keeps_one_node() {
     assert_eq!(a.children.len(), 1);
     assert_eq!(tree.len(), 3);
 }
+
+#[test]
+fn a_name_in_another_case_finds_the_entry_and_an_exact_name_wins() {
+    let entries = [
+        entry("Read.me", Kind::File, 1),
+        entry("read.ME", Kind::File, 2),
+        entry("Photos/a.jpg", Kind::File, 3),
+    ];
+    let tree = Tree::new(&entries);
+    assert_eq!(
+        tree.lookup_ignoring_case(ROOT, "photos").unwrap().kind,
+        Kind::Dir
+    );
+    assert_eq!(tree.lookup(ROOT, "read.ME").unwrap().size, 2);
+    assert!(tree.lookup_ignoring_case(ROOT, "READ.ME").is_some());
+    assert!(tree.lookup_ignoring_case(ROOT, "missing").is_none());
+}
+
+#[cfg(any(target_os = "linux", target_os = "macos"))]
+#[test]
+fn macfuse_mounts_read_only_without_finder_metadata() {
+    let options = crate::fuse::macos_options(std::path::Path::new("/Users/a/my, odd\\mount"));
+    assert_eq!(
+        options,
+        [
+            "ro",
+            "fsname=sluice",
+            "volname=my_ odd_mount",
+            "noappledouble",
+            "noapplexattr"
+        ]
+    );
+    let root = crate::fuse::macos_options(std::path::Path::new("/"));
+    assert!(root.contains(&"volname=sluice".to_string()));
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+fn a_mac_without_macfuse_is_told_what_to_install() {
+    let missing = crate::macfuse::not_installed(false);
+    assert!(missing.contains("needs macFUSE"), "{missing}");
+    assert!(missing.contains("brew install --cask macfuse"), "{missing}");
+    let broken = crate::macfuse::not_installed(true);
+    assert!(broken.contains("reinstall"), "{broken}");
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+fn the_mount_call_is_found_wherever_macfuse_is_installed() {
+    let installed = std::path::Path::new(crate::macfuse::LIBRARY.to_str().unwrap()).exists();
+    match crate::macfuse::load() {
+        Ok(_) => assert!(installed),
+        Err(e) => {
+            assert!(!installed, "macFUSE is installed but did not load: {e}");
+            assert!(e.to_string().contains("macFUSE"), "{e}");
+        }
+    }
+}

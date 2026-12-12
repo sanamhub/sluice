@@ -1,6 +1,7 @@
 name: mount
 
-# `sluice mount` through real FUSE on Linux (ADR 0043). Runs when the mount or the engine changes.
+# `sluice mount` through real FUSE on Linux, and the macOS mount built and unit-tested (ADR 0043).
+# Runs when the mount or the engine changes.
 on:
   push:
     branches: [main]
@@ -29,3 +30,33 @@ jobs:
       - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
       - run: cargo build -p sluice-cli
       - run: SLUICE=target/debug/sluice bash crates/sluice-mount/tests/mount-e2e.sh
+
+  # A hosted macOS runner cannot load macFUSE's kernel extension, and its FSKit backend needs an
+  # approval in System Settings, so nothing is mounted here. The job builds the CLI, runs the
+  # mount's unit tests and checks what a Mac without macFUSE sees: the binary starts, and `mount`
+  # names what to install. Then it installs macFUSE and runs the unit tests again, which find the
+  # mount call in the installed library.
+  macos:
+    runs-on: macos-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install --profile minimal
+      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
+      - run: cargo build -p sluice-cli
+      - run: cargo test -p sluice-mount
+      - name: Without macFUSE, the binary starts and mount says what to install
+        run: |
+          target/debug/sluice --version
+          mkdir -p "$RUNNER_TEMP/mnt"
+          if target/debug/sluice mount sluice1x "$RUNNER_TEMP/mnt" 2> "$RUNNER_TEMP/err"; then
+            echo "mount succeeded without macFUSE" >&2; exit 1
+          fi
+          cat "$RUNNER_TEMP/err"
+          grep -q "needs macFUSE" "$RUNNER_TEMP/err"
+      - run: brew install --cask macfuse
+      # The path src/macfuse.rs opens.
+      - run: ls -l /usr/local/lib/libfuse.2.dylib
+      - run: cargo test -p sluice-mount

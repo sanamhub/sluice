@@ -119,6 +119,17 @@ impl Tree {
             .and_then(|&ino| self.node(ino))
     }
 
+    /// The child of folder `parent` whose name equals `name` ignoring case, for a volume that tells
+    /// macOS it ignores case. When several children match, the first by name is taken.
+    pub fn lookup_ignoring_case(&self, parent: u64, name: &str) -> Option<&Node> {
+        let wanted = name.to_lowercase();
+        self.node(parent)?
+            .children
+            .iter()
+            .find(|(child, _)| child.to_lowercase() == wanted)
+            .and_then(|(_, &ino)| self.node(ino))
+    }
+
     /// How many nodes the tree has, the root included.
     pub fn len(&self) -> usize {
         self.nodes.len()

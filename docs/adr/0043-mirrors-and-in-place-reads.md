@@ -32,8 +32,26 @@ same file produce the same body: same root, size and format. Only the endpoint d
    is a Cloud Files sync root, the API OneDrive uses, which needs no driver: every entry is made at
    mount time as a read-only placeholder, Windows asks for the 4 KiB pages a read misses, and
    stopping removes the registration and the entries. WinFsp was the other choice; its Rust
-   bindings are GPL-3.0, which this project cannot ship. On macOS the command says mount is not
-   supported there; FSKit or macFUSE is the open choice.
+   bindings are GPL-3.0, which this project cannot ship.
+4. **Mount on macOS.** macOS runs the Linux FUSE filesystem through macFUSE's kernel backend. The
+   binary does not link macFUSE: `sluice mount` opens `/usr/local/lib/libfuse.2.dylib` when it
+   starts, calls `fuse_mount_compat25` for the FUSE descriptor, and fuser serves that descriptor as
+   on Linux. A Mac without macFUSE runs every other command, and `mount` says what to install
+   before it dials the provider. The volume is mounted `ro` with `noappledouble` and
+   `noapplexattr`, so Finder neither writes nor looks for `._` files, and every file answers that
+   it has no extended attributes. fuser tells macFUSE the volume ignores case, so a lookup that
+   misses falls back to a name that differs only in case. Stopping unmounts with `unmount(2)`, and
+   forces it when a program still has a file open. The other choices, as of December 2026:
+   - A native FSKit extension is a Swift app extension inside a signed, notarized app bundle. This
+     project has no Apple developer account and signs its macOS app ad hoc, so it cannot ship one.
+   - macFUSE 5's FSKit backend (`-o backend=fskit`, macOS 15.4 and later) needs no kernel
+     extension, but only libfuse3 offers it, and it carries FUSE messages over macFUSE's
+     `MFMount.framework` channel API rather than a descriptor fuser can read. fuser has no
+     transport for that channel. The kernel backend therefore stays, and on Apple Silicon it needs
+     the kernel extension allowed (Reduced Security in Recovery, then Allow in System Settings).
+     When fuser gains the channel, the FSKit backend is a mount option away.
+   - Linking libfuse at build time, fuser's default on macOS, makes the released binary fail to
+     start on every Mac without macFUSE, and the release build would need macFUSE installed.
 
 Nothing in this changes the wire or the ticket.
 
@@ -44,3 +62,6 @@ Nothing in this changes the wire or the ticket.
 - Each mirror spends a place under ADR 0031 like any receiver.
 - A mount fetches on demand, so a program that reads a whole file through it moves the same bytes
   as a receive, plus one request per read. Sequential readers get the kernel's readahead.
+- `sluice mount` on macOS needs macFUSE, and on Apple Silicon its kernel extension allowed. CI
+  builds and unit-tests the macOS mount on a hosted runner, which cannot load the extension, so
+  only the Linux mount runs end to end there.
