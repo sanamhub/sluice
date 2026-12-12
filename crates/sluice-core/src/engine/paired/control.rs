@@ -5,7 +5,7 @@
 use std::{
     io,
     pin::Pin,
-    sync::Arc,
+    sync::{Arc, Mutex},
     task::{Context, Poll},
     time::Duration,
 };
@@ -17,10 +17,10 @@ use iroh::{
 };
 use tokio::{
     io::{AsyncRead, AsyncWrite, ReadBuf},
-    sync::{OwnedSemaphorePermit, Semaphore, mpsc},
+    sync::{Semaphore, mpsc},
 };
 
-use super::limits::{Held, HeldGuard};
+use super::limits::{Held, lock};
 use crate::device::{Devices, Grant};
 use crate::engine::{ALPN_CONTROL, ALPN_DELIVER, ALPN_REGISTERED};
 
@@ -30,19 +30,21 @@ pub const MAX_CONTROL_CONNECTIONS: usize = 32;
 /// The close reason a peer reads when it is not served. It says nothing of the grants.
 const REFUSED: &[u8] = b"refused";
 
-/// How long a connection may take to open its stream.
-const OPEN_WAIT: Duration = Duration::from_secs(10);
+/// How long a connection may take to open its stream. Shorter in this crate's tests, so the test
+/// of it does not wait the whole limit.
+const OPEN_WAIT: Duration = if cfg!(test) {
+    Duration::from_millis(500)
+} else {
+    Duration::from_secs(10)
+};
 
-/// One control connection's stream, which carries HTTP/2 both ways. It keeps the connection open
-/// while it lives, and on the daemon's side it holds the connection's place among the 32 and its
-/// entry in the list a revoke closes.
+/// One control connection's stream, which carries HTTP/2 both ways. The connection carries this one
+/// stream, so it lives as long as the stream does.
 pub struct ControlStream {
     peer: [u8; 32],
     send: SendStream,
     recv: RecvStream,
     conn: Connection,
-    _place: Option<OwnedSemaphorePermit>,
-    _held: Option<HeldGuard>,
 }
 
 impl ControlStream {
@@ -51,16 +53,30 @@ impl ControlStream {
         self.peer
     }
 
-    /// A stream the device side opened on `conn`.
-    pub(super) fn dialled(conn: Connection, send: SendStream, recv: RecvStream) -> Self {
+    /// A handle that closes this stream's connection, for a server that ends an idle one.
+    pub fn closer(&self) -> ControlCloser {
+        ControlCloser(self.conn.clone())
+    }
+
+    /// A stream opened on `conn`, by either side.
+    pub(super) fn new(conn: Connection, send: SendStream, recv: RecvStream) -> Self {
         Self {
             peer: *conn.remote_id().as_bytes(),
             send,
             recv,
             conn,
-            _place: None,
-            _held: None,
         }
+    }
+}
+
+/// Closes one control connection from outside the stream.
+#[derive(Clone)]
+pub struct ControlCloser(Connection);
+
+impl ControlCloser {
+    /// Closes the connection, with `reason` for the peer to read.
+    pub fn close(&self, reason: &[u8]) {
+        self.0.close(VarInt::from_u32(0), reason);
     }
 }
 
@@ -109,6 +125,9 @@ pub(super) struct ControlGate {
     devices: Devices,
     /// Whether the daemon serves delivery, so the list it sets keeps that ALPN.
     deliver: bool,
+    /// The ALPNs the endpoint offers now. The lock is held from reading the grants to setting the
+    /// list, so a first pairing and a last revoke that race cannot leave the list out of step.
+    offered: Mutex<Vec<Vec<u8>>>,
     places: Arc<Semaphore>,
     streams: mpsc::Sender<ControlStream>,
 }
@@ -124,6 +143,7 @@ impl ControlGate {
             endpoint,
             devices,
             deliver,
+            offered: Mutex::new(Vec::new()),
             places: Arc::new(Semaphore::new(MAX_CONTROL_CONNECTIONS)),
             streams,
         }
@@ -136,9 +156,15 @@ impl ControlGate {
             .is_ok_and(|devices| devices.iter().any(|d| d.grant.includes(Grant::Control)))
     }
 
+    /// Whether the endpoint offers the control ALPN now.
+    pub(super) fn offers_control(&self) -> bool {
+        lock(&self.offered).iter().any(|alpn| alpn == ALPN_CONTROL)
+    }
+
     /// Sets the endpoint's ALPNs in the order of `SPEC.md` section 3, with the control ALPN only
     /// while a `control` grant exists.
     pub(super) fn refresh(&self) {
+        let mut offered = lock(&self.offered);
         let control = self.is_on();
         let alpns = ALPN_REGISTERED
             .iter()
@@ -149,8 +175,9 @@ impl ControlGate {
                 _ => true,
             })
             .map(<[u8]>::to_vec)
-            .collect();
-        self.endpoint.set_alpns(alpns);
+            .collect::<Vec<_>>();
+        self.endpoint.set_alpns(alpns.clone());
+        *offered = alpns;
     }
 }
 
@@ -173,7 +200,13 @@ impl ProtocolHandler for ControlHandler {
             conn.close(VarInt::from_u32(0), REFUSED);
             return Ok(());
         }
-        let held = self.held.hold(&conn);
+        // The place is taken before the wait for the stream, so the 32 count connections and not
+        // streams, and it is given back when this handler ends with the connection.
+        let Ok(_place) = Arc::clone(&self.gate.places).try_acquire_owned() else {
+            conn.close(VarInt::from_u32(0), b"too many control connections");
+            return Ok(());
+        };
+        let _held = self.held.hold(&conn);
         let Ok(Ok((send, recv))) = tokio::time::timeout(OPEN_WAIT, conn.accept_bi()).await else {
             conn.close(VarInt::from_u32(0), REFUSED);
             return Ok(());
@@ -184,18 +217,7 @@ impl ProtocolHandler for ControlHandler {
             conn.close(VarInt::from_u32(0), REFUSED);
             return Ok(());
         }
-        let Ok(place) = Arc::clone(&self.gate.places).try_acquire_owned() else {
-            conn.close(VarInt::from_u32(0), b"too many control connections");
-            return Ok(());
-        };
-        let stream = ControlStream {
-            peer,
-            send,
-            recv,
-            conn: conn.clone(),
-            _place: Some(place),
-            _held: Some(held),
-        };
+        let stream = ControlStream::new(conn.clone(), send, recv);
         if self.gate.streams.send(stream).await.is_err() {
             // No control service reads the queue, so the daemon serves no call.
             conn.close(VarInt::from_u32(0), REFUSED);

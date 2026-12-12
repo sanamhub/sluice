@@ -29,6 +29,7 @@ use crate::{
 
 mod cancel;
 mod checks;
+mod control;
 mod delivery;
 mod delta;
 mod delta_audit;

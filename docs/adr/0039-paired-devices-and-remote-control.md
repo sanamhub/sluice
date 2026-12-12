@@ -96,7 +96,14 @@ is an application, not a library, so nothing here depends on it.
      Nothing else. It cannot list a name, read a file, start a send, watch a job or call the control
      interface.
    - `control`: every call of `proto/sluice/v1`, including the three that manage devices and
-     `Shutdown`. It includes what `deliver` allows.
+     `Shutdown`, with two limits. It includes what `deliver` allows.
+   - The two limits are least privilege for a device that is not the daemon's own computer: over
+     remote control `CreatePairing` makes `deliver` tickets only, and `RevokeDevice` revokes only
+     the caller. A control device that could make another control device, or revoke the others,
+     could make itself permanent: a revoke of it would leave its successor. A `deliver` ticket a
+     device made is forgotten when that device is revoked, for the same reason. `Shutdown` stays
+     allowed, because stopping the daemon is what `sluice daemon stop --remote` is for, and it
+     grants nothing.
    - `sluice pair --grant deliver|control`, and no flag means `deliver`.
    - Why two: a control peer is the daemon's user. It can list the names under every root and start
      a send of any file there to a ticket it holds. The two things people asked for are not the same

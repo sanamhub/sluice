@@ -26,7 +26,7 @@ fn secret(text: &str) -> [u8; 32] {
 
 /// Redeems `text` from `client` and answers the status byte, or `None` when the connection ended
 /// before one arrived.
-async fn redeem(client: &Endpoint, listener: &Listener, text: &str) -> Option<u8> {
+pub(super) async fn redeem(client: &Endpoint, listener: &Listener, text: &str) -> Option<u8> {
     let conn = client
         .connect(listener.endpoint().addr(), ALPN_PAIR)
         .await
@@ -40,7 +40,7 @@ async fn redeem(client: &Endpoint, listener: &Listener, text: &str) -> Option<u8
 }
 
 /// A loopback listener over a fresh home.
-async fn listener(dir: &TempDir) -> (Home, std::sync::Arc<Listener>) {
+pub(super) async fn listener(dir: &TempDir) -> (Home, std::sync::Arc<Listener>) {
     let home = Home::open(&dir.path().join("home")).unwrap();
     let listener = Listener::bind(&home, RelayModeChoice::Loopback, None)
         .await
@@ -54,7 +54,7 @@ async fn listener(dir: &TempDir) -> (Home, std::sync::Arc<Listener>) {
 async fn a_pairing_ticket_grants_deliver_and_the_grant_is_on_disk() {
     let dir = tempfile::tempdir().unwrap();
     let (home, listener) = listener(&dir).await;
-    let ticket = listener.pair(Grant::Deliver, None, None).unwrap();
+    let ticket = listener.pair(Grant::Deliver, None, None, None).unwrap();
     let client = peer().await;
     assert_eq!(redeem(&client, &listener, &ticket.text).await, Some(0x00));
     let id = *client.id().as_bytes();
@@ -75,7 +75,7 @@ async fn a_pairing_ticket_grants_deliver_and_the_grant_is_on_disk() {
 async fn a_ticket_belongs_to_the_first_device_and_expires() {
     let dir = tempfile::tempdir().unwrap();
     let (_home, listener) = listener(&dir).await;
-    let ticket = listener.pair(Grant::Deliver, Some(1), None).unwrap();
+    let ticket = listener.pair(Grant::Deliver, Some(1), None, None).unwrap();
     let first = peer().await;
     let second = peer().await;
     assert_eq!(redeem(&first, &listener, &ticket.text).await, Some(0x00));
@@ -96,7 +96,7 @@ async fn a_ticket_belongs_to_the_first_device_and_expires() {
 async fn a_revoke_forgets_the_ticket_that_made_the_grant() {
     let dir = tempfile::tempdir().unwrap();
     let (_home, listener) = listener(&dir).await;
-    let ticket = listener.pair(Grant::Deliver, None, None).unwrap();
+    let ticket = listener.pair(Grant::Deliver, None, None, None).unwrap();
     let client = peer().await;
     let id = *client.id().as_bytes();
     assert_eq!(redeem(&client, &listener, &ticket.text).await, Some(0x00));
@@ -115,7 +115,7 @@ async fn a_grants_file_that_cannot_be_read_refuses_and_is_left_alone() {
     let broken = dir.path().join("home").join("devices.json");
     std::fs::write(&broken, b"not a grants file").unwrap();
     let (home, listener) = listener(&dir).await;
-    let ticket = listener.pair(Grant::Deliver, None, None).unwrap();
+    let ticket = listener.pair(Grant::Deliver, None, None, None).unwrap();
     let client = peer().await;
     assert_eq!(redeem(&client, &listener, &ticket.text).await, Some(0x02));
     assert!(listener.devices().list().is_err());

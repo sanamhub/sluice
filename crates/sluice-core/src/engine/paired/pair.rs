@@ -40,6 +40,9 @@ struct Pending {
     expires_ms: u64,
     /// The label the ticket's maker gave the device, if it gave one.
     label: Option<String>,
+    /// The paired device that asked for the ticket over remote control, or `None` for the local
+    /// user. A revoke of that device forgets it.
+    issuer: Option<[u8; 32]>,
     /// The endpoint id that redeemed it, once one has.
     redeemed_by: Option<[u8; 32]>,
 }
@@ -80,6 +83,7 @@ impl Pairing {
         grant: Grant,
         expires_ms: u64,
         label: Option<String>,
+        issuer: Option<[u8; 32]>,
     ) {
         lock(&self.tickets).insert(
             secret,
@@ -87,6 +91,7 @@ impl Pairing {
                 grant,
                 expires_ms,
                 label,
+                issuer,
                 redeemed_by: None,
             },
         );
@@ -132,9 +137,11 @@ impl Pairing {
         }
     }
 
-    /// Forgets the ticket that made `peer`'s grant, so a retry after a revoke is refused.
+    /// Forgets the ticket that made `peer`'s grant, so a retry after a revoke is refused, and every
+    /// ticket `peer` asked for, so a revoked device leaves no invitation behind.
     pub(super) fn forget(&self, peer: [u8; 32]) {
-        lock(&self.tickets).retain(|_, pending| pending.redeemed_by != Some(peer));
+        lock(&self.tickets)
+            .retain(|_, pending| pending.redeemed_by != Some(peer) && pending.issuer != Some(peer));
     }
 }
 
