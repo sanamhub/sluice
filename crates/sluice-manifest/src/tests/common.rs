@@ -2,7 +2,7 @@
 //! otherwise valid manifest. They do not call the encoder, which is what the tests check.
 
 use crate::Error;
-use crate::manifest::{Entry, Kind, Limits, Loc, Manifest, link::LinkTarget, path::ManifestPath};
+use crate::{Entry, Kind, Limits, Loc, Manifest, link::LinkTarget, path::ManifestPath};
 
 pub(super) fn varint(mut n: u64) -> Vec<u8> {
     let mut out = Vec::new();

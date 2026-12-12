@@ -8,7 +8,7 @@
 
 use std::collections::BTreeSet;
 
-use crate::{Error, manifest::Limits};
+use crate::{Error, Limits};
 
 use super::{Kind, Loc, Manifest};
 
@@ -17,9 +17,9 @@ impl Manifest {
     ///
     /// # Examples
     /// ```
-    /// use sluice_core::manifest::Manifest;
-    /// # use sluice_core::manifest::{Entry, Kind, Loc, path::ManifestPath};
-    /// # let file = |path: &str, root: [u8; 32]| -> Result<Entry, sluice_core::Error> {
+    /// use sluice_manifest::Manifest;
+    /// # use sluice_manifest::{Entry, Kind, Loc, path::ManifestPath};
+    /// # let file = |path: &str, root: [u8; 32]| -> Result<Entry, sluice_manifest::Error> {
     /// #     Ok(Entry {
     /// #         path: ManifestPath::parse(path)?, kind: Kind::File, size: 5,
     /// #         mtime_ms: 0, mode: 0o644, loc: Loc::Blob { root }, link_target: None,
@@ -30,7 +30,7 @@ impl Manifest {
     /// assert_eq!(sequence.len(), 2);
     /// assert_eq!(sequence[0], manifest.root());
     /// assert_eq!(sequence[1], [7; 32]);
-    /// # Ok::<(), sluice_core::Error>(())
+    /// # Ok::<(), sluice_manifest::Error>(())
     /// ```
     pub fn hash_sequence(&self) -> Vec<[u8; 32]> {
         let mut sequence = vec![self.root()];
@@ -52,10 +52,10 @@ impl Manifest {
     ///
     /// # Examples
     /// ```
-    /// use sluice_core::manifest::Manifest;
+    /// use sluice_manifest::Manifest;
     /// let empty = Manifest::new(vec![], vec![])?;
     /// assert_eq!(empty.sequence_bytes(), empty.root().to_vec());
-    /// # Ok::<(), sluice_core::Error>(())
+    /// # Ok::<(), sluice_manifest::Error>(())
     /// ```
     pub fn sequence_bytes(&self) -> Vec<u8> {
         self.hash_sequence()
@@ -68,10 +68,10 @@ impl Manifest {
     ///
     /// # Examples
     /// ```
-    /// use sluice_core::manifest::Manifest;
+    /// use sluice_manifest::Manifest;
     /// let empty = Manifest::new(vec![], vec![])?;
     /// assert_eq!(empty.sequence_root(), *blake3::hash(&empty.root()).as_bytes());
-    /// # Ok::<(), sluice_core::Error>(())
+    /// # Ok::<(), sluice_manifest::Error>(())
     /// ```
     pub fn sequence_root(&self) -> [u8; 32] {
         *blake3::hash(&self.sequence_bytes()).as_bytes()
@@ -95,7 +95,7 @@ pub fn parse(bytes: &[u8], limits: Limits) -> Result<Vec<[u8; 32]>, Error> {
 #[cfg(test)]
 mod tests {
     use super::parse;
-    use crate::manifest::Limits;
+    use crate::Limits;
 
     #[test]
     fn a_sequence_of_roots_is_read_back_in_order() {

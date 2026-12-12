@@ -15,7 +15,7 @@ use super::handles::Below;
 /// # Examples
 ///
 /// ```
-/// use sluice_core::manifest::{Build, Kind, Manifest};
+/// use sluice_core::manifest::{Build, FromDisk, Kind, Manifest};
 ///
 /// let folder = tempfile::tempdir()?;
 /// std::fs::create_dir(folder.path().join("docs"))?;
@@ -61,7 +61,7 @@ impl DiskPaths {
     /// # Examples
     ///
     /// ```
-    /// use sluice_core::manifest::{Build, Manifest};
+    /// use sluice_core::manifest::{Build, FromDisk, Manifest};
     ///
     /// let folder = tempfile::tempdir()?;
     /// std::fs::write(folder.path().join("a.txt"), "hello")?;

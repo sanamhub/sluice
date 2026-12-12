@@ -6,7 +6,7 @@
 use std::fs;
 use std::time::Instant;
 
-use crate::manifest::{Build, Limits, Manifest};
+use crate::manifest::{Build, FromDisk, Limits, Manifest};
 
 const FOLDERS: usize = 1000;
 const FILES_PER_FOLDER: usize = 100;
