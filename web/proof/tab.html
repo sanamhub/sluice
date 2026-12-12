@@ -1,0 +1,11 @@
+<!doctype html>
+<meta charset="utf-8">
+<!-- The same policy as index.html: scripts and the wasm file from this origin only, and the relay
+     on this machine as the one place the module connects to. -->
+<meta
+  http-equiv="Content-Security-Policy"
+  content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self' http://127.0.0.1:3340/ ws://127.0.0.1:3340/; base-uri 'none'; form-action 'none'"
+>
+<title>sluice in a tab: send and receive a folder</title>
+<body><pre id="out"></pre>
+<script type="module" src="tab.js"></script>

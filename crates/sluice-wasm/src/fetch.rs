@@ -134,50 +134,63 @@ where
     let mut offset = 0u64;
     while offset < size {
         let end = offset.saturating_add(window).min(size);
-        let last = end == size;
-        // A store of its own for each window, so the bytes of the last one are gone before the
-        // next arrives.
-        let store = MemStore::new();
-        let mut ranges = ChunkRanges::bytes(offset..end);
-        if last {
-            ranges |= ChunkRanges::last_chunk();
-        }
-        download(endpoint, sender, hash, &store, ranges).await?;
-        if last {
-            let proven = match store.blobs().status(hash).await {
-                Ok(BlobStatus::Complete { size: stored }) => Some(stored),
-                Ok(BlobStatus::Partial { size: stored }) => stored,
-                _ => None,
-            };
-            if proven != Some(size) {
-                return Err(Bad(match proven {
-                    Some(stored) => {
-                        format!("the content is {stored} bytes, and the ticket names {size}")
-                    }
-                    None => "the sender did not prove the content's size".to_string(),
-                }));
-            }
-        }
-        let bytes = store
-            .blobs()
-            .export_ranges(hash, offset..end)
-            .concatenate()
-            .await
-            .map_err(|e| Bad(format!("the fetched bytes cannot be read: {e}")))?;
-        if bytes.len() as u64 != end - offset {
-            return Err(Bad(format!(
-                "the content ends before the {size} bytes the ticket names"
-            )));
-        }
+        let bytes = fetch_window(endpoint, sender, hash, size, offset..end).await?;
         sink(offset, bytes).await?;
         offset = end;
     }
     Ok(())
 }
 
+/// The bytes `range` of a blob of `size` bytes, every one verified against `hash`. A store of its
+/// own holds them, so they are gone once the caller drops them. The window that ends at `size`
+/// also asks for the blob's last chunk, which proves its true size: content longer than `size`
+/// costs one more chunk and is refused, and content shorter is refused where it runs out.
+pub(super) async fn fetch_window(
+    endpoint: &Endpoint,
+    sender: EndpointId,
+    hash: Hash,
+    size: u64,
+    range: std::ops::Range<u64>,
+) -> Result<Vec<u8>, Bad> {
+    let last = range.end == size;
+    let store = MemStore::new();
+    let mut ranges = ChunkRanges::bytes(range.clone());
+    if last {
+        ranges |= ChunkRanges::last_chunk();
+    }
+    download(endpoint, sender, hash, &store, ranges).await?;
+    if last {
+        let proven = match store.blobs().status(hash).await {
+            Ok(BlobStatus::Complete { size: stored }) => Some(stored),
+            Ok(BlobStatus::Partial { size: stored }) => stored,
+            _ => None,
+        };
+        if proven != Some(size) {
+            return Err(Bad(match proven {
+                Some(stored) => {
+                    format!("the content is {stored} bytes, and the ticket names {size}")
+                }
+                None => "the sender did not prove the content's size".to_string(),
+            }));
+        }
+    }
+    let bytes = store
+        .blobs()
+        .export_ranges(hash, range.clone())
+        .concatenate()
+        .await
+        .map_err(|e| Bad(format!("the fetched bytes cannot be read: {e}")))?;
+    if bytes.len() as u64 != range.end - range.start {
+        return Err(Bad(format!(
+            "the content ends before the {size} bytes the ticket names"
+        )));
+    }
+    Ok(bytes)
+}
+
 /// Downloads `ranges` of `hash` into `store`, with the same idle rule as a whole fetch: every
 /// attempt has [`IDLE_WAIT`] to make the store grow, and one that did not is the last.
-async fn download(
+pub(super) async fn download(
     endpoint: &Endpoint,
     sender: EndpointId,
     hash: Hash,

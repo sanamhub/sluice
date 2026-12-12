@@ -5,9 +5,11 @@
 //! uses it. Both are here, and they are the same on the guest and on the host, which is what lets
 //! this crate be checked by the gates and built for `wasm32-unknown-unknown`.
 //!
-//! This crate is the first step of the browser build and not the browser build: it exports a probe
-//! of the transport and one blob fetch, and there is no app, no page of its own and no write to a
-//! tab's storage. The native binary asks `iroh` for `tls-aws-lc-rs`, which has no build for the
+//! It exports a probe of the transport, a blob fetch, [`send`] for files a page hands it and
+//! [`receive`] for a ticket of a file or a folder. It has no page of its own and writes to no
+//! storage: the page decides where received bytes go. Manifests and packs are `sluice-manifest`'s,
+//! the code the native build uses, so a tab and a native peer read the same bytes the same way.
+//! The native binary asks `iroh` for `tls-aws-lc-rs`, which has no build for the
 //! target, so the wasm build takes `ring` and compiles its C for the target. `ring` has no ML-KEM
 //! group, so [`pq`] adds `X25519MLKEM768` from RustCrypto's `ml-kem`, and every endpoint here offers
 //! that group alone: a tab passes the post-quantum rule a native peer applies (ADR 0040).
@@ -16,8 +18,12 @@
 use std::time::Duration;
 
 mod fetch;
+mod receive;
+mod send;
 mod stream;
 mod ticket;
+pub use receive::receive;
+pub use send::{SendSession, send};
 /// The hybrid group, shared with the relay image (ADR 0040, ADR 0044).
 pub use sluice_pq as pq;
 pub use stream::fetch_blob_to;

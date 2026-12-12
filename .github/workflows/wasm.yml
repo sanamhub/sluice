@@ -8,6 +8,7 @@ on:
     branches: [main]
     paths:
       - crates/sluice-wasm/**
+      - crates/sluice-manifest/**
       - Cargo.toml
       - Cargo.lock
       - rust-toolchain.toml
@@ -15,6 +16,7 @@ on:
   pull_request:
     paths:
       - crates/sluice-wasm/**
+      - crates/sluice-manifest/**
       - Cargo.toml
       - Cargo.lock
       - rust-toolchain.toml
