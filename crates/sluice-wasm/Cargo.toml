@@ -22,10 +22,21 @@ crate-type = ["cdylib", "rlib"]
 [dependencies]
 iroh = { version = "1.6", default-features = false, features = ["tls-ring"] }
 iroh-blobs = { version = "0.105.0", default-features = false }
+# The group a connection agreed on, which a tab's provider checks before it serves: iroh hands
+# back the handshake data and not its type. The release iroh itself depends on.
+noq-proto = { version = "1.6.0", default-features = false, features = ["rustls"] }
 # The hybrid group, `ring` plus RustCrypto's ML-KEM-768, shared with the relay image.
 sluice-pq = { path = "../sluice-pq" }
 # The ticket's decoder and rules, the same the native build applies.
 sluice-ticket = { path = "../sluice-ticket" }
+# The manifest and its packs, with the rules a native receiver applies, for what a tab sends and
+# what it receives.
+sluice-manifest = { path = "../sluice-manifest" }
+# A sent name is written in NFC, as the native sender writes it. The release the workspace pins.
+unicode-normalization.workspace = true
+# The status a send's provider reports to the page. The channel only, which builds for the target;
+# the release the lock already resolves through iroh.
+tokio = { version = "1.53.3", default-features = false, features = ["sync"] }
 # `ring`'s `wasm32_unknown_unknown_js` feature is what gives it an entropy source in a tab: without it
 # there is a provider and no random. The group itself is in `sluice-pq`.
 ring = { version = "0.17.14", features = ["wasm32_unknown_unknown_js"] }
@@ -49,6 +60,12 @@ tokio = { workspace = true, features = ["macros", "rt-multi-thread"] }
 # The native provider, `aws-lc-rs` as the product uses it, for the interop test against the tab's
 # hybrid. Host tests only: the wasm build never carries it.
 rustls = { version = "0.23.46", default-features = false, features = ["std", "aws_lc_rs"] }
+# The native builder and receiver, for the tests that compare a tab's manifest with the native one
+# byte for byte and have a native receive fetch what a tab sends. Host tests only. The core sets
+# its own `aws-lc-rs` provider on every endpoint, so the tab's `tls-ring` in this build does not
+# change what its peers negotiate.
+sluice-core = { path = "../sluice-core" }
+tempfile.workspace = true
 
 
 [lints]
