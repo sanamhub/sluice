@@ -6,7 +6,12 @@ use std::{sync::Arc, time::Duration};
 uniffi::setup_scaffolding!("sluice");
 
 /// Why a call failed. The kinds are those of the CLI's exit codes.
+///
+/// Flat: each language gets the kind and the text, as its own exception's message. A field named
+/// `message` would clash with Kotlin's `Throwable.message`, and the generated Kotlin would not
+/// compile.
 #[derive(Debug, thiserror::Error, uniffi::Error)]
+#[uniffi(flat_error)]
 pub enum SluiceError {
     /// The network failed or the peer went away; trying again may work.
     #[error("{message}")]
