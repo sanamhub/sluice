@@ -243,6 +243,16 @@ sluice --version
 and the build is not the one CI tested. Upgrade with `git pull` and the same `cargo install` line,
 which needs `--force` once `sluice` is installed. Uninstall with `cargo uninstall sluice-cli`.
 
+## Mount needs a file system driver
+
+`sluice mount` is the one command that needs something besides the binary. Linux needs FUSE (the
+`fuse3` package). macOS needs [macFUSE](https://macfuse.github.io), installed with its package or
+`brew install --cask macfuse`; on Apple Silicon its kernel extension needs Reduced Security in
+Recovery and an Allow in System Settings, which its
+[guide](https://github.com/macfuse/macfuse/wiki/Getting-Started) walks through. The binary does not
+link macFUSE, so every other command works without it, and `mount` says when it is missing. Windows
+needs nothing: the mount uses Cloud Files, which Windows 10 1709 and later have.
+
 ## What a binary carries
 
 Each binary also carries its dependency tree from `cargo auditable`, which `cargo audit bin sluice`
