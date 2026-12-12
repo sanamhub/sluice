@@ -12,6 +12,7 @@ use iroh::{
 };
 use subtle::ConstantTimeEq;
 
+use super::control::ControlGate;
 use super::limits::{Held, Limits, lock};
 use crate::device::{Devices, Grant};
 use crate::engine::now_ms;
@@ -39,6 +40,9 @@ struct Pending {
     expires_ms: u64,
     /// The label the ticket's maker gave the device, if it gave one.
     label: Option<String>,
+    /// The paired device that asked for the ticket over remote control, or `None` for the local
+    /// user. A revoke of that device forgets it.
+    issuer: Option<[u8; 32]>,
     /// The endpoint id that redeemed it, once one has.
     redeemed_by: Option<[u8; 32]>,
 }
@@ -79,6 +83,7 @@ impl Pairing {
         grant: Grant,
         expires_ms: u64,
         label: Option<String>,
+        issuer: Option<[u8; 32]>,
     ) {
         lock(&self.tickets).insert(
             secret,
@@ -86,6 +91,7 @@ impl Pairing {
                 grant,
                 expires_ms,
                 label,
+                issuer,
                 redeemed_by: None,
             },
         );
@@ -131,9 +137,11 @@ impl Pairing {
         }
     }
 
-    /// Forgets the ticket that made `peer`'s grant, so a retry after a revoke is refused.
+    /// Forgets the ticket that made `peer`'s grant, so a retry after a revoke is refused, and every
+    /// ticket `peer` asked for, so a revoked device leaves no invitation behind.
     pub(super) fn forget(&self, peer: [u8; 32]) {
-        lock(&self.tickets).retain(|_, pending| pending.redeemed_by != Some(peer));
+        lock(&self.tickets)
+            .retain(|_, pending| pending.redeemed_by != Some(peer) && pending.issuer != Some(peer));
     }
 }
 
@@ -142,6 +150,8 @@ pub(super) struct PairHandler {
     pub(super) pairing: Arc<Pairing>,
     pub(super) limits: Limits,
     pub(super) held: Held,
+    /// Turned on when this pairing writes the first `control` grant.
+    pub(super) control: Arc<ControlGate>,
 }
 
 impl std::fmt::Debug for PairHandler {
@@ -179,10 +189,15 @@ impl PairHandler {
             return;
         };
         let redeeming = tokio::time::timeout(READ_WAIT, read_secret(&mut recv)).await;
-        let status = match redeeming {
-            Ok(Ok(secret)) => self.pairing.redeem(peer, &secret).status(),
-            _ => Redeemed::Refused.status(),
+        let redeemed = match redeeming {
+            Ok(Ok(secret)) => self.pairing.redeem(peer, &secret),
+            _ => Redeemed::Refused,
         };
+        if redeemed == Redeemed::Accepted {
+            // The control listener is on before the device reads that it may use it.
+            self.control.refresh();
+        }
+        let status = redeemed.status();
         let _ = send.write_all(&[status]).await;
         let _ = send.finish();
     }

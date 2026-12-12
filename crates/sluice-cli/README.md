@@ -7,7 +7,11 @@ checks your setup with `doctor`, and prints shell completions. It owns the subco
 `sluice pair` makes a pairing ticket on a running daemon, redeems one on this device with
 `--redeem`, or shows the daemons this device has paired with with `--list`. `sluice devices` lists,
 renames and revokes the devices a daemon has granted, and `sluice deliver` hands a file or folder to
-a daemon this device paired with, which receives it into its inbox. A pairing ticket is a bearer
+a daemon this device paired with, which receives it into its inbox. With `--remote NAME`,
+`sluice daemon status`, `sluice daemon stop`, `sluice pair` and `sluice devices` call the daemon
+this device paired with under that name instead of the local one, over iroh, which needs a `control`
+grant there (`sluice pair --grant control`). Over `--remote`, a daemon makes deliver tickets only and
+`devices revoke` removes only this device. A pairing ticket is a bearer
 invitation: it is a secret until it expires, it works once, and the ticket is the only line a pairing
 writes to standard output.
 

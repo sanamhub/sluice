@@ -476,7 +476,24 @@ process with no socket.
   checks the identity of the output folder where it opens it.
 - **Jobs.** At most 16 run at once, and the last 64 finished ones stay listed. A watcher has a buffer
   of 256 events; one that falls behind loses the newest and reads a `dropped` event with the count in
-  their place.
+  their place, and one whose buffer has been full for 10 seconds has its call ended with
+  `RESOURCE_EXHAUSTED` and the count of what it missed.
+- **Remote control.** The same server runs on the daemon's identity endpoint for a device with a
+  `control` grant, on `/sluice/control/1` (ADR 0039, `SPEC.md` section 11.4). The endpoint offers
+  that ALPN only while a `control` grant exists: the first one written turns it on and the last
+  revoke turns it off. Each connection carries one stream, which becomes one HTTP/2 connection of
+  the server. The grant is read at three places: the engine reads it when it accepts the connection
+  and again when the stream opens, and closes a peer without one before a byte of the stream is
+  read; an interceptor reads it on every call and answers `PERMISSION_DENIED`. A revoke closes the
+  device's connections, and so its watches. Over this path `CreatePairing` makes `deliver` tickets
+  only and `RevokeDevice` revokes only the caller; a revoke forgets the tickets that device made.
+  The limits are the socket's: 1 MiB a message, 64 calls a connection, 32 connections, counted from
+  accept and before the stream opens, with a 1 MiB window per call and 8 MiB per connection, so a
+  watch nobody reads cannot stall another call. A connection must open its stream within 10
+  seconds, is closed after 5 minutes with no call in flight, and is pinged every 30 seconds. A device dials with
+  `sluice daemon status --remote NAME`, `sluice pair --remote NAME` and
+  `sluice devices --remote NAME`, using the daemon it saved under that name when it redeemed the
+  ticket.
 - **Tickets.** A ticket is a secret. The call that makes one gets it back, and it is in no job
   summary, event, error or log line.
 - **Stopping.** A signal, or the `Shutdown` call, cancels running jobs, keeps a receive's partial

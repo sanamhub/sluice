@@ -61,3 +61,4 @@ Examples:
   sluice daemon --root ~/Shared --inbox ~/Shared/inbox
   sluice daemon --root ~/Shared --ui      Also serve the page for `sluice ui`
   sluice daemon status
+  sluice daemon status --remote nas       The daemon this device paired with as nas

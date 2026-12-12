@@ -8,32 +8,30 @@ use crate::error::ApiError;
 use crate::proto;
 
 impl Service {
-    /// Makes a pairing ticket for one device and one grant, valid for a while.
+    /// Makes a pairing ticket for one device and one grant, valid for a while. `issuer` is the
+    /// paired device that asked over remote control, or `None` for the local user, and a revoke of
+    /// that device forgets the ticket.
     pub fn create_pairing(
         &self,
         request: proto::CreatePairingRequest,
+        issuer: Option<[u8; 32]>,
     ) -> Result<proto::CreatePairingResponse, ApiError> {
         let listener = self.listener()?;
         let grant = match proto::Grant::try_from(request.grant) {
             Ok(proto::Grant::Deliver) => Grant::Deliver,
-            // `control` is defined so a 1.2 daemon can grant it, and refused here: a control peer
-            // is the daemon's user, and 1.1 serves no control listener.
-            Ok(proto::Grant::Control) => {
-                return Err(ApiError::Refused(
-                    "a control grant is written in 1.2; this daemon grants deliver only"
-                        .to_string(),
-                ));
-            }
+            // A control peer is the daemon's user, so the ticket that makes one says so when it
+            // is printed, and the device list shows the grant.
+            Ok(proto::Grant::Control) => Grant::Control,
             _ => {
                 return Err(ApiError::Invalid(
-                    "a pairing ticket needs a grant: deliver".to_string(),
+                    "a pairing ticket needs a grant: deliver or control".to_string(),
                 ));
             }
         };
         let ttl = (request.ttl_seconds > 0).then_some(request.ttl_seconds);
         let label = (!request.label.trim().is_empty()).then_some(request.label.as_str());
         let ticket = listener
-            .pair(grant, ttl, label)
+            .pair(grant, ttl, label, issuer)
             .map_err(|error| ApiError::from_core(&error, ""))?;
         Ok(proto::CreatePairingResponse {
             ticket: Some(proto::Ticket { text: ticket.text }),

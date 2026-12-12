@@ -48,8 +48,8 @@ pub use object::{
     Facts, ObjectId, Pins, facts, is_link, is_name_surrogate_tag, open_file, open_folder, volume_of,
 };
 pub use paired::{
-    Attached, DEFAULT_INBOX_QUOTA, Delivery, InboxFolder, Listener, PairOutcome, PairTicket,
-    deliver_to, redeem,
+    Attached, ControlCloser, ControlDialer, ControlStream, DEFAULT_INBOX_QUOTA, Delivery,
+    InboxFolder, Listener, MAX_CONTROL_CONNECTIONS, PairOutcome, PairTicket, deliver_to, redeem,
 };
 pub use policy::access_modes;
 pub use rate::Rate;

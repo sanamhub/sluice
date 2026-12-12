@@ -12,6 +12,7 @@ use sluice_core::ticket::{Body, Ticket};
 use sluice_core::{Error, Home};
 
 use crate::output::{Format, Output};
+use crate::target::Target;
 
 /// What a pairing ticket gives.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, ValueEnum)]
@@ -19,7 +20,8 @@ pub enum GrantArg {
     /// Hand the daemon content for its inbox, and nothing else.
     #[default]
     Deliver,
-    /// Every call of the control interface. Reserved for 1.2, and refused today.
+    /// Every call of the control interface, from another device: the holder can do what this
+    /// computer's user can do with the daemon.
     Control,
 }
 
@@ -57,6 +59,10 @@ pub struct PairArgs {
     /// Show the daemons this device has paired with, and what they granted
     #[arg(long)]
     pub list: bool,
+    /// Ask the daemon this device paired with under this name, with a control grant, for the
+    /// ticket instead of the local one. Such a daemon makes deliver tickets only
+    #[arg(long, value_name = "NAME", conflicts_with_all = ["redeem", "list"])]
+    pub remote: Option<String>,
 }
 
 /// What a device call asks a running daemon.
@@ -83,6 +89,10 @@ pub enum DevicesAction {
 pub struct DevicesArgs {
     #[command(subcommand)]
     pub action: DevicesAction,
+    /// Manage the devices of the daemon this device paired with under this name, with a control
+    /// grant, instead of the local one
+    #[arg(long, global = true, value_name = "NAME")]
+    pub remote: Option<String>,
 }
 
 /// Runs `sluice pair`.
@@ -103,95 +113,114 @@ pub fn run_pair(args: &PairArgs, output: &Output) -> Result<u8, Error> {
 pub fn run_devices(args: &DevicesArgs, output: &Output) -> Result<u8, Error> {
     let runtime = runtime()?;
     runtime.block_on(async {
-        match &args.action {
-            DevicesAction::List => list_devices(output).await,
-            DevicesAction::Rename { device, label } => {
-                let mut client = client().await?;
-                let devices = client
-                    .list_devices(ListDevicesRequest {})
-                    .await
-                    .map_err(answered)?
-                    .into_inner()
-                    .devices;
-                let at = find_device(&devices, device)?;
-                let renamed = client
-                    .rename_device(RenameDeviceRequest {
-                        endpoint_id: at.endpoint_id.clone(),
-                        label: label.clone(),
-                    })
-                    .await
-                    .map_err(answered)?
-                    .into_inner()
-                    .device;
-                match output.format() {
-                    Format::Human => output.write_stdout(&format!(
-                        "renamed {} to {}\n",
-                        at.endpoint_id,
-                        renamed
-                            .as_ref()
-                            .map_or(label.as_str(), |device| device.label.as_str())
-                    )),
-                    Format::Json => output.write_stdout(&format!(
-                        "{}\n",
-                        serde_json::json!({
-                            "renamed": at.endpoint_id,
-                            "label": renamed.as_ref().map(|device| device.label.clone()),
-                        })
-                    )),
-                }?;
-                Ok(0)
-            }
-            DevicesAction::Revoke { device } => {
-                let mut client = client().await?;
-                let devices = client
-                    .list_devices(ListDevicesRequest {})
-                    .await
-                    .map_err(answered)?
-                    .into_inner()
-                    .devices;
-                let at = find_device(&devices, device)?;
-                let revoked = client
-                    .revoke_device(RevokeDeviceRequest {
-                        endpoint_id: at.endpoint_id.clone(),
-                    })
-                    .await
-                    .map_err(answered)?
-                    .into_inner()
-                    .revoked;
-                match output.format() {
-                    Format::Human => output.write_stdout(&format!(
-                        "{} {}\n",
-                        if revoked { "revoked" } else { "no grant for" },
-                        at.endpoint_id
-                    )),
-                    Format::Json => output.write_stdout(&format!(
-                        "{}\n",
-                        serde_json::json!({ "revoked": revoked, "endpoint_id": at.endpoint_id })
-                    )),
-                }?;
-                Ok(0)
-            }
-        }
+        let mut target = Target::connect(args.remote.as_deref()).await?;
+        let answer = devices(&args.action, &mut target.client, output).await;
+        target.close().await;
+        answer
     })
+}
+
+/// Runs one `sluice devices` action on `client`.
+async fn devices(
+    action: &DevicesAction,
+    client: &mut sluice_api::Client,
+    output: &Output,
+) -> Result<u8, Error> {
+    match action {
+        DevicesAction::List => list_devices(client, output).await,
+        DevicesAction::Rename { device, label } => {
+            let devices = client
+                .list_devices(ListDevicesRequest {})
+                .await
+                .map_err(answered)?
+                .into_inner()
+                .devices;
+            let at = find_device(&devices, device)?;
+            let renamed = client
+                .rename_device(RenameDeviceRequest {
+                    endpoint_id: at.endpoint_id.clone(),
+                    label: label.clone(),
+                })
+                .await
+                .map_err(answered)?
+                .into_inner()
+                .device;
+            match output.format() {
+                Format::Human => output.write_stdout(&format!(
+                    "renamed {} to {}\n",
+                    at.endpoint_id,
+                    renamed
+                        .as_ref()
+                        .map_or(label.as_str(), |device| device.label.as_str())
+                )),
+                Format::Json => output.write_stdout(&format!(
+                    "{}\n",
+                    serde_json::json!({
+                        "renamed": at.endpoint_id,
+                        "label": renamed.as_ref().map(|device| device.label.clone()),
+                    })
+                )),
+            }?;
+            Ok(0)
+        }
+        DevicesAction::Revoke { device } => {
+            let devices = client
+                .list_devices(ListDevicesRequest {})
+                .await
+                .map_err(answered)?
+                .into_inner()
+                .devices;
+            let at = find_device(&devices, device)?;
+            let revoked = client
+                .revoke_device(RevokeDeviceRequest {
+                    endpoint_id: at.endpoint_id.clone(),
+                })
+                .await
+                .map_err(answered)?
+                .into_inner()
+                .revoked;
+            match output.format() {
+                Format::Human => output.write_stdout(&format!(
+                    "{} {}\n",
+                    if revoked { "revoked" } else { "no grant for" },
+                    at.endpoint_id
+                )),
+                Format::Json => output.write_stdout(&format!(
+                    "{}\n",
+                    serde_json::json!({ "revoked": revoked, "endpoint_id": at.endpoint_id })
+                )),
+            }?;
+            Ok(0)
+        }
+    }
 }
 
 /// Asks a running daemon for a ticket and prints it. The ticket is secret material and is the one
 /// line this command writes to standard output.
 async fn create(args: &PairArgs, output: &Output) -> Result<u8, Error> {
-    let mut client = client().await?;
-    let answer = client
+    let mut target = Target::connect(args.remote.as_deref()).await?;
+    let answer = target
+        .client
         .create_pairing(CreatePairingRequest {
             grant: proto::Grant::from(args.grant) as i32,
             ttl_seconds: args.ttl.unwrap_or(0),
             label: args.name.clone().unwrap_or_default(),
         })
-        .await
-        .map_err(answered)?
-        .into_inner();
+        .await;
+    target.close().await;
+    let answer = answer.map_err(answered)?.into_inner();
     let ticket = answer
         .ticket
         .ok_or_else(|| Error::Network("the daemon answered no ticket".to_string()))?;
     crate::events::ticket(*output, &ticket.text)?;
+    if args.grant == GrantArg::Control {
+        // A control device is as powerful as the person at the keyboard, so the ticket says so
+        // where its maker reads it, and never on stdout, which holds only the ticket.
+        output.write_stderr(
+            "this ticket gives control: the device that redeems it can do whatever you can do with \
+             this daemon, list the names under every root and send any file in them\n",
+        );
+    }
     Ok(0)
 }
 
@@ -283,8 +312,7 @@ fn list_paired(output: &Output) -> Result<u8, Error> {
 }
 
 /// The devices a running daemon has granted.
-async fn list_devices(output: &Output) -> Result<u8, Error> {
-    let mut client = client().await?;
+async fn list_devices(client: &mut sluice_api::Client, output: &Output) -> Result<u8, Error> {
     let devices = client
         .list_devices(ListDevicesRequest {})
         .await
@@ -356,13 +384,6 @@ fn grant_name(grant: i32) -> &'static str {
         Ok(proto::Grant::Control) => "control",
         _ => "unknown",
     }
-}
-
-/// The daemon's local control client.
-async fn client() -> Result<sluice_api::Client, Error> {
-    sluice_api::connect(&Home::locate()?)
-        .await
-        .map_err(crate::daemon::refused)
 }
 
 /// A refusal from the daemon, as the kind of error that says what happened.

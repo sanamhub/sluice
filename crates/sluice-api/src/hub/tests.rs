@@ -94,3 +94,30 @@ async fn a_job_has_a_limit_on_its_watchers() {
         "watchers that went away free their places"
     );
 }
+
+/// A watcher whose buffer stays full is stalled once the limit passes, and is told how many events
+/// it will not get. A read makes room and starts the clock again.
+#[tokio::test]
+async fn a_watcher_whose_buffer_stays_full_is_stalled_with_a_count() {
+    let hub = Hub::default();
+    let mut watcher = hub.watch("job-1").unwrap();
+    for n in 0..WATCH_BUFFER as u64 - 1 {
+        hub.publish(&progress(n));
+    }
+    assert_eq!(watcher.stalled(Duration::ZERO), None, "not full yet");
+    for n in 0..11 {
+        hub.publish(&progress(n));
+    }
+    assert_eq!(
+        watcher.stalled(Duration::ZERO),
+        Some(WATCH_BUFFER as u64 + 10),
+        "the waiting events and the dropped ones"
+    );
+    assert_eq!(
+        watcher.stalled(STALL_LIMIT),
+        None,
+        "the limit has not passed"
+    );
+    watcher.next().await.unwrap();
+    assert_eq!(watcher.stalled(Duration::ZERO), None, "a read made room");
+}

@@ -3,7 +3,10 @@
 
 use iroh::Endpoint;
 
-use super::super::{ALPN_DELIVER, ALPN_PAIR, Congestion, Receiver, RelayModeChoice};
+use super::super::{
+    ALPN_CONTROL, ALPN_DELIVER, ALPN_PAIR, Congestion, Receiver, RelayModeChoice, endpoint,
+};
+use super::control::ControlStream;
 use super::{Body, Error, Home, Ticket};
 use crate::device::Grant;
 use crate::paired::PairedDaemon;
@@ -119,6 +122,56 @@ pub async fn deliver_to(
         [status] => Ok(*status),
         // No status byte is a refusal: the daemon defines 0x00, 0x01 and 0x02 only.
         _ => Ok(0x01),
+    }
+}
+
+/// Opens control connections from this device to one daemon it paired with, `SPEC.md` section
+/// 11.4. It binds one endpoint with the home's identity, which is the id the daemon granted, and
+/// each [`ControlDialer::open`] is one connection carrying one stream.
+pub struct ControlDialer {
+    endpoint: Endpoint,
+    daemon: PairedDaemon,
+}
+
+impl ControlDialer {
+    /// Binds this device's endpoint for `daemon`, with the relay its pairing ticket named.
+    pub async fn bind(home: &Home, daemon: PairedDaemon) -> Result<Self, Error> {
+        let relay = match &daemon.relay {
+            Some(url) => RelayModeChoice::Url(url.clone()),
+            None => RelayModeChoice::Disabled,
+        };
+        let seed = home.identity()?.secret_seed();
+        let endpoint = endpoint::bind(Some(seed), &relay, Congestion::Cubic, None).await?;
+        if !matches!(relay, RelayModeChoice::Disabled | RelayModeChoice::Loopback) {
+            endpoint::wait_for_online(&endpoint).await?;
+        }
+        Ok(Self { endpoint, daemon })
+    }
+
+    /// Dials the daemon on `/sluice/control/1` and opens the connection's one stream. A daemon that
+    /// serves no control listener closes the connection at the handshake, and one that holds no
+    /// `control` grant for this device closes it when the stream opens.
+    pub async fn open(&self) -> Result<ControlStream, Error> {
+        let (events, _rx) = tokio::sync::mpsc::unbounded_channel();
+        let conn = super::super::receiver::dial(
+            &self.endpoint,
+            self.daemon.endpoint_id,
+            &self.daemon.addrs,
+            self.daemon.relay.as_deref(),
+            ALPN_CONTROL,
+            events,
+        )
+        .await?;
+        let (send, recv) = conn
+            .open_bi()
+            .await
+            .map_err(|e| Error::Network(format!("cannot open the control stream: {e}")))?;
+        Ok(ControlStream::new(conn, send, recv))
+    }
+
+    /// Closes this device's endpoint, and with it every connection it opened.
+    pub async fn close(&self) {
+        self.endpoint.close().await;
     }
 }
 

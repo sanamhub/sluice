@@ -96,7 +96,14 @@ is an application, not a library, so nothing here depends on it.
      Nothing else. It cannot list a name, read a file, start a send, watch a job or call the control
      interface.
    - `control`: every call of `proto/sluice/v1`, including the three that manage devices and
-     `Shutdown`. It includes what `deliver` allows.
+     `Shutdown`, with two limits. It includes what `deliver` allows.
+   - The two limits are least privilege for a device that is not the daemon's own computer: over
+     remote control `CreatePairing` makes `deliver` tickets only, and `RevokeDevice` revokes only
+     the caller. A control device that could make another control device, or revoke the others,
+     could make itself permanent: a revoke of it would leave its successor. A `deliver` ticket a
+     device made is forgotten when that device is revoked, for the same reason. `Shutdown` stays
+     allowed, because stopping the daemon is what `sluice daemon stop --remote` is for, and it
+     grants nothing.
    - `sluice pair --grant deliver|control`, and no flag means `deliver`.
    - Why two: a control peer is the daemon's user. It can list the names under every root and start
      a send of any file there to a ticket it holds. The two things people asked for are not the same
@@ -224,12 +231,14 @@ is an application, not a library, so nothing here depends on it.
 
 **Does remote control ship with `deliver`?**
 
-Recommendation: `deliver` ships first, and the `control` listener is served once a client exists
-that shows a remote daemon's jobs. `deliver` is one direction and one request, and its failure lands
-in a folder a person can look at. `control` is a remote administrator: the whole interface, on a
-device with no window into what it can do. The wire is defined for both, and a daemon that serves
-only `deliver` has no control listener, so serving `control` later breaks nothing. Until then a
-second laptop cannot drive a NAS; it can still send into the inbox.
+Recommendation: `deliver` ships first, and the `control` listener follows with a client that drives
+a remote daemon. `deliver` is one direction and one request, and its failure lands in a folder a
+person can look at. `control` is a remote administrator: the whole interface, on a device with no
+window into what it can do. The wire is defined for both, and a daemon that grants only `deliver`
+has no control listener, so serving `control` breaks nothing. The client is the generated one over
+two `Channel` values, and the command line reaches it with `--remote NAME` on `daemon status`,
+`daemon stop`, `pair` and `devices`, where `NAME` is the daemon this device saved when it redeemed
+the ticket.
 
 **Inbox behaviour for `deliver`.**
 
@@ -295,8 +304,8 @@ snapshot on the wire.
   changes with them in the change that implements this.
 - A `control` device is as powerful as the person at the keyboard. The ticket that makes one and the
   device list must both say so.
-- `deliver` is served. The control ALPN is defined and not registered, so no daemon runs a control
-  listener.
+- `deliver` and `control` are both served. A daemon offers the control ALPN only while a device
+  holds a `control` grant, so a daemon nobody granted control has no control listener.
 - The inbox can hold 10 GiB that the daemon never cleans. The quota stops it growing, and the user
   decides what to delete.
 - A pairing ticket in a terminal, a chat or a screenshot is a live invitation for 10 minutes. The

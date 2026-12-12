@@ -14,7 +14,7 @@ Options:
 
           Possible values:
           - deliver: Hand the daemon content for its inbox, and nothing else
-          - control: Every call of the control interface. Reserved for 1.2, and refused today
+          - control: Every call of the control interface, from another device: the holder can do what this computer's user can do with the daemon
           
           [default: deliver]
 
@@ -46,10 +46,14 @@ Options:
       --list
           Show the daemons this device has paired with, and what they granted
 
+      --remote <NAME>
+          Ask the daemon this device paired with under this name, with a control grant, for the ticket instead of the local one. Such a daemon makes deliver tickets only
+
   -h, --help
           Print help (see a summary with '-h')
 
 Examples:
   sluice pair --name phone                On the daemon's machine: print a pairing ticket
+  sluice pair --grant control --name laptop
   sluice pair --redeem <TICKET> --name desk
   sluice pair --list
