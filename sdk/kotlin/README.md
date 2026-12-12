@@ -50,7 +50,7 @@ against the host build of the library in `target/release`:
 ```sh
 bash sdk/kotlin/build-aar.sh
 cd sdk/kotlin
-gradle assembleRelease testReleaseUnitTest   # build/outputs/aar/sluice-android-release.aar
+gradle assembleRelease testDebugUnitTest   # build/outputs/aar/sluice-android-release.aar
 ```
 
 The unit tests load the host library, so they run on Linux and macOS.
