@@ -11,9 +11,9 @@ use super::handles::Below;
 use super::hash::{self, Facts, HashFault};
 use super::walk::{Item, What};
 use super::{Finding, Reason};
-use crate::manifest::entry::{Entry, Kind, Loc, PackRef};
 use crate::manifest::pack::{Place, Planner};
 use crate::manifest::path::ManifestPath;
+use crate::manifest::{Entry, Kind, Loc, PackRef};
 
 /// What the items came to, in manifest order.
 pub(super) struct Assembled {

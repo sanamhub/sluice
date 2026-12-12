@@ -6,7 +6,7 @@ use std::path::Path;
 
 use crate::Error;
 use crate::engine::open_folder;
-use crate::manifest::{Build, ConfinedArg, Manifest};
+use crate::manifest::{Build, ConfinedArg, FromDisk, Manifest};
 
 fn folder_arg(folder: &Path) -> ConfinedArg {
     let name = folder.file_name().unwrap().to_string_lossy().into_owned();

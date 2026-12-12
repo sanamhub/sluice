@@ -1,6 +1,6 @@
 use super::LinkTarget;
 use crate::Error;
-use crate::manifest::path::ManifestPath;
+use crate::path::ManifestPath;
 
 fn rule(text: &str) -> Option<u8> {
     LinkTarget::parse_rule(text).err()

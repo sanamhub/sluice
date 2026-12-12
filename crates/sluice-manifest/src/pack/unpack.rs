@@ -7,14 +7,14 @@
 use std::ops::Range;
 
 use crate::Error;
-use crate::manifest::{Loc, Manifest};
+use crate::{Loc, Manifest};
 
 /// A run of bytes of one piece that belongs to one file.
 ///
 /// # Examples
 ///
 /// ```
-/// use sluice_core::manifest::pack::Run;
+/// use sluice_manifest::pack::Run;
 ///
 /// let run = Run { entry: 3, bytes: 0..10, ends: true };
 /// assert_eq!(run.bytes.len(), 10);
@@ -37,10 +37,10 @@ pub struct Run {
 /// # Examples
 ///
 /// ```
-/// use sluice_core::manifest::{Entry, Kind, Loc, Manifest, PackRef, path::ManifestPath};
-/// use sluice_core::manifest::pack::{Run, Unpacker};
+/// use sluice_manifest::{Entry, Kind, Loc, Manifest, PackRef, path::ManifestPath};
+/// use sluice_manifest::pack::{Run, Unpacker};
 ///
-/// let file = |name: &str, offset: u64, len: u64| -> Result<Entry, sluice_core::Error> {
+/// let file = |name: &str, offset: u64, len: u64| -> Result<Entry, sluice_manifest::Error> {
 ///     Ok(Entry {
 ///         path: ManifestPath::parse(name)?,
 ///         kind: Kind::File,
@@ -65,7 +65,7 @@ pub struct Run {
 /// );
 /// assert_eq!(unpacker.feed(b"rld")?, [Run { entry: 1, bytes: 0..3, ends: true }]);
 /// unpacker.finish()?;
-/// # Ok::<(), sluice_core::Error>(())
+/// # Ok::<(), sluice_manifest::Error>(())
 /// ```
 #[derive(Debug)]
 pub struct Unpacker {
@@ -91,11 +91,11 @@ impl Unpacker {
     /// # Examples
     ///
     /// ```
-    /// use sluice_core::manifest::{Manifest, pack::Unpacker};
+    /// use sluice_manifest::{Manifest, pack::Unpacker};
     ///
     /// let empty = Manifest::new(vec![], vec![])?;
     /// assert!(Unpacker::new(&empty, 0).is_err());
-    /// # Ok::<(), sluice_core::Error>(())
+    /// # Ok::<(), sluice_manifest::Error>(())
     /// ```
     pub fn new(manifest: &Manifest, pack_index: u32) -> Result<Self, Error> {
         let pack = usize::try_from(pack_index)

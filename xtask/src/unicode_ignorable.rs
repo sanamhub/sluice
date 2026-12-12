@@ -6,7 +6,7 @@
 //! header travel with the table:
 //!
 //! `cargo xtask unicode-ignorable DerivedCoreProperties-18.0.0.txt \
-//!     crates/sluice-core/src/manifest/path/ignorable.rs`
+//!     crates/sluice-manifest/src/path/ignorable.rs`
 
 use std::{fs, path::Path};
 

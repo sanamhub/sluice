@@ -6,7 +6,7 @@ use super::common::*;
 use crate::Error;
 use crate::manifest::build::build;
 use crate::manifest::build::walk::manifest_name;
-use crate::manifest::{Build, Kind, Limits, Manifest, Reason};
+use crate::manifest::{Build, FromDisk, Kind, Limits, Manifest, Reason};
 
 /// The decomposed spelling of `é`: `e` and a combining acute accent.
 const E_ACUTE_NFD: &str = "e\u{301}";

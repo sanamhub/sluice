@@ -2,20 +2,8 @@
 //! a message a peer chose. A terminal obeys an escape sequence or a bidirectional character in such
 //! text, so every such character is written as an escape before the text reaches it.
 
-/// The characters that can change what a terminal shows: the C0 and C1 controls, and the
-/// bidirectional formatting characters. `SPEC.md` section 8 refuses them in a path.
-pub(super) fn is_display_control(c: char) -> bool {
-    matches!(
-        c,
-        '\u{0}'..='\u{1f}'
-            | '\u{7f}'..='\u{9f}'
-            | '\u{61c}'
-            | '\u{200e}'
-            | '\u{200f}'
-            | '\u{202a}'..='\u{202e}'
-            | '\u{2066}'..='\u{2069}'
-    )
-}
+/// The characters that can change what a terminal shows, which path rule 6 refuses.
+use crate::path::is_display_control;
 
 /// The characters Unicode puts in the `Zl` and `Zp` categories. Each category holds exactly one
 /// code point, and a terminal may break the line at either of them, which a name or a message from
@@ -30,7 +18,7 @@ fn is_line_separator(c: char) -> bool {
 /// A terminal or a model shows such a character as nothing, so a name could carry text that no
 /// reader sees, or that a reader of the raw bytes sees and a person does not.
 fn is_escaped(c: char) -> bool {
-    is_display_control(c) || is_line_separator(c) || super::path::ignorable::is_ignorable(c)
+    is_display_control(c) || is_line_separator(c) || crate::path::is_ignorable(c)
 }
 
 /// `text` with every character that could change what a terminal shows written as an escape, so a
@@ -54,7 +42,7 @@ fn is_escaped(c: char) -> bool {
 /// # Examples
 ///
 /// ```
-/// use sluice_core::manifest::path::shown;
+/// use sluice_manifest::path::shown;
 ///
 /// assert_eq!(shown("a.txt"), "a.txt");
 /// assert_eq!(shown("report\u{202e}fdp.exe"), r"report\u{202e}fdp.exe");

@@ -7,7 +7,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use super::common::*;
 use crate::Error;
 use crate::manifest::build::hash::{HashFault, open, read_into};
-use crate::manifest::{Build, Kind, Limits, Loc, Manifest, PackRef, build::build};
+use crate::manifest::{Build, FromDisk, Kind, Limits, Loc, Manifest, PackRef, build::build};
 
 #[test]
 fn every_folder_has_an_entry_and_the_folder_that_was_sent_has_none() {

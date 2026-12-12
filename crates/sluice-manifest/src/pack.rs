@@ -15,7 +15,7 @@ pub use unpack::{Run, Unpacker};
 /// # Examples
 ///
 /// ```
-/// assert_eq!(sluice_core::manifest::pack::PACK_THRESHOLD, 1 << 20);
+/// assert_eq!(sluice_manifest::pack::PACK_THRESHOLD, 1 << 20);
 /// ```
 pub const PACK_THRESHOLD: u64 = 1_048_576;
 
@@ -24,7 +24,7 @@ pub const PACK_THRESHOLD: u64 = 1_048_576;
 /// # Examples
 ///
 /// ```
-/// assert_eq!(sluice_core::manifest::pack::PACK_TARGET, 64 << 20);
+/// assert_eq!(sluice_manifest::pack::PACK_TARGET, 64 << 20);
 /// ```
 pub const PACK_TARGET: u64 = 67_108_864;
 
@@ -33,7 +33,7 @@ pub const PACK_TARGET: u64 = 67_108_864;
 /// # Examples
 ///
 /// ```
-/// use sluice_core::manifest::pack::Place;
+/// use sluice_manifest::pack::Place;
 ///
 /// let first = Place::Packed { pack_index: 0, offset: 0, len: 10 };
 /// assert_ne!(first, Place::Blob);
@@ -60,7 +60,7 @@ pub enum Place {
 /// # Examples
 ///
 /// ```
-/// use sluice_core::manifest::pack::{layout, Place};
+/// use sluice_manifest::pack::{layout, Place};
 ///
 /// let out = layout(&[Some(3), None, Some(4)]);
 /// assert_eq!(out.places[1], Place::None);
@@ -80,7 +80,7 @@ pub struct Layout {
 /// # Examples
 ///
 /// ```
-/// use sluice_core::manifest::pack::{layout, Place, PACK_THRESHOLD};
+/// use sluice_manifest::pack::{layout, Place, PACK_THRESHOLD};
 ///
 /// let out = layout(&[Some(0), Some(100), Some(PACK_THRESHOLD), Some(50)]);
 /// assert_eq!(
@@ -107,8 +107,19 @@ pub fn layout(sizes: &[Option<u64>]) -> Layout {
 }
 
 /// The algorithm one file at a time, for a builder that learns each size as it opens the file.
-#[derive(Default)]
-pub(super) struct Planner {
+///
+/// # Examples
+///
+/// ```
+/// use sluice_manifest::pack::{Place, Planner};
+///
+/// let mut planner = Planner::default();
+/// assert_eq!(planner.place(5), Place::Packed { pack_index: 0, offset: 0, len: 5 });
+/// assert_eq!(planner.place(2 << 20), Place::Blob);
+/// assert_eq!(planner.finish(), [5]);
+/// ```
+#[derive(Debug, Default)]
+pub struct Planner {
     /// The sizes of the packs that are closed.
     closed: Vec<u64>,
     /// The size of the open pack, whose index is `closed.len()`.
@@ -117,7 +128,7 @@ pub(super) struct Planner {
 
 impl Planner {
     /// Steps 2 to 5 of the algorithm for a file of `size` bytes.
-    pub(super) fn place(&mut self, size: u64) -> Place {
+    pub fn place(&mut self, size: u64) -> Place {
         if size == 0 || size >= PACK_THRESHOLD {
             return Place::Blob;
         }
@@ -136,7 +147,7 @@ impl Planner {
     }
 
     /// Step 6: the open pack is closed if it has bytes.
-    pub(super) fn finish(mut self) -> Vec<u64> {
+    pub fn finish(mut self) -> Vec<u64> {
         if self.open > 0 {
             self.closed.push(self.open);
         }

@@ -13,7 +13,7 @@ use super::import_blobs;
 use crate::Error;
 use crate::engine::open_folder;
 use crate::engine::send::copy::{CHANGED, chunks};
-use crate::manifest::{Build, Built, ConfinedArg, Manifest};
+use crate::manifest::{Build, Built, ConfinedArg, FromDisk, Manifest};
 
 fn confined(folder: &Path) -> Built {
     let name = folder.file_name().unwrap().to_string_lossy().into_owned();
