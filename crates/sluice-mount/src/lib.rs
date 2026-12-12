@@ -31,7 +31,7 @@ pub async fn mount(
 ) -> Result<(), Error> {
     // A Mac without macFUSE is told so before the ticket's provider is dialled.
     #[cfg(target_os = "macos")]
-    macfuse::load()?;
+    macfuse::check()?;
     let (events, _) = tokio::sync::mpsc::unbounded_channel();
     let remote = engine::Remote::open(ticket, store_root, Limits::default(), events).await?;
     let served = serve(&remote, mountpoint, stop).await;
