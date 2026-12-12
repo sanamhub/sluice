@@ -72,7 +72,7 @@ fn a_name_in_another_case_finds_the_entry_and_an_exact_name_wins() {
 #[cfg(any(target_os = "linux", target_os = "macos"))]
 #[test]
 fn macfuse_mounts_read_only_without_finder_metadata() {
-    let options = crate::fuse::macos_options(std::path::Path::new("/Users/a/my, odd\\mount"));
+    let options = crate::fuse::macos::options(std::path::Path::new("/Users/a/my, odd\\mount"));
     assert_eq!(
         options,
         [
@@ -84,14 +84,14 @@ fn macfuse_mounts_read_only_without_finder_metadata() {
             "noapplexattr"
         ]
     );
-    let root = crate::fuse::macos_options(std::path::Path::new("/"));
+    let root = crate::fuse::macos::options(std::path::Path::new("/"));
     assert!(root.contains(&"volname=sluice".to_string()));
 }
 
 #[cfg(any(target_os = "linux", target_os = "macos"))]
 #[test]
 fn a_volume_name_keeps_only_safe_characters() {
-    let options = crate::fuse::macos_options(std::path::Path::new("/tmp/Q4 report-v1.2_x=$y;é"));
+    let options = crate::fuse::macos::options(std::path::Path::new("/tmp/Q4 report-v1.2_x=$y;é"));
     assert!(
         options.contains(&"volname=Q4 report-v1.2_x__y__".to_string()),
         "{options:?}"
