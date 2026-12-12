@@ -1,4 +1,7 @@
-//! The FUSE side of a mount: kernel requests answered from the tree and the reader.
+//! The FUSE side of a mount: kernel requests answered from the tree and the reader. Linux mounts
+//! through fuser's own code and `fusermount3`; macOS mounts through macFUSE's libfuse, opened when
+//! the mount starts (see `macfuse`), and fuser serves the descriptor it returns. Everything after
+//! the mount is the same code on both.
 
 use std::{
     ffi::OsStr,
@@ -9,8 +12,8 @@ use std::{
 
 use fuser::{
     BackgroundSession, Config, Errno, FileAttr, FileHandle, FileType, Filesystem, FopenFlags,
-    Generation, INodeNo, LockOwner, MountOption, OpenFlags, ReplyAttr, ReplyData, ReplyDirectory,
-    ReplyEntry, ReplyOpen, ReplyStatfs, Request,
+    Generation, INodeNo, LockOwner, OpenFlags, ReplyAttr, ReplyData, ReplyDirectory, ReplyEntry,
+    ReplyOpen, ReplyStatfs, ReplyXattr, Request,
 };
 use sluice_core::{Error, engine::Remote, manifest::Kind};
 
@@ -27,21 +30,21 @@ struct Mount {
     gid: u32,
 }
 
+/// A running mount. [`Mounted::stop`] unmounts it and waits for the thread that served it.
+pub(crate) struct Mounted {
+    session: BackgroundSession,
+    #[cfg(target_os = "macos")]
+    mountpoint: std::path::PathBuf,
+}
+
 pub(crate) fn spawn(
     remote: Arc<Remote>,
     runtime: tokio::runtime::Handle,
     mountpoint: &Path,
-) -> Result<BackgroundSession, Error> {
+) -> Result<Mounted, Error> {
     let tree = Tree::new(remote.entries());
     // The files appear owned by whoever owns the mount folder, which needs no unsafe call.
     let (uid, gid) = owner_of(mountpoint)?;
-    let mut config = Config::default();
-    config.mount_options = vec![
-        MountOption::RO,
-        MountOption::FSName("sluice".to_string()),
-        MountOption::Subtype("sluice".to_string()),
-        MountOption::DefaultPermissions,
-    ];
     let fs = Mount {
         remote,
         runtime,
@@ -49,12 +52,111 @@ pub(crate) fn spawn(
         uid,
         gid,
     };
-    fuser::spawn_mount(fs, mountpoint, &config).map_err(|e| {
+    start(fs, mountpoint)
+}
+
+#[cfg(target_os = "linux")]
+fn start(fs: Mount, mountpoint: &Path) -> Result<Mounted, Error> {
+    use fuser::MountOption;
+    let mut config = Config::default();
+    config.mount_options = vec![
+        MountOption::RO,
+        MountOption::FSName("sluice".to_string()),
+        MountOption::Subtype("sluice".to_string()),
+        MountOption::DefaultPermissions,
+    ];
+    let session = fuser::spawn_mount(fs, mountpoint, &config).map_err(|e| {
         Error::Policy(format!(
-            "cannot mount at {}: {e}. Is FUSE installed (fuse3 on Linux, macFUSE on macOS)?",
+            "cannot mount at {}: {e}. Is FUSE installed (the fuse3 package)?",
             mountpoint.display()
         ))
+    })?;
+    Ok(Mounted { session })
+}
+
+#[cfg(target_os = "macos")]
+fn start(fs: Mount, mountpoint: &Path) -> Result<Mounted, Error> {
+    let fd = crate::macfuse::mount(mountpoint, &macos_options(mountpoint))?;
+    // fuser reads the kernel's first request here, so a failure leaves a mount to remove.
+    let session = fuser::Session::from_fd(fs, fd, fuser::SessionACL::Owner, Config::default())
+        .and_then(fuser::Session::spawn)
+        .map_err(|e| {
+            let _ = unmount(mountpoint);
+            Error::Policy(format!("cannot mount at {}: {e}", mountpoint.display()))
+        })?;
+    Ok(Mounted {
+        session,
+        mountpoint: mountpoint.to_path_buf(),
     })
+}
+
+impl Mounted {
+    #[cfg(target_os = "linux")]
+    pub(crate) fn stop(self) -> Result<(), Error> {
+        // Dropping the session unmounts the folder and joins the thread that served it, which
+        // holds the last other reference to the reader.
+        drop(self.session);
+        Ok(())
+    }
+
+    #[cfg(target_os = "macos")]
+    pub(crate) fn stop(self) -> Result<(), Error> {
+        // A session fuser did not mount is not unmounted by fuser, so it is unmounted here. The
+        // kernel then ends the connection, and the thread that served it returns.
+        unmount(&self.mountpoint)?;
+        self.session
+            .join()
+            .map_err(|e| Error::Bug(format!("the mount did not stop: {e}")))
+    }
+}
+
+/// The options macFUSE mounts with. The volume is read-only and named after its folder, and
+/// `noappledouble` and `noapplexattr` stop Finder from looking for `._` files and Apple extended
+/// attributes, which a read-only mount could never hold. Kernel permission checks are macFUSE's
+/// default, so Linux's `default_permissions` has no counterpart here.
+#[cfg(any(test, target_os = "macos"))]
+pub(crate) fn macos_options(mountpoint: &Path) -> Vec<String> {
+    vec![
+        "ro".to_string(),
+        "fsname=sluice".to_string(),
+        format!("volname={}", volume_name(mountpoint)),
+        "noappledouble".to_string(),
+        "noapplexattr".to_string(),
+    ]
+}
+
+/// The folder's name as Finder's volume name. macFUSE's option parser cannot escape a comma or a
+/// backslash, so each becomes `_`.
+#[cfg(any(test, target_os = "macos"))]
+fn volume_name(mountpoint: &Path) -> String {
+    let name = mountpoint
+        .file_name()
+        .map(|n| n.to_string_lossy().replace([',', '\\'], "_"))
+        .unwrap_or_default();
+    if name.is_empty() {
+        "sluice".to_string()
+    } else {
+        name
+    }
+}
+
+/// Unmounts a macFUSE folder this user mounted, forcing it when a program still has a file open
+/// in it: stopping is what the user asked for, and nothing in the mount can be lost.
+#[cfg(target_os = "macos")]
+fn unmount(mountpoint: &Path) -> Result<(), Error> {
+    use nix::mount::{MntFlags, unmount};
+    unmount(mountpoint, MntFlags::empty())
+        .or_else(|e| match e {
+            nix::errno::Errno::EBUSY => unmount(mountpoint, MntFlags::MNT_FORCE),
+            other => Err(other),
+        })
+        .map_err(|e| {
+            Error::Policy(format!(
+                "cannot unmount {}: {e}; run `diskutil unmount force {}`",
+                mountpoint.display(),
+                mountpoint.display()
+            ))
+        })
 }
 
 fn owner_of(path: &Path) -> Result<(u32, u32), Error> {
@@ -109,9 +211,17 @@ fn file_type(kind: Kind) -> FileType {
 
 impl Filesystem for Mount {
     fn lookup(&self, _req: &Request, parent: INodeNo, name: &OsStr, reply: ReplyEntry) {
-        let found = name
-            .to_str()
-            .and_then(|name| self.tree.lookup(parent.0, name));
+        let found = name.to_str().and_then(|name| {
+            // fuser tells macFUSE the volume ignores case, as macOS volumes do by default, so there
+            // a name that differs only in case finds the entry. An exact match always wins.
+            self.tree.lookup(parent.0, name).or_else(|| {
+                if cfg!(target_os = "macos") {
+                    self.tree.lookup_ignoring_case(parent.0, name)
+                } else {
+                    None
+                }
+            })
+        });
         match found {
             Some(node) => reply.entry(&TTL, &self.attr(node), Generation(0)),
             None => reply.error(Errno::ENOENT),
@@ -208,6 +318,28 @@ impl Filesystem for Mount {
             }
         }
         reply.ok();
+    }
+
+    // A manifest carries no extended attributes, so every file has none. Answering here, rather than
+    // leaving fuser's "not implemented", keeps `ls -l@`, `xattr` and Finder from reading the mount as
+    // broken. Writing one is refused by the kernel, because the mount is read-only.
+    fn getxattr(
+        &self,
+        _req: &Request,
+        _ino: INodeNo,
+        _name: &OsStr,
+        _size: u32,
+        reply: ReplyXattr,
+    ) {
+        reply.error(Errno::NO_XATTR);
+    }
+
+    fn listxattr(&self, _req: &Request, _ino: INodeNo, size: u32, reply: ReplyXattr) {
+        if size == 0 {
+            reply.size(0);
+        } else {
+            reply.data(&[]);
+        }
     }
 
     fn statfs(&self, _req: &Request, _ino: INodeNo, reply: ReplyStatfs) {
