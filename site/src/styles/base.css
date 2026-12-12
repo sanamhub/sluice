@@ -238,6 +238,22 @@ button {
   background: color-mix(in srgb, var(--brass) 88%, white);
 }
 
+.button:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+  transform: none;
+}
+
+.button:disabled:hover {
+  border-color: var(--line-strong);
+  background: color-mix(in srgb, var(--stone) 70%, transparent);
+}
+
+.button.primary:disabled:hover {
+  border-color: transparent;
+  background: var(--brass);
+}
+
 .button svg {
   width: 1.1em;
   height: 1.1em;

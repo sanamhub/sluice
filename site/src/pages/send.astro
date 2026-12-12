@@ -1,0 +1,52 @@
+---
+// Sending from a tab (ADR 0040). The page is static; the send screen is one Svelte island that loads
+// the engine only when it runs. With no script the page says how to send with the app instead.
+import { APP_RELEASE } from "../data/links";
+import Base from "../layouts/Base.astro";
+import SendApp from "../components/send/SendApp.svelte";
+---
+
+<Base
+    title="Send files from your browser with Sluice"
+    description="Drop files or a folder, get a link, and send them straight to someone's browser or the Sluice app. Encrypted end to end, post-quantum, nothing stored."
+>
+    <section class="section send" aria-labelledby="send-title">
+        <div class="wrap send-inner">
+            <h1 id="send-title">Send files from this tab.</h1>
+            <p class="lede">
+                Drop them in, copy the link, and they go from this browser to theirs. Every block is
+                checked on arrival, and the relay in between cannot read a byte.
+            </p>
+            <SendApp client:only="svelte" appHref={APP_RELEASE} />
+            <noscript>
+                <p>
+                    Sending from a browser needs script. <a href={APP_RELEASE}>The app</a> sends any
+                    size without it.
+                </p>
+            </noscript>
+        </div>
+    </section>
+</Base>
+
+<script>
+    import { register } from "../scripts/offline";
+    register();
+</script>
+
+<style>
+    .send-inner {
+        display: grid;
+        gap: var(--space-3);
+        max-inline-size: 52rem;
+    }
+    .send-inner h1 {
+        margin: 0;
+        font-size: var(--step-3);
+        font-stretch: var(--wider);
+        line-height: 1;
+    }
+    .send-inner .lede {
+        margin: 0;
+        max-inline-size: var(--measure);
+    }
+</style>
