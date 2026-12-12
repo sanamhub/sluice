@@ -19,6 +19,12 @@ pub fn sidecar() -> Result<PathBuf, String> {
     }
 }
 
+/// The app id when running as a Flatpak. Its `sluice` is `/app/bin/sluice`, a path only the sandbox
+/// has, so an assistant outside it runs `flatpak run --command=sluice <id>` instead.
+fn flatpak_id() -> Option<String> {
+    std::env::var("FLATPAK_ID").ok()
+}
+
 /// Where Claude Desktop keeps its config on this system.
 fn claude_desktop_config() -> Option<PathBuf> {
     dirs::config_dir().map(|dir| dir.join("Claude").join("claude_desktop_config.json"))
@@ -33,6 +39,9 @@ pub struct Assistants {
     pub claude_code: Option<String>,
     /// Whether Claude Desktop's config already has a `sluice` server.
     pub claude_desktop: bool,
+    /// Whether the app can write Claude Desktop's config: not from a Flatpak, whose config folder is
+    /// its own and whose `sluice` is not a path the system can run.
+    pub can_add_to_claude_desktop: bool,
 }
 
 fn quoted(path: &Path) -> String {
@@ -42,25 +51,39 @@ fn quoted(path: &Path) -> String {
 /// The command lines for `root`, and whether Claude Desktop already has Sluice.
 pub fn describe(root: &Path) -> Assistants {
     let command = sidecar().ok();
-    let line = command
-        .as_ref()
-        .map(|c| format!("{} mcp --root {}", quoted(c), quoted(root)));
-    let claude_desktop = claude_desktop_config()
-        .and_then(|p| std::fs::read_to_string(p).ok())
-        .and_then(|text| serde_json::from_str::<Value>(&text).ok())
-        .is_some_and(|config| config["mcpServers"]["sluice"].is_object());
+    let flatpak = flatpak_id();
+    let line = match (&flatpak, &command) {
+        (Some(id), Some(_)) => Some(format!(
+            "flatpak run --command=sluice {id} mcp --root {}",
+            quoted(root)
+        )),
+        (None, Some(c)) => Some(format!("{} mcp --root {}", quoted(c), quoted(root))),
+        (_, None) => None,
+    };
+    let claude_desktop = flatpak.is_none()
+        && claude_desktop_config()
+            .and_then(|p| std::fs::read_to_string(p).ok())
+            .and_then(|text| serde_json::from_str::<Value>(&text).ok())
+            .is_some_and(|config| config["mcpServers"]["sluice"].is_object());
     Assistants {
         claude_code: line
             .as_ref()
             .map(|l| format!("claude mcp add sluice -- {l}")),
         command: line,
         claude_desktop,
+        can_add_to_claude_desktop: flatpak.is_none(),
     }
 }
 
 /// Adds a `sluice` server to Claude Desktop's config, keeping everything else in it. The assistant
 /// may send and receive inside `root` only.
 pub fn add_to_claude_desktop(root: &Path) -> Result<PathBuf, String> {
+    if flatpak_id().is_some() {
+        return Err(
+            "Claude Desktop cannot be set up from the Flatpak; copy the command instead"
+                .to_string(),
+        );
+    }
     let command = sidecar()?;
     let path = claude_desktop_config().ok_or("this system has no config folder")?;
     add_server(&path, &command, root)?;

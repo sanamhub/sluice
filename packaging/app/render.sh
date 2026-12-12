@@ -13,6 +13,8 @@
 # tag exists. The MSIX identity comes from MSIX_IDENTITY_NAME, MSIX_PUBLISHER and
 # MSIX_PUBLISHER_DISPLAY_NAME; without them the values are placeholders that Partner Center rejects.
 set -euo pipefail
+# Bash 5.2 reads an `&` in a replacement as the matched text; a value here is always literal.
+shopt -u patsub_replacement 2>/dev/null || true
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 version="" sums="" commit="" date="" out="" local_source=""
@@ -49,6 +51,16 @@ else
         commit: $commit"
 fi
 
+# A value placed in the AppxManifest, which is XML.
+xml_escape() {
+  local v="$1"
+  v="${v//&/&amp;}"
+  v="${v//</&lt;}"
+  v="${v//>/&gt;}"
+  v="${v//\"/&quot;}"
+  printf '%s' "${v//\x27/&apos;}"
+}
+
 # Replaces each @NAME@ in a template with the value of the shell variable of that name.
 fill() {
   local text
@@ -60,9 +72,9 @@ fill() {
   text="${text//@DATE@/$date}"
   text="${text//@SOURCE@/$source_block}"
   text="${text//@MSIX_VERSION@/$version.0}"
-  text="${text//@IDENTITY_NAME@/${MSIX_IDENTITY_NAME:-PLACEHOLDER.Sluice}}"
-  text="${text//@PUBLISHER@/${MSIX_PUBLISHER:-CN=00000000-0000-0000-0000-000000000000}}"
-  text="${text//@PUBLISHER_DISPLAY_NAME@/${MSIX_PUBLISHER_DISPLAY_NAME:-Placeholder Publisher}}"
+  text="${text//@IDENTITY_NAME@/$(xml_escape "${MSIX_IDENTITY_NAME:-PLACEHOLDER.Sluice}")}"
+  text="${text//@PUBLISHER@/$(xml_escape "${MSIX_PUBLISHER:-CN=00000000-0000-0000-0000-000000000000}")}"
+  text="${text//@PUBLISHER_DISPLAY_NAME@/$(xml_escape "${MSIX_PUBLISHER_DISPLAY_NAME:-Placeholder Publisher}")}"
   printf '%s' "$text"
 }
 
