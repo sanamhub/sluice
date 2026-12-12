@@ -531,7 +531,7 @@ palette, not code. Both have keyboard navigation and WCAG 2.2 AA contrast from t
 
 ```
 sdk/c/  sdk/python/  sdk/node/  sdk/kotlin/  sdk/swift/  sdk/go/  sdk/csharp/  sdk/java/
-Package.swift      at the root, because SwiftPM requires it there; points into sdk/swift
+sdk/swift/Package.swift   over the XCFramework; a release carries it with the XCFramework's URL
 ```
 
 Go tags carry the module path (`sdk/go/v1.2.3`) and the module ships prebuilt static libraries,
