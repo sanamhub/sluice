@@ -87,7 +87,8 @@ that the listener serves. A dialer that obeys the rule above offers one, and rea
 protocol, so this order decides only a peer that offers several, which a listener MAY instead close.
 The three names ADR 0039 adds are in the order above from this release, and a build that does not
 serve one does not register it, so a connection that offers only that name is closed at the
-handshake.
+handshake. A daemon offers `/sluice/deliver/1` only when it has an inbox and `/sluice/control/1`
+only while a device holds a `control` grant, by the same rule.
 
 Wire-breaking changes bump the ALPN to `sluice/2`. Additive changes take a new capability bit. The
 three ALPNs whose names end in a version carry their own: a wire-breaking change to one of them
@@ -1419,9 +1420,14 @@ to no one else.
 - The limits are the ones the local listener has: a message of at most 1 MiB, 64 open calls on a
   connection, and 32 connections. A daemon MUST size its HTTP/2 connection window so that one
   watcher's full queue does not stall another call.
+- A daemon offers the ALPN only while some device holds a `control` grant, so with none a
+  connection that offers it is closed at the handshake. The first `control` grant written turns it
+  on, and the revoke of the last one turns it off.
 - A peer without a grant is closed when it opens the stream, before a call is read, and learns
   nothing of the grants.
-- The grant is read again for every call, so a connection that outlives a revoke serves nothing.
+- The grant is read again for every call, so a connection that outlives a revoke serves nothing. A
+  call whose peer holds no `control` grant ends with `PERMISSION_DENIED`, and a revoke closes the
+  device's connections, which ends its watches.
 - A daemon MUST NOT serve this interface over TCP. The loopback JSON listener of this section is the
   only TCP listener, and the socket or pipe is the local client's; pairing changes neither.
 

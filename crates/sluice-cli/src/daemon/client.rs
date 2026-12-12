@@ -1,4 +1,5 @@
-//! `sluice daemon status` and `sluice daemon stop`: a call each over the socket or pipe.
+//! `sluice daemon status` and `sluice daemon stop`: a call each over the socket or pipe, or with
+//! `--remote` over iroh to a daemon this device paired with.
 
 use std::time::{Duration, Instant};
 
@@ -10,6 +11,7 @@ use sluice_core::{Error, Home};
 
 use super::refused;
 use crate::output::{Format, Output, bytes_text};
+use crate::target::Target;
 
 /// How long `stop` waits for the daemon to go away.
 const GONE_WITHIN: Duration = Duration::from_secs(30);
@@ -17,10 +19,9 @@ const GONE_WITHIN: Duration = Duration::from_secs(30);
 /// How often `stop` looks for the daemon again.
 const LOOK_EVERY: Duration = Duration::from_millis(50);
 
-pub(super) async fn status(output: &Output) -> Result<u8, Error> {
-    let mut client = sluice_api::connect(&Home::locate()?)
-        .await
-        .map_err(refused)?;
+pub(super) async fn status(output: &Output, remote: Option<&str>) -> Result<u8, Error> {
+    let mut target = Target::connect(remote).await?;
+    let client = &mut target.client;
     let version = client
         .version(VersionRequest {})
         .await
@@ -32,6 +33,7 @@ pub(super) async fn status(output: &Output) -> Result<u8, Error> {
         .map_err(answered)?
         .into_inner()
         .jobs;
+    target.close().await;
     let text = match output.format() {
         Format::Human => human(&version.version, version.protocol, &jobs),
         Format::Json => machine(&version.version, version.protocol, &jobs),
@@ -40,7 +42,21 @@ pub(super) async fn status(output: &Output) -> Result<u8, Error> {
     Ok(0)
 }
 
-pub(super) async fn stop(output: &Output) -> Result<u8, Error> {
+pub(super) async fn stop(output: &Output, remote: Option<&str>) -> Result<u8, Error> {
+    if remote.is_some() {
+        let mut target = Target::connect(remote).await?;
+        let stopped = target
+            .client
+            .shutdown(ShutdownRequest {})
+            .await
+            .map_err(answered)?
+            .into_inner();
+        target.close().await;
+        // The daemon answers before it stops, and nothing here can watch another computer's
+        // socket go, so the answer is the end.
+        output.write_stdout(&stopped_text(output, stopped.cancelled_jobs))?;
+        return Ok(0);
+    }
     let home = Home::locate()?;
     // A daemon with `--ui` writes this before it listens and removes it after it stops accepting.
     // `stop` must not answer before both are true: the file is part of what the daemon leaves, and
@@ -68,11 +84,16 @@ pub(super) async fn stop(output: &Output) -> Result<u8, Error> {
         }
         tokio::time::sleep(LOOK_EVERY).await;
     }
-    let text = match output.format() {
+    output.write_stdout(&stopped_text(output, stopped.cancelled_jobs))?;
+    Ok(0)
+}
+
+/// The line `stop` prints once the daemon has answered.
+fn stopped_text(output: &Output, cancelled: u32) -> String {
+    match output.format() {
         Format::Human => format!(
-            "stopped; {} running {} cancelled\n",
-            stopped.cancelled_jobs,
-            if stopped.cancelled_jobs == 1 {
+            "stopped; {cancelled} running {} cancelled\n",
+            if cancelled == 1 {
                 "job was"
             } else {
                 "jobs were"
@@ -80,11 +101,9 @@ pub(super) async fn stop(output: &Output) -> Result<u8, Error> {
         ),
         Format::Json => format!(
             "{}\n",
-            json!({ "stopped": true, "cancelled_jobs": stopped.cancelled_jobs })
+            json!({ "stopped": true, "cancelled_jobs": cancelled })
         ),
-    };
-    output.write_stdout(&text)?;
-    Ok(0)
+    }
 }
 
 /// Whether nothing is listening where the daemon was.

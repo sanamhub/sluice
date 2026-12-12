@@ -87,3 +87,48 @@ fn a_device_pairs_delivers_and_is_listed_renamed_and_revoked() {
     let devices = stdout_of(sluice(&daemon_home).args(["devices", "list"]));
     assert!(devices.trim().is_empty(), "{devices:?}");
 }
+
+/// A device with a `control` grant drives the daemon with `--remote`: it reads the daemon's status
+/// and device list, and once revoked it is refused. A `deliver` device is told it needs `control`.
+#[test]
+fn a_control_device_drives_the_daemon_with_remote_until_it_is_revoked() {
+    let dir = tempfile::tempdir().unwrap();
+    let daemon_home = dir.path().join("daemon-home");
+    let device_home = dir.path().join("device-home");
+    let root = dir.path().join("root");
+    std::fs::create_dir_all(&root).unwrap();
+    stdout_of(sluice(&daemon_home).arg("id"));
+    let _daemon = start_with(&daemon_home, &[&root], "info", &[]);
+
+    let ticket =
+        stdout_of(sluice(&daemon_home).args(["pair", "--grant", "control", "--name", "laptop"]));
+    stdout_of(sluice(&device_home).args(["pair", "--redeem", ticket.trim(), "--name", "home"]));
+
+    let status = stdout_of(sluice(&device_home).args(["daemon", "status", "--remote", "home"]));
+    assert!(status.starts_with("sluice daemon "), "{status:?}");
+    let devices = stdout_of(sluice(&device_home).args(["devices", "list", "--remote", "home"]));
+    assert!(
+        devices.contains("laptop") && devices.contains("control"),
+        "{devices:?}"
+    );
+
+    sluice(&daemon_home)
+        .args(["devices", "revoke", "laptop"])
+        .assert()
+        .success();
+    sluice(&device_home)
+        .args(["daemon", "status", "--remote", "home"])
+        .assert()
+        .failure();
+
+    // A daemon saved with `deliver` is refused on this device, before anything is dialled.
+    let ticket = stdout_of(sluice(&daemon_home).args(["pair", "--name", "phone"]));
+    let phone_home = dir.path().join("phone-home");
+    stdout_of(sluice(&phone_home).args(["pair", "--redeem", ticket.trim(), "--name", "home"]));
+    let refused = sluice(&phone_home)
+        .args(["daemon", "status", "--remote", "home"])
+        .assert()
+        .failure();
+    let text = String::from_utf8_lossy(&refused.get_output().stderr).to_string();
+    assert!(text.contains("control grant"), "{text}");
+}

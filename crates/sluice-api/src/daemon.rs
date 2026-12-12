@@ -1,5 +1,6 @@
-//! The daemon: the service behind a listener that only this user can reach, until a signal or a
-//! client asks it to stop.
+//! The daemon: the service behind a listener that only this user can reach, and behind the control
+//! listener of its identity endpoint for a paired device, until a signal or a client asks it to
+//! stop.
 
 use std::future::Future;
 use std::path::PathBuf;
@@ -10,6 +11,7 @@ use sluice_core::engine::{InboxFolder, Listener, RelayModeChoice};
 
 use crate::error::ApiError;
 use crate::grpc::{self, Grpc};
+use crate::remote;
 use crate::roots::Roots;
 use crate::service::{STOP_WAIT, Service};
 use crate::transport::{Incoming, platform};
@@ -21,6 +23,8 @@ pub struct Daemon {
     // Removes the socket file when the daemon ends.
     guard: platform::Guard,
     location: String,
+    /// The identity endpoint, whose control streams are served beside the socket.
+    listener: Option<Arc<Listener>>,
 }
 
 impl Daemon {
@@ -38,10 +42,11 @@ impl Daemon {
         let (incoming, guard, location) = platform::listen(home.path())?;
         let listener = start_listener(&home, &roots, &relay, inbox, inbox_quota).await?;
         Ok(Self {
-            service: Service::new(home, roots, relay, listener),
+            service: Service::new(home, roots, relay, listener.clone()),
             incoming,
             guard,
             location,
+            listener,
         })
     }
 
@@ -63,6 +68,7 @@ impl Daemon {
             incoming,
             guard: _guard,
             location: _,
+            listener,
         } = self;
         // The accept task runs until this function ends.
         let Incoming {
@@ -84,6 +90,19 @@ impl Daemon {
         let served = grpc::builder()
             .add_service(Grpc::server(service.clone()))
             .serve_with_incoming_shutdown(connections, stopping);
+        // The control listener stops with the service, whichever of the two stop signals came.
+        let remote = async {
+            let Some(listener) = &listener else {
+                return Ok(());
+            };
+            remote::serve(service.clone(), listener, service.stop_requested()).await
+        };
+        let served = async {
+            let (local, remote) = tokio::join!(served, remote);
+            local
+                .map_err(|e| ApiError::Failed(format!("the server failed: {e}")))
+                .and(remote)
+        };
         tokio::pin!(served);
         // A client that holds a connection open must not keep a stopping daemon alive.
         let forced = async {
@@ -91,7 +110,7 @@ impl Daemon {
             tokio::time::sleep(STOP_WAIT).await;
         };
         let result = tokio::select! {
-            result = &mut served => result.map_err(|e| ApiError::Failed(format!("the server failed: {e}"))),
+            result = &mut served => result,
             () = forced => Ok(()),
         };
         service.stop_jobs(STOP_WAIT).await;

@@ -16,17 +16,12 @@ impl Service {
         let listener = self.listener()?;
         let grant = match proto::Grant::try_from(request.grant) {
             Ok(proto::Grant::Deliver) => Grant::Deliver,
-            // `control` is defined so a 1.2 daemon can grant it, and refused here: a control peer
-            // is the daemon's user, and 1.1 serves no control listener.
-            Ok(proto::Grant::Control) => {
-                return Err(ApiError::Refused(
-                    "a control grant is written in 1.2; this daemon grants deliver only"
-                        .to_string(),
-                ));
-            }
+            // A control peer is the daemon's user, so the ticket that makes one says so when it
+            // is printed, and the device list shows the grant.
+            Ok(proto::Grant::Control) => Grant::Control,
             _ => {
                 return Err(ApiError::Invalid(
-                    "a pairing ticket needs a grant: deliver".to_string(),
+                    "a pairing ticket needs a grant: deliver or control".to_string(),
                 ));
             }
         };

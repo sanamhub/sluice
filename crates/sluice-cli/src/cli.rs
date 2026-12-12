@@ -255,5 +255,12 @@ mod tests {
         assert_eq!(args.grant, GrantArg::Control);
         assert_eq!(args.ttl, Some(60));
         assert!(Whole::try_parse_from(["sluice", "pair", "--grant", "admin"]).is_err());
+        // `--remote` asks another daemon for a ticket, so it cannot redeem or list on this one.
+        assert!(
+            Whole::try_parse_from(["sluice", "pair", "--remote", "nas", "--redeem", "sluice1a"])
+                .is_err()
+        );
+        assert!(Whole::try_parse_from(["sluice", "devices", "list", "--remote", "nas"]).is_ok());
+        assert!(Whole::try_parse_from(["sluice", "daemon", "stop", "--remote", "nas"]).is_ok());
     }
 }

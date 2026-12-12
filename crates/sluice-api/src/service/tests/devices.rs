@@ -72,20 +72,29 @@ async fn a_pairing_ticket_is_redeemable_listed_renamed_and_revoked() {
     listener.stop();
 }
 
-/// Only `deliver` is written in 1.1: a control grant is refused with a sentence that says when.
+/// A control grant is written like a deliver grant, and the device list shows which one a device
+/// holds.
 #[tokio::test]
-async fn a_control_grant_is_refused() {
+async fn a_control_grant_is_written_and_listed() {
     let dir = tempfile::tempdir().unwrap();
     let (service, listener) = with_listener(&dir).await;
-    let refused = service
+    let made = service
         .create_pairing(proto::CreatePairingRequest {
             grant: proto::Grant::Control as i32,
             ttl_seconds: 0,
             label: String::new(),
         })
-        .unwrap_err();
-    assert!(matches!(refused, ApiError::Refused(_)));
-    assert!(refused.to_string().contains("1.2"), "{refused}");
+        .unwrap();
+    let device = Home::open(&dir.path().join("device")).unwrap();
+    assert_eq!(
+        sluice_core::engine::redeem(&device, &made.ticket.unwrap().text)
+            .await
+            .unwrap(),
+        sluice_core::engine::PairOutcome::Accepted(sluice_core::device::Grant::Control)
+    );
+    let devices = service.list_devices().unwrap().devices;
+    assert_eq!(devices[0].grant, proto::Grant::Control as i32);
+    assert!(listener.serves_control());
     listener.stop();
 }
 

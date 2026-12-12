@@ -4,6 +4,7 @@
 
 use std::collections::VecDeque;
 use std::sync::{Arc, Mutex, MutexGuard};
+use std::time::{Duration, Instant};
 
 use tokio::sync::Notify;
 
@@ -16,6 +17,11 @@ pub const WATCH_BUFFER: usize = 256;
 /// How many watchers one job has at once.
 pub const MAX_WATCHERS: usize = 8;
 
+/// How long a watcher's buffer may stay full before its call is ended. A remote watcher holds one
+/// of 64 call slots and a share of one HTTP/2 connection, so one that stopped reading gives them
+/// back, and its client reads `ListJobs` again.
+pub const STALL_LIMIT: Duration = Duration::from_secs(10);
+
 enum Item {
     Event(proto::Event),
     Gap(u64),
@@ -26,6 +32,8 @@ struct Queue {
     items: VecDeque<Item>,
     events: usize,
     closed: bool,
+    /// When the buffer last became full, until a read makes room.
+    full_since: Option<Instant>,
 }
 
 struct Shared {
@@ -59,6 +67,9 @@ impl Shared {
         } else {
             queue.events += 1;
             queue.items.push_back(Item::Event(event.clone()));
+            if queue.events >= WATCH_BUFFER && queue.full_since.is_none() {
+                queue.full_since = Some(Instant::now());
+            }
         }
         drop(queue);
         self.wake.notify_one();
@@ -91,6 +102,7 @@ impl Watcher {
                 match queue.items.pop_front() {
                     Some(Item::Event(event)) => {
                         queue.events -= 1;
+                        queue.full_since = None;
                         return Some(event);
                     }
                     Some(Item::Gap(count)) => {
@@ -102,6 +114,26 @@ impl Watcher {
             }
             self.shared.wake.notified().await;
         }
+    }
+
+    /// How many events this watcher will not get, once its buffer has been full for `limit`: the
+    /// ones waiting and the ones already counted as dropped. `None` while it keeps up.
+    pub fn stalled(&self, limit: Duration) -> Option<u64> {
+        let queue = lock(&self.shared.queue);
+        let since = queue.full_since?;
+        if since.elapsed() < limit {
+            return None;
+        }
+        Some(
+            queue
+                .items
+                .iter()
+                .map(|item| match item {
+                    Item::Event(_) => 1,
+                    Item::Gap(count) => *count,
+                })
+                .sum(),
+        )
     }
 
     /// How many items wait in this buffer, for a test that checks the bound.
