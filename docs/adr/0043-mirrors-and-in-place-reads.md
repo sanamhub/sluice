@@ -37,19 +37,23 @@ same file produce the same body: same root, size and format. Only the endpoint d
    binary does not link macFUSE: `sluice mount` opens `/usr/local/lib/libfuse.2.dylib` when it
    starts, calls `fuse_mount_compat25` for the FUSE descriptor, and fuser serves that descriptor as
    on Linux. A Mac without macFUSE runs every other command, and `mount` says what to install
-   before it dials the provider. The volume is mounted `ro` with `noappledouble` and
-   `noapplexattr`, so Finder neither writes nor looks for `._` files, and every file answers that
-   it has no extended attributes. fuser tells macFUSE the volume ignores case, so a lookup that
-   misses falls back to a name that differs only in case. Stopping unmounts with `unmount(2)`, and
-   forces it when a program still has a file open. The other choices, as of December 2026:
-   - A native FSKit extension is a Swift app extension inside a signed, notarized app bundle. This
-     project has no Apple developer account and signs its macOS app ad hoc, so it cannot ship one.
-   - macFUSE 5's FSKit backend (`-o backend=fskit`, macOS 15.4 and later) needs no kernel
-     extension, but only libfuse3 offers it, and it carries FUSE messages over macFUSE's
-     `MFMount.framework` channel API rather than a descriptor fuser can read. fuser has no
-     transport for that channel. The kernel backend therefore stays, and on Apple Silicon it needs
-     the kernel extension allowed (Reduced Security in Recovery, then Allow in System Settings).
-     When fuser gains the channel, the FSKit backend is a mount option away.
+   before it dials the provider. The volume is mounted `ro` and `default_permissions` as on Linux,
+   with `noappledouble` and `noapplexattr`, so Finder neither writes nor looks for `._` files, and
+   every file answers that it has no extended attributes. fuser 0.19 requests
+   `FUSE_CASE_INSENSITIVE` from macFUSE, so a lookup that misses falls back to a name that differs
+   only in case, and a ticket with two such names in one folder is refused on macOS with both
+   paths named. Stopping unmounts with `unmount(2)`, forced when a program still has a file open,
+   and waits at most 10 s for the thread that served the mount. The other choices:
+   - A native FSKit extension is a Swift app extension inside a signed app bundle. This project has
+     no Apple developer account and signs its macOS app ad hoc, so it cannot ship one.
+   - macFUSE's FSKit backend needs no kernel extension. Its
+     [5.1.0 notes](https://macfuse.github.io/2025/10/30/macfuse-5.1.0.html) document
+     `-o backend=fskit` for libfuse3, and its
+     [5.3.0 notes](https://macfuse.github.io/2026/06/08/macfuse-5.3.0.html) describe the
+     `MFMount.framework` channel API that libraries use to exchange FUSE messages with it. fuser
+     reads FUSE messages from a descriptor through libfuse 2's mount call and has neither, so the
+     kernel backend stays; on Apple Silicon it needs the kernel extension allowed, as macFUSE's
+     [guide](https://github.com/macfuse/macfuse/wiki/Getting-Started) describes.
    - Linking libfuse at build time, fuser's default on macOS, makes the released binary fail to
      start on every Mac without macFUSE, and the release build would need macFUSE installed.
 

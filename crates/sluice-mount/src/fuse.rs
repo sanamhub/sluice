@@ -22,6 +22,10 @@ use crate::tree::{Node, Tree};
 /// How long the kernel may cache an answer. Nothing in a mount changes, so this is long.
 const TTL: Duration = Duration::from_secs(3600);
 
+/// How long stopping waits for the thread that served the mount, which may be inside a read that
+/// waits on the network. Past this the thread is left to end on its own.
+const STOP_WAIT: Duration = Duration::from_secs(10);
+
 struct Mount {
     remote: Arc<Remote>,
     runtime: tokio::runtime::Handle,
@@ -43,6 +47,14 @@ pub(crate) fn spawn(
     mountpoint: &Path,
 ) -> Result<Mounted, Error> {
     let tree = Tree::new(remote.entries());
+    // A volume that ignores case cannot show two names that differ only in case.
+    #[cfg(target_os = "macos")]
+    if let Some((one, other)) = tree.case_clash() {
+        return Err(Error::Policy(format!(
+            "cannot mount on macOS: {one} and {other} differ only in case, and the volume ignores \
+             case. `sluice recv` writes both on a case-sensitive volume"
+        )));
+    }
     // The files appear owned by whoever owns the mount folder, which needs no unsafe call.
     let (uid, gid) = owner_of(mountpoint)?;
     let fs = Mount {
@@ -77,7 +89,8 @@ fn start(fs: Mount, mountpoint: &Path) -> Result<Mounted, Error> {
 #[cfg(target_os = "macos")]
 fn start(fs: Mount, mountpoint: &Path) -> Result<Mounted, Error> {
     let fd = crate::macfuse::mount(mountpoint, &macos_options(mountpoint))?;
-    // fuser reads the kernel's first request here, so a failure leaves a mount to remove.
+    // `from_fd` reads the kernel's INIT request and answers it, so the folder is already mounted
+    // when it fails, and is unmounted again.
     let session = fuser::Session::from_fd(fs, fd, fuser::SessionACL::Owner, Config::default())
         .and_then(fuser::Session::spawn)
         .map_err(|e| {
@@ -94,31 +107,55 @@ impl Mounted {
     #[cfg(target_os = "linux")]
     pub(crate) fn stop(self) -> Result<(), Error> {
         // Dropping the session unmounts the folder and joins the thread that served it, which
-        // holds the last other reference to the reader.
-        drop(self.session);
-        Ok(())
+        // holds the last other reference to the reader. fuser gives up on a connection that is
+        // still alive 5 s after the unmount; the wait bounds a read still in flight.
+        let session = self.session;
+        within(STOP_WAIT, move || {
+            drop(session);
+            Ok(())
+        })
     }
 
     #[cfg(target_os = "macos")]
     pub(crate) fn stop(self) -> Result<(), Error> {
-        // A session fuser did not mount is not unmounted by fuser, so it is unmounted here. The
-        // kernel then ends the connection, and the thread that served it returns.
+        // fuser does not unmount a session it did not mount, so it is unmounted here, and dropping
+        // such a session leaves its thread running rather than waiting for it. Once the folder is
+        // unmounted the kernel ends the connection and the thread returns.
         unmount(&self.mountpoint)?;
-        self.session
-            .join()
-            .map_err(|e| Error::Bug(format!("the mount did not stop: {e}")))
+        let session = self.session;
+        within(STOP_WAIT, move || session.join())
     }
 }
 
-/// The options macFUSE mounts with. The volume is read-only and named after its folder, and
+/// Runs `work` on a thread of its own and waits for it at most `limit`.
+fn within(
+    limit: Duration,
+    work: impl FnOnce() -> std::io::Result<()> + Send + 'static,
+) -> Result<(), Error> {
+    let (done, finished) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let _ = done.send(work());
+    });
+    match finished.recv_timeout(limit) {
+        Ok(Ok(())) => Ok(()),
+        Ok(Err(e)) => Err(Error::Bug(format!("the mount did not stop cleanly: {e}"))),
+        Err(_) => Err(Error::Storage(format!(
+            "the folder is unmounted, but a read in flight did not end within {} s",
+            limit.as_secs()
+        ))),
+    }
+}
+
+/// The options macFUSE mounts with, the same as Linux's where macFUSE has them: read-only, with the
+/// kernel checking permissions (`default_permissions`). The volume is named after its folder, and
 /// `noappledouble` and `noapplexattr` stop Finder from looking for `._` files and Apple extended
-/// attributes, which a read-only mount could never hold. Kernel permission checks are macFUSE's
-/// default, so Linux's `default_permissions` has no counterpart here.
+/// attributes, which a read-only mount could never hold.
 #[cfg(any(test, target_os = "macos"))]
 pub(crate) fn macos_options(mountpoint: &Path) -> Vec<String> {
     vec![
         "ro".to_string(),
         "fsname=sluice".to_string(),
+        "default_permissions".to_string(),
         format!("volname={}", volume_name(mountpoint)),
         "noappledouble".to_string(),
         "noapplexattr".to_string(),
@@ -126,12 +163,19 @@ pub(crate) fn macos_options(mountpoint: &Path) -> Vec<String> {
 }
 
 /// The folder's name as Finder's volume name. macFUSE's option parser cannot escape a comma or a
-/// backslash, so each becomes `_`.
+/// backslash, so the name keeps ASCII letters and digits, space, `-`, `_` and `.`, and every other
+/// character becomes `_`.
 #[cfg(any(test, target_os = "macos"))]
 fn volume_name(mountpoint: &Path) -> String {
-    let name = mountpoint
+    let safe = |c: char| c.is_ascii_alphanumeric() || matches!(c, ' ' | '-' | '_' | '.');
+    let name: String = mountpoint
         .file_name()
-        .map(|n| n.to_string_lossy().replace([',', '\\'], "_"))
+        .map(|n| {
+            n.to_string_lossy()
+                .chars()
+                .map(|c| if safe(c) { c } else { '_' })
+                .collect()
+        })
         .unwrap_or_default();
     if name.is_empty() {
         "sluice".to_string()
@@ -144,10 +188,16 @@ fn volume_name(mountpoint: &Path) -> String {
 /// in it: stopping is what the user asked for, and nothing in the mount can be lost.
 #[cfg(target_os = "macos")]
 fn unmount(mountpoint: &Path) -> Result<(), Error> {
+    use nix::errno::Errno;
     use nix::mount::{MntFlags, unmount};
     unmount(mountpoint, MntFlags::empty())
         .or_else(|e| match e {
-            nix::errno::Errno::EBUSY => unmount(mountpoint, MntFlags::MNT_FORCE),
+            Errno::EBUSY => unmount(mountpoint, MntFlags::MNT_FORCE),
+            other => Err(other),
+        })
+        // Not a mount any more, or no folder at all: someone else unmounted it, which is the goal.
+        .or_else(|e| match e {
+            Errno::EINVAL | Errno::ENOENT => Ok(()),
             other => Err(other),
         })
         .map_err(|e| {
@@ -212,8 +262,9 @@ fn file_type(kind: Kind) -> FileType {
 impl Filesystem for Mount {
     fn lookup(&self, _req: &Request, parent: INodeNo, name: &OsStr, reply: ReplyEntry) {
         let found = name.to_str().and_then(|name| {
-            // fuser tells macFUSE the volume ignores case, as macOS volumes do by default, so there
-            // a name that differs only in case finds the entry. An exact match always wins.
+            // On macOS fuser asks for a volume that ignores case (`FUSE_CASE_INSENSITIVE`, in the
+            // flags its INIT reply requests), so there a name that differs only in case finds the
+            // entry. An exact match always wins, and the mount refuses names that clash.
             self.tree.lookup(parent.0, name).or_else(|| {
                 if cfg!(target_os = "macos") {
                     self.tree.lookup_ignoring_case(parent.0, name)
@@ -331,7 +382,10 @@ impl Filesystem for Mount {
         _size: u32,
         reply: ReplyXattr,
     ) {
-        reply.error(Errno::NO_XATTR);
+        #[cfg(target_os = "macos")]
+        reply.error(Errno::ENOATTR);
+        #[cfg(target_os = "linux")]
+        reply.error(Errno::ENODATA);
     }
 
     fn listxattr(&self, _req: &Request, _ino: INodeNo, size: u32, reply: ReplyXattr) {
