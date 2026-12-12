@@ -166,6 +166,7 @@ send(
 
 class SendSession {
   readonly ticket: string
+  readonly keyExchange: string | undefined
   done(): Promise<void>
   close(): Promise<void>
 }
@@ -195,7 +196,8 @@ section 5), and closes a connection whose handshake did not agree on `X25519MLKE
 policy close code. The ticket names the relay and has no expiry. `done()` resolves once one receiver
 has been served every byte of every blob and its connections have closed, or 30 s after the last
 byte when they stay open, as a native one-time send does; the send then refuses every request, so a
-ticket is good for one transfer. `close()` stops serving at once, and `done()` then rejects.
+ticket is good for one transfer. `close()` stops serving at once, and `done()` then rejects. `keyExchange` is `X25519MLKEM768`
+once a receiver has connected.
 
 **Receive.** `relayUrl` is `null` for the ticket's own relay. The tab fetches the hash sequence and
 the manifest, checks every rule of `SPEC.md` section 8 and that the sequence is the one the manifest
