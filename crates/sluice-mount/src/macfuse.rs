@@ -67,9 +67,15 @@ pub(crate) fn mount(mountpoint: &Path, options: &[String]) -> Result<OwnedFd, Er
     Ok(unsafe { OwnedFd::from_raw_fd(fd) })
 }
 
+/// Whether macFUSE's libfuse loads and has the mount call, so a Mac without it is told before the
+/// mount dials anything.
+pub(crate) fn check() -> Result<(), Error> {
+    load().map(|_| ())
+}
+
 /// Opens macFUSE's libfuse and finds `fuse_mount_compat25`. The library stays loaded for the rest
 /// of the process, which is what a mount needs and costs one mapping.
-pub(crate) fn load() -> Result<MountFn, Error> {
+fn load() -> Result<MountFn, Error> {
     // SAFETY: the path is a NUL-terminated constant. Loading runs the library's initialisers,
     // which is what linking it would do at start.
     let library = unsafe { libc::dlopen(LIBRARY.as_ptr(), libc::RTLD_NOW | libc::RTLD_LOCAL) };
