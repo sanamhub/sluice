@@ -101,8 +101,8 @@ fn a_mac_without_macfuse_is_told_what_to_install() {
 #[test]
 fn the_mount_call_is_found_wherever_macfuse_is_installed() {
     let installed = std::path::Path::new(crate::macfuse::LIBRARY.to_str().unwrap()).exists();
-    match crate::macfuse::load() {
-        Ok(_) => assert!(installed),
+    match crate::macfuse::check() {
+        Ok(()) => assert!(installed),
         Err(e) => {
             assert!(!installed, "macFUSE is installed but did not load: {e}");
             assert!(e.to_string().contains("macFUSE"), "{e}");
