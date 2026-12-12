@@ -503,7 +503,7 @@ jobs:
           export ANDROID_NDK_HOME="$ANDROID_NDK_LATEST_HOME"
           bash sdk/kotlin/build-aar.sh
           cd sdk/kotlin
-          gradle --no-daemon assembleRelease testReleaseUnitTest
+          gradle --no-daemon assembleRelease testDebugUnitTest
           mkdir -p "$RUNNER_TEMP/mobile"
           cp build/outputs/aar/sluice-android-release.aar \
             "$RUNNER_TEMP/mobile/sluice-android-${TAG#v}.aar"

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Prepares sdk/kotlin for Gradle: the Kotlin UniFFI generates and the native library for each
 # Android ABI, under src/main. Needs cargo-ndk and an NDK (ANDROID_NDK_HOME). Then, in sdk/kotlin,
-# `gradle assembleRelease testReleaseUnitTest` writes build/outputs/aar/sluice-android-release.aar.
+# `gradle assembleRelease testDebugUnitTest` writes build/outputs/aar/sluice-android-release.aar.
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/../.." && pwd)"
