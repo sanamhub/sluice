@@ -27,6 +27,8 @@ crates/**
 !crates/sluice-pq/**
 !crates/sluice-ticket
 !crates/sluice-ticket/**
+!crates/sluice-manifest
+!crates/sluice-manifest/**
 !crates/sluice-mount
 !crates/sluice-mount/Cargo.toml
 !crates/sluice-mount/src
