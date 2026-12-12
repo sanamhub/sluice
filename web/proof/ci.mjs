@@ -79,7 +79,7 @@ const TREE = [
   ['album/empty', 0, 4],
 ]
 
-function bytes(len, seed) {
+function generated(len, seed) {
   const out = new Uint8Array(len)
   let state = (Math.imul(seed, 2654435761) | 1) >>> 0
   for (let i = 0; i < len; i++) {
@@ -130,7 +130,7 @@ async function tabSends(launched, name, base, sluice) {
   const out = await tab.locator('#out').innerText()
   let ok = out.includes('key exchange X25519MLKEM768') && !out.includes('ERROR')
   for (const [path, len, seed] of TREE) {
-    ok &&= sha256(readFileSync(join(into, path))) === sha256(bytes(len, seed))
+    ok &&= sha256(readFileSync(join(into, path))) === sha256(generated(len, seed))
   }
   console.log(`${name} tab send: ${ok ? 'ok' : 'FAILED'}\n${out}\n`)
   return ok
@@ -143,7 +143,7 @@ async function tabReceives(launched, name, base, ticket) {
   const out = await tab.locator('#out').innerText()
   let ok = out.includes('key exchange X25519MLKEM768') && out.includes(`received ${TREE.length} files`)
   for (const [path, len, seed] of TREE) {
-    ok &&= out.includes(`file ${path} sha256 ${sha256(bytes(len, seed))}`)
+    ok &&= out.includes(`file ${path} sha256 ${sha256(generated(len, seed))}`)
   }
   console.log(`${name} tab receive: ${ok ? 'ok' : 'FAILED'}\n${out}\n`)
   return ok
@@ -187,7 +187,7 @@ async function main() {
   const folder = join(scratch, 'offered')
   for (const [path, len, seed] of TREE) {
     mkdirSync(dirname(join(folder, path)), { recursive: true })
-    writeFileSync(join(folder, path), bytes(len, seed))
+    writeFileSync(join(folder, path), generated(len, seed))
   }
   const folderSender = start(sluice, ['send', join(folder, 'album'), '--relay', RELAY_URL, '--keep'], {
     SLUICE_HOME: join(scratch, 'folder-home'),
