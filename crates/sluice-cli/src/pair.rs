@@ -60,7 +60,7 @@ pub struct PairArgs {
     #[arg(long)]
     pub list: bool,
     /// Ask the daemon this device paired with under this name, with a control grant, for the
-    /// ticket instead of the local one
+    /// ticket instead of the local one. Such a daemon makes deliver tickets only
     #[arg(long, value_name = "NAME", conflicts_with_all = ["redeem", "list"])]
     pub remote: Option<String>,
 }

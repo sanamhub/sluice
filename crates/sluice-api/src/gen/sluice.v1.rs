@@ -383,7 +383,8 @@ pub struct DirEntry {
 }
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct CreatePairingRequest {
-    /// The grant the ticket gives. Only GRANT_DELIVER is served in 1.1; GRANT_CONTROL is refused.
+    /// The grant the ticket gives. GRANT_CONTROL is made only by the local client; a paired device
+    /// asking for one is answered PERMISSION_DENIED.
     #[prost(enumeration = "Grant", tag = "1")]
     pub grant: i32,
     /// How long the ticket works, in seconds from now. Zero is the default of 10 minutes; the most is
@@ -619,7 +620,8 @@ pub enum Grant {
     Unspecified = 0,
     /// Hand this daemon a ticket and have it received into the inbox, within the quota.
     Deliver = 1,
-    /// Every call of this interface, including the device calls and Shutdown. Not served in 1.1.
+    /// Every call of this interface from another device, with two limits: such a device makes
+    /// deliver tickets only, and revokes only itself. SPEC.md section 11.4.
     Control = 2,
 }
 impl Grant {
@@ -985,7 +987,8 @@ pub mod control_service_client {
             self.inner.unary(req, path, codec).await
         }
         /// Makes a pairing ticket for one device and one grant. The ticket is secret material, and this
-        /// answer is the only place it appears.
+        /// answer is the only place it appears. Over remote control it makes deliver tickets only, and a
+        /// revoke of the device that asked forgets the tickets it made.
         pub async fn create_pairing(
             &mut self,
             request: impl tonic::IntoRequest<super::CreatePairingRequest>,
@@ -1060,7 +1063,8 @@ pub mod control_service_client {
                 .insert(GrpcMethod::new("sluice.v1.ControlService", "RenameDevice"));
             self.inner.unary(req, path, codec).await
         }
-        /// Removes a device's grant and closes its connections. A ticket cannot restore it.
+        /// Removes a device's grant and closes its connections. A ticket cannot restore it. Over remote
+        /// control a device may revoke only itself.
         pub async fn revoke_device(
             &mut self,
             request: impl tonic::IntoRequest<super::RevokeDeviceRequest>,
@@ -1208,7 +1212,8 @@ pub mod control_service_server {
             tonic::Status,
         >;
         /// Makes a pairing ticket for one device and one grant. The ticket is secret material, and this
-        /// answer is the only place it appears.
+        /// answer is the only place it appears. Over remote control it makes deliver tickets only, and a
+        /// revoke of the device that asked forgets the tickets it made.
         async fn create_pairing(
             &self,
             request: tonic::Request<super::CreatePairingRequest>,
@@ -1232,7 +1237,8 @@ pub mod control_service_server {
             tonic::Response<super::RenameDeviceResponse>,
             tonic::Status,
         >;
-        /// Removes a device's grant and closes its connections. A ticket cannot restore it.
+        /// Removes a device's grant and closes its connections. A ticket cannot restore it. Over remote
+        /// control a device may revoke only itself.
         async fn revoke_device(
             &self,
             request: tonic::Request<super::RevokeDeviceRequest>,

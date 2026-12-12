@@ -13,6 +13,7 @@ use tonic::{Request, Response, Status};
 use crate::hub::STALL_LIMIT;
 use crate::proto::control_service_server::{ControlService, ControlServiceServer};
 use crate::proto::{self, WatchEventsResponse};
+use crate::remote::Peer;
 use crate::service::Service;
 
 /// The largest message either side sends or accepts. The control plane carries no file byte, and
@@ -95,14 +96,19 @@ impl ControlService for Grpc {
                     next = watcher.next() => next,
                 };
                 let Some(event) = next else { break };
-                // Waits for room in the call. A client that stops reading leaves the watcher's
-                // buffer full, and once it has been full for the limit the call ends with the
-                // count of what the client did not get, the event in hand among them.
+                // Waits for room in the call. A client that stops reading leaves the call without
+                // room and the watcher's buffer filling, and once either has lasted the limit the
+                // call ends with the count of what the client did not get, the event in hand
+                // among them. A quiet job still ends a watch nobody reads at its next event.
+                let waiting = std::time::Instant::now();
                 let permit = loop {
                     tokio::select! {
                         permit = tx.reserve() => break permit.ok(),
                         () = tokio::time::sleep(STALL_CHECK) => {
-                            if let Some(missed) = watcher.stalled(STALL_LIMIT) {
+                            let stalled = watcher.stalled(STALL_LIMIT).or_else(|| {
+                                (waiting.elapsed() >= STALL_LIMIT).then(|| watcher.missed())
+                            });
+                            if let Some(missed) = stalled {
                                 let _ = end_tx.send(Status::resource_exhausted(format!(
                                     "the watcher fell behind and missed {} events; read ListJobs \
                                      again",
@@ -164,7 +170,17 @@ impl ControlService for Grpc {
         &self,
         request: Request<proto::CreatePairingRequest>,
     ) -> Result<Response<proto::CreatePairingResponse>, Status> {
-        Ok(Response::new(self.0.create_pairing(request.into_inner())?))
+        // A paired device makes deliver tickets only: a control device that could make another
+        // control device would outlive its own revoke. Its tickets are forgotten with it.
+        let issuer = request.extensions().get::<Peer>().map(|peer| peer.id);
+        let request = request.into_inner();
+        if issuer.is_some() && request.grant == proto::Grant::Control as i32 {
+            return Err(Status::permission_denied(
+                "a paired device makes deliver tickets only; a control ticket is made on the \
+                 daemon's own computer",
+            ));
+        }
+        Ok(Response::new(self.0.create_pairing(request, issuer)?))
     }
 
     async fn list_devices(
@@ -185,7 +201,20 @@ impl ControlService for Grpc {
         &self,
         request: Request<proto::RevokeDeviceRequest>,
     ) -> Result<Response<proto::RevokeDeviceResponse>, Status> {
-        Ok(Response::new(self.0.revoke_device(request.into_inner())?))
+        // A paired device revokes only itself; the daemon's own user revokes any device.
+        let caller = request.extensions().get::<Peer>().map(|peer| peer.id);
+        let request = request.into_inner();
+        if let Some(caller) = caller
+            && !request
+                .endpoint_id
+                .eq_ignore_ascii_case(&sluice_core::paired::hex(&caller))
+        {
+            return Err(Status::permission_denied(
+                "a paired device revokes only itself; other devices are revoked on the daemon's \
+                 own computer",
+            ));
+        }
+        Ok(Response::new(self.0.revoke_device(request)?))
     }
 
     async fn shutdown(
