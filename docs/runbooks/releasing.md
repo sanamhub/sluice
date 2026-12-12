@@ -1,7 +1,8 @@
 # Releasing Sluice
 
 A release is the `sluice` binary for six targets, a shell and a PowerShell installer, checksums, a
-CycloneDX SBOM and GitHub artifact attestations, on a GitHub release. Two images go to ghcr.io from
+CycloneDX SBOM, the Android AAR and the Swift XCFramework and package of ADR 0042, and GitHub
+artifact attestations, on a GitHub release. Two images go to ghcr.io from
 the same run, after the release exists, with provenance and an SBOM per architecture attested:
 `sluice-relay`, the server of ADR 0028, and `sluice`, the tool of ADR 0033. Nothing goes to
 crates.io.
@@ -14,7 +15,7 @@ making one.
 | Workflow | Runs on | Does |
 |---|---|---|
 | `release-plz.yml` | every push to `main` | opens or updates the release pull request with the version bump and the new changelog section |
-| `release.yml` | a tag `v<version>` | runs all of `ci.yml`, checks the tag, builds six binaries and the relay and tool images for amd64 and arm64, waits for every build and an approval, publishes the release as a draft and then publishes it, then pushes and attests each image: each architecture first, then the version index |
+| `release.yml` | a tag `v<version>` | runs all of `ci.yml`, checks the tag, builds six binaries, the relay and tool images for amd64 and arm64, and the AAR and the XCFramework, waits for every build and an approval, publishes the release as a draft and then publishes it, then pushes and attests each image: each architecture first, then the version index |
 
 ## Who releases
 
@@ -151,7 +152,7 @@ never skips the checks even if the pull request merged without them.
    version.
 4. Watch the `release` run. The `ci` jobs come first, then `plan`, which refuses a tag with anything
    but letters, digits, `.` and `-` after the `v`. Then the six binary builds, the relay and tool
-   builds on both architectures, and the installers. `host` waits for all of them, and the owner
+   builds on both architectures, `mobile-android` and `mobile-swift`, and the installers. `host` waits for all of them, and the owner
    approves it when they are green, then each image job once the release is up.
 
    **A failed build publishes nothing.** If either image fails on either architecture, `host` does not
@@ -192,6 +193,9 @@ never skips the checks even if the pull request merged without them.
    | `sha256.sum`, the checksums of the archives, installers and source | 1 |
    | `sluice-cli.cdx.xml`, the SBOM | 1 |
    | `dist-manifest.json`, what dist built and where | 1 |
+   | `sluice-android-<version>.aar`, the Kotlin library for four Android ABIs | 1 |
+   | `SluiceFFI.xcframework.zip` and `SluiceFFI.xcframework.zip.sha256`, its SwiftPM checksum | 2 |
+   | `sluice-swift-<version>.zip`, the Swift package that names that zip by URL and checksum | 1 |
 
    Then verify one archive and both images as in [`docs/install.md`](../install.md). The images are
    not files of the release; they are the two ghcr.io packages, each with the three tags below.
@@ -373,6 +377,13 @@ needs.
 Homebrew, Scoop, winget and the AUR are not published by the release workflow. `cargo xtask package`
 writes their files from a release's checksums; [`packaging.md`](packaging.md) says what each registry
 needs and how to check a file first.
+
+The AAR and the Swift package are release files, and no registry holds them. Maven Central needs a
+verified namespace for `com.sluicedrop` and a signing key, and `.package(url:)` in SwiftPM needs a
+git repository with `Package.swift` at its root and a version tag. Both are the owner's accounts, so
+publishing is the owner's step: upload the AAR with a POM that names `net.java.dev.jna:jna` 5.19.1
+as a dependency, and unpack `sluice-swift-<version>.zip` into such a repository and tag it
+`<version>`. Its manifest already names the release's XCFramework by URL and checksum.
 
 ## Not done yet
 

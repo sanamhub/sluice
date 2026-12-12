@@ -87,8 +87,9 @@ docker pull ghcr.io/sanamhub/sluice:0.1.0
 [`crates/sluice-cli/README.md`](crates/sluice-cli/README.md) has every command, exit code and JSON
 field. [Common tasks](#common-tasks) below has folders, live files, pipes, resume and receipts.
 
-The engine also runs inside your program, with no daemon, from Python, Node.js, Go, C# and C.
-Kotlin and Swift sources are generated from the same library:
+The engine also runs inside your program, with no daemon, from Python, Node.js, Go, C# and C, and
+from Kotlin on Android and Swift on iOS and macOS, as the AAR and the Swift package each release
+carries:
 
 ```python
 import sluice                                    # pip install sluice-transfer

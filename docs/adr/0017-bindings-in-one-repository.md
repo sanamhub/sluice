@@ -38,7 +38,10 @@ Following ADR 0003, every binding passes paths, tickets and events, never file c
 
 The layout:
 
-- `Package.swift` sits at the root and points into `sdk/swift`.
+- `Package.swift` sits in `sdk/swift`, not at the root. A package added by URL needs its binary
+  target's checksum in the tagged commit, and the XCFramework is built after the tag, so each
+  release carries a Swift package whose manifest names that release's XCFramework by URL and
+  checksum. A root manifest would also make SwiftPM clone the whole repository.
 - Go tags take the form `sdk/go/vX.Y.Z`, and the Go module ships prebuilt static libraries.
 - All bindings share the core's version number.
 - Each one builds in CI only when its folder, the facade crate or `proto/` changes.
