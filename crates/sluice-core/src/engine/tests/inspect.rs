@@ -109,6 +109,7 @@ async fn a_live_ticket_is_a_live_stream() {
         Body::Live {
             stream_id: [1u8; 16],
             sender_key: key,
+            key_hash: None,
         },
     )
     .unwrap();

@@ -62,6 +62,7 @@ fn debug_shows_the_kind_and_the_endpoint_id_and_nothing_else() {
         Body::Live {
             stream_id: [0xef; 16],
             sender_key: [0x13; 32],
+            key_hash: None,
         },
     )
     .unwrap();

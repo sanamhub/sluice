@@ -91,6 +91,7 @@ fn debug_shows_no_path_and_no_ticket() {
     let body = Body::Live {
         stream_id: [7; 16],
         sender_key: [0x55; 32],
+        key_hash: None,
     };
     let ticket = Ticket::new([1; 32], vec![], None, None, body).expect("valid");
     let text = ticket.encode();

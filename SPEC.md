@@ -68,6 +68,7 @@ Hello = {
 | 3 | `MANIFEST_V1` |
 | 4 | `RECEIPTS` |
 | 5 | `ZSTD` |
+| 6 | `HYBRID_RECEIPTS` |
 
 Unknown bits MUST be ignored, never treated as an error. A capability is usable only when both sides
 set it. A sender of fixed content sets `DELTA`, because it serves signatures, and sets `RECEIPTS`
@@ -132,16 +133,17 @@ device with the daemon that made it.
 ```
 Ticket = {
   version: u8,                 // 1
-  kind: u8,                    // 0 = Static, 1 = Live, 2 = Pairing
+  kind: u8,                    // 0 = Static, 1 = Live, 2 = Pairing, 3 = Live with a hybrid key
   endpoint_id: [u8; 32],       // Ed25519 public key of the provider, or of the daemon
   addrs: [SocketAddr],         // 0..n direct addresses, may be empty
   relay_url: Option<String>,   // relay to reach the provider, may be absent
   expiry: Option<u64>,         // UTC ms, absent means no expiry
-  body: StaticBody | LiveBody | PairingBody,
+  body: StaticBody | LiveBody | HybridLiveBody | PairingBody,
 }
 
 StaticBody  = { root: [u8; 32], size: u64, format: u8 } // format: 0 = raw, 1 = hash sequence
 LiveBody    = { stream_id: [u8; 16], sender_key: [u8; 32] }
+HybridLiveBody = { stream_id: [u8; 16], sender_key: [u8; 32], key_hash: [u8; 32] }
 PairingBody = { secret: [u8; 32], grant: u8 }           // grant: 0 = deliver, 1 = control
 ```
 
@@ -153,7 +155,7 @@ where the table says so:
 | Field | Bytes |
 |---|---|
 | `version` | 1 byte, `0x01` |
-| `kind` | 1 byte, `0x00` for Static, `0x01` for Live or `0x02` for Pairing |
+| `kind` | 1 byte, `0x00` for Static, `0x01` for Live, `0x02` for Pairing or `0x03` for Live with a hybrid key |
 | `endpoint_id` | 32 bytes, no length prefix |
 | `addrs` | the count as a varint, then that many addresses |
 | one address | a tag byte, `0x00` for IPv4 or `0x01` for IPv6, then the 4 or 16 address bytes in network order, then the port as a varint. No flow label and no scope id |
@@ -161,9 +163,14 @@ where the table says so:
 | `expiry` | `0x00` if absent. Otherwise `0x01`, then the value as a varint. A Pairing body MUST have one |
 | body, Static | `root` as 32 bytes, `size` as a varint, `format` as 1 byte |
 | body, Live | `stream_id` as 16 bytes, then `sender_key` as 32 bytes |
+| body, Live with a hybrid key | `stream_id` as 16 bytes, `sender_key` as 32 bytes, then `key_hash` as 32 bytes |
 | body, Pairing | `secret` as 32 bytes, then `grant` as 1 byte |
 
-The body has no tag of its own: `kind` selects it. A varint is LEB128: 7 bits per byte, the lowest
+The body has no tag of its own: `kind` selects it. A Live ticket of `kind` 1 names a stream of
+version 1, signed with Ed25519 alone, and one of `kind` 3 names a stream of version 2, signed with
+the hybrid of section 6. `key_hash` is the BLAKE3 hash of the sender's composite public key, the
+1,952 bytes of its ML-DSA-65 key and then the 32 bytes of `sender_key`, so the ticket fixes the
+ML-DSA-65 key as it fixes the Ed25519 one. A varint is LEB128: 7 bits per byte, the lowest
 group first, the high bit set on every byte but the last, and at most 10 bytes for a `u64` and 3 for
 a port. An encoder MUST write the shortest varint that holds the value.
 
@@ -192,7 +199,7 @@ ticket has one spelling apart from case. Crockford's own rules would read `I` an
 2. the prefix is missing, a character is outside the alphabet, the body length is 1, 3 or 6
    characters more than a multiple of 8 (whole bytes cannot give it), or the unused bits of the last
    character are not zero
-3. `version` is not 1, `kind` is not 0, 1 or 2, a Static body's `format` is not 0 or 1, a Pairing
+3. `version` is not 1, `kind` is not 0, 1, 2 or 3, a Static body's `format` is not 0 or 1, a Pairing
    body's `grant` is not 0 or 1, or a Pairing body has no `expiry`
 4. bytes remain after the body, or the bytes end before it does
 5. an `Option` or address tag is not one of the two values in the table, `relay_url` is not UTF-8,
@@ -205,13 +212,13 @@ ticket has one spelling apart from case. Crockford's own rules would read `I` an
    no default port, and a host in punycode. A decoder parses it with an implementation of that
    standard and compares the result with the text. The `url` crate is one, and the one iroh's
    `RelayUrl` parses with, so a ticket that decodes is one iroh accepts later
-8. `endpoint_id`, or the `sender_key` of a Live body, is not an Ed25519 public key in its one
-   encoding, or is a point of small order. It is checked last. The one encoding is the one that
-   RFC 8032 section 5.1.3 decodes: `y` below `p` (2^255 - 19), and the sign bit not set when `x`
-   is 0. A decoder that follows ZIP-215, as `ed25519-dalek` does, also takes the other spellings,
-   so it decodes the point, encodes it again and compares the result with the 32 bytes. Without
-   this, two decoders could disagree on whether one ticket is valid. No signature from a key of
-   small order verifies strictly (section 6), so a ticket that names one could only lead to a
+8. `endpoint_id`, or the `sender_key` of a Live body of either kind, is not an Ed25519 public key in
+   its one encoding, or is a point of small order. It is checked last. The one encoding is the one
+   that RFC 8032 section 5.1.3 decodes: `y` below `p` (2^255 - 19), and the sign bit not set when
+   `x` is 0. A decoder that follows ZIP-215, as `ed25519-dalek` does, also takes the other
+   spellings, so it decodes the point, encodes it again and compares the result with the 32 bytes.
+   Without this, two decoders could disagree on whether one ticket is valid. No signature from a key
+   of small order verifies strictly (section 6), so a ticket that names one could only lead to a
    provider or a stream that nothing can trust
 
 **Rejected tickets.** A decoder MUST NOT write a rejected ticket, or any part of it, to a log, an
@@ -225,7 +232,8 @@ because decoding reads no clock.
 
 **Size.** Two IPv4 addresses on ports from 16384 up, no relay, no expiry and a Static body of 100
 MiB make 90 bytes, which is 151 characters with the prefix. With two IPv6 addresses it is 114 bytes
-and 190 characters. A Live ticket with the IPv4 pair is 101 bytes and 169 characters. A pairing
+and 190 characters. A Live ticket with the IPv4 pair is 101 bytes and 169 characters, and 133 bytes
+and 220 characters with a hybrid key. A pairing
 ticket with no address, no relay and an expiry is 76 bytes and 129 characters. Implementations MUST
 accept tickets up to 4096 bytes of text and MUST NOT write longer ones.
 
@@ -444,6 +452,12 @@ content is therefore a chain of segments, each sealed with its own root when it 
 entry of the chain signed by the sender. A receiver gets these records from providers it does not
 trust, so every rule below is checked before a segment is fetched or written.
 
+The log has two versions. Version 1 signs each record with Ed25519. Version 2 signs each with the
+hybrid of Ed25519 and ML-DSA-65 that **Signatures** gives, so a forger has to break both, and its
+`LogOpen` carries the sender's ML-DSA-65 key. A ticket of `kind` 1 names a stream of version 1 and
+one of `kind` 3 a stream of version 2 (section 4), and a receiver reads a stream only in the version
+its ticket names. A sender writes version 2.
+
 ```
 LogOpen  = { stream_id: [u8;16], sender_key: [u8;32], segment_bytes: u32, started: u64,
              sig: [u8;64] }
@@ -453,8 +467,12 @@ LogClose = { final_root: [u8;32], total_len: u64, closed: u64, last_entry_hash: 
              sig: [u8;64] }
 ```
 
-A Live ticket (section 4) carries `stream_id` and `sender_key`. The provider serves one `LogOpen`,
-then one `Frame` per sealed segment, then one `LogClose` when the file is complete.
+In version 2, `LogOpen` has `pq_key: [u8;1952]` after `sender_key`, and each `sig` is the 3,373
+bytes of a hybrid signature in place of 64.
+
+A Live ticket (section 4) carries `stream_id` and `sender_key`, and `key_hash` in version 2. The
+provider serves one `LogOpen`, then one `Frame` per sealed segment, then one `LogClose` when the
+file is complete.
 
 **Bytes.** The little-endian rule of section 2 applies, and there are no varints and no length
 prefixes. Each record has a fixed length, and the fields come in the order of the table with no
@@ -467,11 +485,25 @@ padding, so a record has one spelling.
 | `Frame` | the 76 bytes of its `LogEntry`, then `sig` 64 | 140 |
 | `LogClose` | `final_root` 32, `total_len` as a `u64` in 8, `closed` as a `u64` in 8, `last_entry_hash` 32, `sig` 64 | 144 |
 
+Version 2 has the same fields in the same order, with `pq_key` and the longer `sig`:
+
+| Record | Fields and their bytes | Length |
+|---|---|---|
+| `LogOpen` | `stream_id` 16, `sender_key` 32, `pq_key` 1952, `segment_bytes` 4, `started` 8, `sig` 3373 | 5385 |
+| `Frame` | the 76 bytes of its `LogEntry`, then `sig` 3373 | 3449 |
+| `LogClose` | `final_root` 32, `total_len` 8, `closed` 8, `last_entry_hash` 32, `sig` 3373 | 3453 |
+
+`pq_key` is an ML-DSA-65 public key as FIPS 204 `pkEncode` writes it. A hybrid `sig` is the 3,309
+bytes of the ML-DSA-65 signature as FIPS 204 `sigEncode` writes it, then the 64 bytes of the
+Ed25519 one, the order RFC 10073 gives a composite signature.
+
 **Stream.** A record travels on the `sluice/1` connection after its length as a varint, and the
-receiver reads one record at a time. The length MUST be exactly the one the table gives for that
-record, so the three lengths 124, 140 and 144 are the only ones a receiver accepts, and the length
-is how it knows which record it has. A sender MUST write every record on the same stream, in the
-order **The chain** gives: the `LogOpen`, then the frames in `seq` order, then the `LogClose`.
+receiver reads one record at a time. The length MUST be exactly the one the table of the stream's
+version gives for that record, so a receiver of version 1 accepts only the three lengths 124, 140
+and 144 and one of version 2 only 5385, 3449 and 3453, and the length is how it knows which record
+it has. No record is longer than 5385 bytes, and a receiver reads no length above it. A sender
+MUST write every record on the same stream, in the order **The chain** gives: the `LogOpen`, then
+the frames in `seq` order, then the `LogClose`.
 Nothing else is written on that stream, and the close ends it.
 
 `segment_bytes` is the size of a full segment. It is a multiple of 16,384 from 1,048,576 (1 MiB) to
@@ -480,23 +512,46 @@ block size of `iroh-blobs`, so a range inside a segment is a range of whole bloc
 keeps the receiver's memory small: it keeps 32 bytes per entry, which is 32 MiB for a file of 1 TB
 in segments of 1 MiB.
 
-**Signatures.** Each `sig` is an Ed25519 signature under `sender_key` of this message:
+**Signatures.** Each `sig` signs this message, `M`:
 
 1. the label of the record, in ASCII, from the table below
 2. one byte `0x00`
 3. the 16 bytes of `stream_id`
 4. the bytes of the record before its `sig`
 
-| Record | Label | Bytes signed after the `stream_id` |
-|---|---|---|
-| `LogOpen` | `sluice/live/open/1` | its first 60 bytes |
-| `Frame` | `sluice/live/entry/1` | the 76 bytes of its `LogEntry` |
-| `LogClose` | `sluice/live/close/1` | its first 80 bytes |
+| Record | Label, version 1 | Label, version 2 | Bytes signed after the `stream_id` |
+|---|---|---|---|
+| `LogOpen` | `sluice/live/open/1` | `sluice/live/open/2` | everything before `sig`: 60 bytes, or 2012 in version 2 |
+| `Frame` | `sluice/live/entry/1` | `sluice/live/entry/2` | the 76 bytes of its `LogEntry` |
+| `LogClose` | `sluice/live/close/1` | `sluice/live/close/2` | its first 80 bytes |
 
-The label and `stream_id` make a signature good for one kind of record in one stream. A frame
-signed for another stream, or the bytes of one kind of record signed as another, do not verify.
-The same key signs receipts (section 10) under a label of their own, so no signature is good both
-for a record here and for a receipt.
+In version 1, `sig` is an Ed25519 signature of `M` under `sender_key`.
+
+In version 2, `sig` is the composite signature `id-MLDSA65-Ed25519-SHA512` of RFC 10073, section
+3.2, of `M` with an empty context, under `pq_key` and `sender_key`. Both halves sign
+
+```
+M' = "CompositeAlgorithmSignatures2025" || "COMPSIG-MLDSA65-Ed25519-SHA512" || 0x00 || SHA-512(M)
+```
+
+where the two strings are ASCII and `0x00` is the length of the empty context. The ML-DSA-65 half is
+ML-DSA.Sign of FIPS 204 over `M'` with the context `COMPSIG-MLDSA65-Ed25519-SHA512`, and the
+Ed25519 half is an Ed25519 signature of `M'`. A signature verifies only when both halves do: the
+ML-DSA-65 half by ML-DSA.Verify with that context, and the Ed25519 half strictly, as below. A sender
+SHOULD sign the ML-DSA-65 half with the deterministic variant of FIPS 204, so a key and a message
+give one signature; a verifier cannot tell and does not check.
+
+The label and `stream_id` make a signature good for one kind of record of one version in one
+stream. A frame signed for another stream, the bytes of one kind of record signed as another, and a
+record of one version signed under the other's label, do not verify. The same keys sign receipts
+(section 10) under labels of their own, so no signature is good both for a record here and for a
+receipt.
+
+**Keys.** `sender_key` is the sender's identity, the Ed25519 key its endpoint id is. Its ML-DSA-65
+key is FIPS 204 `ML-DSA.KeyGen_internal` of a 32-byte seed: BLAKE3 in key-derivation mode, under
+the ASCII context `sluice/identity/ml-dsa-65/1`, over the 32-byte Ed25519 seed of the identity. So
+one identity has one ML-DSA-65 key, and a new identity has a new one. A receiver cannot check this
+derivation and does not: the ticket's `key_hash` is what ties `pq_key` to the sender.
 
 A receiver verifies strictly, as `verify_strict` of `ed25519-dalek` does: `s` MUST be below the
 group order, neither `R` nor the key may be a point of small order, and the encoding of
@@ -504,7 +559,8 @@ group order, neither `R` nor the key may be a point of small order, and the enco
 has one spelling. A key of small order has signatures that hold for many messages, so under strict
 verification it has none, and rule 3 refuses it before any signature is checked.
 
-**The chain.** The hash of the `LogOpen` is the BLAKE3 hash of its first 60 bytes, without `sig`.
+**The chain.** The hash of the `LogOpen` is the BLAKE3 hash of its bytes before `sig`: the first
+60, or 2012 in version 2.
 The hash of an entry is the BLAKE3 hash of its 76 bytes. The `seq` of the first entry is 0, and each
 next one is one more. The `prev_entry_hash` of `seq` 0 is the hash of the `LogOpen`, and that of any
 other entry is the hash of the entry before it. The `last_entry_hash` of the `LogClose` is the hash
@@ -521,14 +577,15 @@ record the sender signed can abort the stream.
 
 The `LogOpen` comes first. A receiver MUST refuse it, and start no stream, when:
 
-1. a record is not the length its table gives. This rule is for every record, and the receiver
-   refuses it
-2. the `LogOpen`'s `stream_id` or `sender_key` is not the ticket's
-3. a signature does not verify, as **Signatures** says, under the ticket's `sender_key`. This rule
-   is for every record, and the receiver refuses it. Under this rule the receiver also refuses the
-   `LogOpen` when the ticket's `sender_key` is not in its one encoding or is of small order, as
-   rule 8 of section 4 says, and checks it itself rather than trust that a decoder did. No
-   signature verifies under such a key
+1. a record is not the length the table of the ticket's version gives. This rule is for every
+   record, and the receiver refuses it, so a record of the other version is refused by its length
+2. the `LogOpen`'s `stream_id` or `sender_key` is not the ticket's, or, in version 2, the BLAKE3
+   hash of its `pq_key` and then `sender_key` is not the ticket's `key_hash`
+3. a signature does not verify, as **Signatures** says, under the ticket's `sender_key` and, in
+   version 2, the `LogOpen`'s `pq_key`. This rule is for every record, and the receiver refuses
+   it. Under this rule the receiver also refuses the `LogOpen` when the ticket's `sender_key` is
+   not in its one encoding or is of small order, as rule 8 of section 4 says, and checks it itself
+   rather than trust that a decoder did. No signature verifies under such a key
 4. `segment_bytes` is outside its bounds. It is checked after the signature
 
 A frame is checked in this order:
@@ -1097,16 +1154,33 @@ receiver knows from the manifest which file each byte goes to.
 Capability `RECEIPTS`. A sender-signed statement that specific content was offered.
 
 ```
-Receipt = { commit: [u8;32], total_len: u64, sender_key: [u8;32], utc_ms: u64, sig: [u8;64] }
+Receipt  = { commit: [u8;32], total_len: u64, sender_key: [u8;32], utc_ms: u64, sig: [u8;64] }
+Receipt2 = { commit: [u8;32], total_len: u64, sender_key: [u8;32], pq_key: [u8;1952], utc_ms: u64,
+             sig: [u8;3373] }
 ```
 
-The fields come in this order with no padding, and the little-endian rule of section 2 applies, so
-the four fields before `sig` are the first 80 bytes. `sig` is an Ed25519 signature under
-`sender_key` of this message:
+A receipt has two versions. Version 1, `Receipt`, is signed with Ed25519 and is 144 bytes. Version
+2, `Receipt2`, carries the sender's ML-DSA-65 key and is signed with the hybrid of section 6, and
+is 5405 bytes. The fields come in this order with no padding, and the little-endian rule of section
+2 applies, so the fields before `sig` are the first 80 bytes, or 2032 in version 2. `sig` signs
+this message, `M`:
 
-1. the label `sluice/receipt/1`, in ASCII
+1. the label `sluice/receipt/1` in version 1, or `sluice/receipt/2` in version 2, in ASCII
 2. one byte `0x00`
-3. the first 80 bytes of the receipt
+3. the bytes of the receipt before `sig`
+
+In version 1, `sig` is an Ed25519 signature of `M` under `sender_key`. In version 2, it is the
+hybrid signature of **Signatures** in section 6, under `pq_key` and `sender_key`: the 3309 bytes of
+the ML-DSA-65 half, then the 64 of the Ed25519 half, both over RFC 10073's `M'` of `M`. Both halves
+MUST verify. `pq_key` is the sender's ML-DSA-65 key, derived from its identity as **Keys** in
+section 6 says, so every version 2 receipt of one identity carries the same `pq_key`.
+
+**Text.** A receipt is written as text: the prefix `sluicereceipt1` and the 144 bytes of version 1,
+or the prefix `sluicereceipt2` and the 5405 bytes of version 2, in the Crockford base32 of section
+4, lower case. A decoder reads the prefix without regard to case, allows one line ending after the
+body, and refuses a body whose length is not the one its prefix gives, and any text over 8704 bytes.
+A reader who knows the sender's composite key, the BLAKE3 hash of `pq_key` and then `sender_key`,
+can check a version 2 receipt against it, so a forger of Ed25519 alone cannot make one that passes.
 
 `commit` is the content's root under a commitment: BLAKE3 in its key-derivation mode, under the ASCII
 context `sluice/receipt/commit/1`, applied to the 32 bytes of the root a ticket names. It is not the
@@ -1119,12 +1193,14 @@ stream. A verifier verifies strictly, as section 6 says after **Signatures**. Th
 receipt's signature from being good for a record of the live log, and a record's signature from
 being good for a receipt.
 
-A verifier refuses a receipt whose `sender_key` breaks rule 8 of section 4: it is not in its one
-encoding, or it is a point of small order. Every key Sluice reads follows that one rule, so a key
-that one part of an implementation refuses is never accepted by another.
+A verifier reads both versions, and refuses a receipt whose `sender_key` breaks rule 8 of section 4:
+it is not in its one encoding, or it is a point of small order. Every key Sluice reads follows that
+one rule, so a key that one part of an implementation refuses is never accepted by another.
 
 **Delivery.** A sender sets `RECEIPTS` in the `Hello` it writes on a `sluice/1` connection, and a
-receiver asks only when both greetings carry the bit. A receiver MAY ask once it has verified and
+receiver asks only when both greetings carry the bit. A sender that can sign version 2 also sets
+`HYBRID_RECEIPTS`, and so does a receiver that reads it. When both greetings carry `HYBRID_RECEIPTS`
+the receipt is version 2, and otherwise it is version 1. A receiver MAY ask once it has verified and
 installed every file of a static transfer. It asks before it closes the content connection with the
 completion code, because a one-download sender stops serving when it sees that code.
 
@@ -1143,12 +1219,12 @@ the request window of 10 seconds, and answers nothing if it has not come. A send
 most one record on that connection:
 
 ```
-ReceiptRecord = { receipt: Receipt }   // 144 bytes
+ReceiptRecord = { receipt: Receipt | Receipt2 }   // 144 or 5405 bytes
 ```
 
-Its length MUST be 144, so the record has one spelling and the length is how a receiver knows which
-record it has. Nothing else is written on that stream, and the sender ends it after the record or
-after refusing the request.
+Its length MUST be 5405 when both greetings carry `HYBRID_RECEIPTS` and 144 otherwise, so the record
+has one spelling and the length is how a receiver knows which record it has. Nothing else is written
+on that stream, and the sender ends it after the record or after refusing the request.
 
 A sender answers a request only when its policy admitted the endpoint that dialled for that root: the
 endpoint asked for the root on a connection the policy let in and, on a send that counts places, it
@@ -1175,11 +1251,14 @@ for an exchange that has already begun, for at most 10 seconds.
 
 A receiver MUST treat the receipt as absent, and MUST NOT fail the transfer over it, when:
 
-1. the record's length is not 144
+1. the record's length is not the one the two greetings give: 5405 when both carry
+   `HYBRID_RECEIPTS`, and 144 otherwise. A sender that offered version 2 cannot answer with
+   version 1
 2. `sender_key` is not the endpoint id of the connection the content came from
 3. `commit` and `total_len` are not the ones its ticket's root and size give
 4. `utc_ms` is more than 300000 milliseconds before or after its own clock when the record arrives
-5. `sig` does not verify under `sender_key`, as **Signatures** of section 6 says
+5. `sig` does not verify under `sender_key`, and in version 2 under `pq_key` too, as
+   **Signatures** of section 6 says
 6. no record arrives within 10 seconds of the `sluice/1` connection coming up
 
 The content was verified against its root before any of this, so a receipt cannot make a transfer
@@ -1188,8 +1267,9 @@ rule has none.
 
 A sender that sets `RECEIPTS` MUST sign a receipt whose `commit` is the commitment of the root of
 the ticket it is serving, and whose `total_len` is that ticket's size, with the identity key that
-ticket names, at a time within the window above, and MUST write it to every receiver that asks. A
-sender that clears the bit MUST NOT write one.
+ticket names, in version 2 when both greetings carry `HYBRID_RECEIPTS`, at a time within the window
+above, and MUST write it to every receiver that asks. A sender that clears the bit MUST NOT write
+one.
 
 A receipt proves the sender offered that content at that time. It does not prove delivery, and
 implementations MUST NOT describe it as proof of delivery.
@@ -1437,7 +1517,7 @@ to no one else.
 | `manifests/` | Encoded manifests with expected fields and root, including ones that MUST be rejected |
 | `packs/` | Files in manifest order with their sizes, and the `loc` of each and the size of each pack that section 9 gives. Some also give the contents, the pack roots and the manifest root |
 | `sequences/` | A manifest and the hash sequence a ticket for it must name |
-| `live/` | A ticket's `stream_id` and `sender_key`, the records of section 6 in the order a receiver gets them, the receiver's answer to each, and the state of the stream at the end, including streams that MUST be refused or aborted |
+| `live/` | A ticket's `stream_id` and `sender_key`, and `key_hash` for version 2, the records of section 6 in the order a receiver gets them, the receiver's answer to each, and the state of the stream at the end, including streams that MUST be refused or aborted |
 | `alpn/` | The ALPNs a listener registers, in the order iroh negotiates them, and which of them the release serves |
 | `access/` | The `iroh-blobs` event mask a provider registers, event by event, with the mode of a send with a rate limit and one without |
 | `delta/` | File pairs with expected chunk boundaries and resulting need-ranges |
@@ -1446,7 +1526,7 @@ to no one else.
 | `gear/` | The chunker's gear table, entry by entry, as the derivation in section 7 gives it |
 | `paths/` | Hostile paths that MUST be rejected by a receiver |
 | `receipt-requests/` | Request streams a sender reads as a request for a receipt, and ones it MUST answer with nothing |
-| `receipts/` | Receipt texts with the fields they decode to, a signature that must verify or must not, and whether a case is about content with a given root |
+| `receipts/` | Receipt texts of both versions with the fields they decode to, a signature that must verify or must not, and whether a case is about content with a given root |
 | `writer/` | Top-level names a receiver must accept, refuse as hidden, or refuse as a clash, with the flags and the output state that decide it |
 
 `cargo xtask conformance` runs every vector against the local implementation. A third-party

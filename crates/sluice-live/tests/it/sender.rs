@@ -15,7 +15,10 @@ fn the_sender_signs_the_records_the_spec_describes() {
     assert_eq!(sender.log_open(), open());
     let frames = chain(&[S, S, 3]);
     for f in &frames {
-        assert_eq!(sender.seal(f.entry.segment_root, f.entry.len), Ok(*f));
+        assert_eq!(
+            sender.seal(f.entry.segment_root, f.entry.len),
+            Ok(f.clone())
+        );
     }
     assert_eq!(
         sender.close([0xf0; 32], 1_800_000_000_001),

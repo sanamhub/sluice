@@ -24,6 +24,10 @@ fn every_target_that_reads_vectors_gets_a_seed_from_each_file_it_reads() {
             .filter_map(|seed| seed.file)
             .collect();
         for (name, _) in files {
+            // Every case of `hybrid.json` is version 2, which the log target does not read.
+            if target == Target::Log && name == "hybrid.json" {
+                continue;
+            }
             assert!(
                 seeded.contains(&name),
                 "{target:?} has no seed from {folder}/{name}"
@@ -116,7 +120,8 @@ fn a_live_case_that_opens_on_another_stream_key_or_segment_size_is_skipped() {
             }
         }
     }
-    assert_eq!((total, skipped.len()), (65, 20), "{skipped:#?}");
+    // The 5 cases of `hybrid.json` are version 2, which the target does not read.
+    assert_eq!((total, skipped.len()), (70, 25), "{skipped:#?}");
     assert!(
         skipped.contains(&"clean.json: segments of 64 MiB, the largest segment_bytes".to_string()),
         "{skipped:#?}"

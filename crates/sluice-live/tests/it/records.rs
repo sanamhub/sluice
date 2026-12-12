@@ -9,6 +9,8 @@ fn open() -> LogOpen {
         sender_key: [2; 32],
         segment_bytes: 0x0403_0201,
         started: 0x0c0b_0a09_0807_0605,
+        pq_key: None,
+        pq_sig: None,
         sig: [3; 64],
     }
 }
@@ -28,6 +30,7 @@ fn close() -> LogClose {
         total_len: 0x0807_0605_0403_0201,
         closed: 0x1817_1615_1413_1211,
         last_entry_hash: [7; 32],
+        pq_sig: None,
         sig: [8; 64],
     }
 }
@@ -60,6 +63,7 @@ fn log_entry_is_76_bytes_and_a_frame_is_it_and_a_signature() {
     assert_eq!(entry().hash(), *blake3::hash(&bytes).as_bytes());
     let frame = Frame {
         entry: entry(),
+        pq_sig: None,
         sig: [9; 64],
     };
     let framed = frame.encode();

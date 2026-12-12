@@ -1,6 +1,6 @@
-//! The `live` vectors. A case is a ticket's `stream_id` and `sender_key` and the records a
-//! receiver is given, in order. Each step says what the receiver answers, and the case says
-//! where the stream stands at the end.
+//! The `live` vectors. A case is a ticket's `stream_id` and `sender_key`, and its `key_hash` for a
+//! version 2 stream, and the records a receiver is given, in order. Each step says what the receiver
+//! answers, and the case says where the stream stands at the end.
 
 use std::path::Path;
 
@@ -16,6 +16,8 @@ struct Case {
     name: String,
     stream_id: String,
     sender_key: String,
+    /// The hash of the sender's composite key, which a version 2 ticket names. Absent for version 1.
+    key_hash: Option<String>,
     steps: Vec<Step>,
     #[serde(rename = "final")]
     end: Expected,
@@ -59,11 +61,16 @@ fn check(case: &Case) -> Result<(), String> {
         .try_into()
         .map_err(|_| "stream_id is not 16 bytes".to_string())?;
     let sender_key = hex_array(&case.sender_key)?;
+    let key_hash = case.key_hash.as_deref().map(hex_array).transpose()?;
+    let start = |bytes: &[u8]| match key_hash {
+        None => Receiver::new(stream_id, sender_key, bytes),
+        Some(key_hash) => Receiver::new_hybrid(stream_id, sender_key, key_hash, bytes),
+    };
     let mut receiver: Option<Receiver> = None;
     for (at, step) in case.steps.iter().enumerate() {
         let bytes = hex_bytes(&step.bytes)?;
         let got = match (step.record.as_str(), receiver.as_mut()) {
-            ("open", None) => match Receiver::new(stream_id, sender_key, &bytes) {
+            ("open", None) => match start(&bytes) {
                 Ok(started) => {
                     receiver = Some(started);
                     "started".to_string()

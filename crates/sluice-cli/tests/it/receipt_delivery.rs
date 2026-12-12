@@ -45,7 +45,7 @@ fn a_receive_writes_the_receipt_and_the_file_verifies() {
     assert_eq!(fs::read(&received).unwrap(), fs::read(&source).unwrap());
 
     let text = fs::read_to_string(&receipt).unwrap();
-    assert!(text.starts_with("sluicereceipt1"), "{text}");
+    assert!(text.starts_with("sluicereceipt2"), "{text}");
     let assert = bare()
         .args(["receipt", "verify"])
         .arg(&receipt)
@@ -55,6 +55,11 @@ fn a_receive_writes_the_receipt_and_the_file_verifies() {
         .success();
     assert!(
         stdout_text(&assert).contains("matches: its length and commitment"),
+        "{}",
+        stdout_text(&assert)
+    );
+    assert!(
+        stdout_text(&assert).contains("signed    Ed25519 and ML-DSA-65, composite key "),
         "{}",
         stdout_text(&assert)
     );
@@ -174,7 +179,7 @@ fn force_replaces_the_receipt_file() {
     assert!(
         fs::read_to_string(&receipt)
             .unwrap()
-            .starts_with("sluicereceipt1")
+            .starts_with("sluicereceipt2")
     );
 }
 
