@@ -1,6 +1,8 @@
 // The browser proof as a CI check (ADR 0040 point 5): a relay on this machine, a native
 // `sluice send` through it, and the proof page in Chromium and Firefox. It fails unless each browser
-// receives the sender's exact bytes over `X25519MLKEM768`, written a window at a time.
+// receives the sender's exact bytes over `X25519MLKEM768`, written a window at a time. Then each
+// browser sends a folder that a native `sluice recv` writes byte for byte, and receives a folder a
+// native `sluice send` offers (`tab.html`).
 //
 //   SLUICE=<sluice binary> RELAY=<sluice-relay binary> bun web/proof/ci.mjs
 //
@@ -9,10 +11,10 @@
 
 import { spawn } from 'node:child_process'
 import { createHash, randomBytes } from 'node:crypto'
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
-import { extname, join, normalize, resolve } from 'node:path'
+import { dirname, extname, join, normalize, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { chromium, firefox } from 'playwright'
 
@@ -68,6 +70,85 @@ function serve() {
   return new Promise((ok) => server.listen(0, '127.0.0.1', () => ok(server)))
 }
 
+// The folder `tab.js` sends, and the generator of its bytes, which this file repeats so it can
+// check what a native receive wrote without trusting the page.
+const TREE = [
+  ['album/a.txt', 5, 1],
+  ['album/deep/b.bin', 70000, 2],
+  ['album/big.bin', 3 * 1024 * 1024, 3],
+  ['album/empty', 0, 4],
+]
+
+function bytes(len, seed) {
+  const out = new Uint8Array(len)
+  let state = (Math.imul(seed, 2654435761) | 1) >>> 0
+  for (let i = 0; i < len; i++) {
+    state ^= state << 13
+    state >>>= 0
+    state ^= state >>> 17
+    state ^= state << 5
+    state >>>= 0
+    out[i] = state & 0xff
+  }
+  return out
+}
+
+const sha256 = (data) => createHash('sha256').update(data).digest('hex')
+
+/** Runs `command` to the end and fails unless it exits with 0. */
+function run(command, args, env) {
+  const child = start(command, args, env)
+  return new Promise((ok, fail) =>
+    child.on('exit', (code) => (code === 0 ? ok() : fail(new Error(`${command} exited with ${code}`)))),
+  )
+}
+
+/** Opens `url` in `launched` and waits for the page to say it is done or failed. */
+async function open(launched, url, name) {
+  const tab = await launched.newPage()
+  tab.on('console', (message) => console.log(`  [${name} console] ${message.text()}`))
+  await tab.goto(url)
+  return tab
+}
+
+const finished = (tab) =>
+  tab.waitForFunction(() => document.title === 'done' || document.title === 'failed', null, {
+    timeout: 120_000,
+  })
+
+/** A tab sends the folder; a native receive writes it, and every file is compared. */
+async function tabSends(launched, name, base, sluice) {
+  const tab = await open(launched, `${base}/proof/tab.html#mode=send&relay=${encodeURIComponent(RELAY_URL)}`, name)
+  await tab.waitForFunction(() => /ticket sluice1/.test(document.getElementById('out').textContent) || document.title === 'failed', null, { timeout: 120_000 })
+  const shown = await tab.locator('#out').innerText()
+  const ticket = shown.match(/sluice1[0-9a-z]{20,}/i)?.[0]
+  if (!ticket) throw new Error(`${name} printed no ticket:\n${shown}`)
+  const into = join(scratch, `from-${name}`)
+  mkdirSync(into)
+  await run(sluice, ['recv', ticket, '--out', into], { SLUICE_HOME: join(scratch, `recv-home-${name}`) })
+  await finished(tab)
+  const out = await tab.locator('#out').innerText()
+  let ok = out.includes('key exchange X25519MLKEM768') && !out.includes('ERROR')
+  for (const [path, len, seed] of TREE) {
+    ok &&= sha256(readFileSync(join(into, path))) === sha256(bytes(len, seed))
+  }
+  console.log(`${name} tab send: ${ok ? 'ok' : 'FAILED'}\n${out}\n`)
+  return ok
+}
+
+/** A native send offers the folder; a tab receives it, and every file's hash is compared. */
+async function tabReceives(launched, name, base, ticket) {
+  const tab = await open(launched, `${base}/proof/tab.html#mode=receive&ticket=${ticket}`, name)
+  await finished(tab)
+  const out = await tab.locator('#out').innerText()
+  let ok = out.includes('key exchange X25519MLKEM768') && out.includes(`received ${TREE.length} files`)
+  for (const [path, len, seed] of TREE) {
+    ok &&= out.includes(`file ${path} sha256 ${sha256(bytes(len, seed))}`)
+  }
+  console.log(`${name} tab receive: ${ok ? 'ok' : 'FAILED'}\n${out}\n`)
+  return ok
+}
+
 async function main() {
   const sluice = need('SLUICE')
   const relayBin = need('RELAY')
@@ -102,8 +183,26 @@ async function main() {
   // it has read the manifest; the ticket's own size is the hash sequence's.
   const fragment = new URLSearchParams({ ticket, size: String(SIZE) })
 
+  // A folder for the tabs to receive, served by a native send until the run ends.
+  const folder = join(scratch, 'offered')
+  for (const [path, len, seed] of TREE) {
+    mkdirSync(dirname(join(folder, path)), { recursive: true })
+    writeFileSync(join(folder, path), bytes(len, seed))
+  }
+  const folderSender = start(sluice, ['send', join(folder, 'album'), '--relay', RELAY_URL, '--keep'], {
+    SLUICE_HOME: join(scratch, 'folder-home'),
+  })
+  let folderTicket = null
+  let folderPrinted = ''
+  folderSender.stdout.on('data', (chunk) => {
+    folderPrinted += chunk
+    folderTicket ??= folderPrinted.match(/sluice1[0-9a-z]{20,}/i)?.[0] ?? null
+  })
+  await until('the folder sender printing a ticket', 60, () => folderTicket !== null)
+
   const server = await serve()
-  const page = `http://127.0.0.1:${server.address().port}/proof/index.html#${fragment}`
+  const base = `http://127.0.0.1:${server.address().port}`
+  const page = `${base}/proof/index.html#${fragment}`
   let failed = false
   const browsers = { chromium, firefox }
   const names = (process.env.BROWSERS ?? 'chromium,firefox').split(',')
@@ -127,12 +226,14 @@ async function main() {
         out.includes('key exchange X25519MLKEM768')
       console.log(`${browser.name()}: ${ok ? 'ok' : 'FAILED'}\n${out}\n`)
       failed ||= !ok
+      failed ||= !(await tabSends(launched, browser.name(), base, sluice))
+      failed ||= !(await tabReceives(launched, browser.name(), base, folderTicket))
     } finally {
       await launched.close()
     }
   }
   server.close()
-  if (failed) throw new Error('a browser did not receive the file over X25519MLKEM768')
+  if (failed) throw new Error('a browser did not send or receive over X25519MLKEM768')
 }
 
 try {
