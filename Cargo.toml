@@ -75,6 +75,14 @@ clap_mangen = "0.3"
 # Without the default features it drops the precomputed tables, which a key made once per process
 # does not need. `zeroize` wipes the secret when the key drops.
 ed25519-dalek = { version = "3", default-features = false, features = ["zeroize"] }
+# The post-quantum half of the hybrid signatures of receipts and live logs (ADR 0044). Pure Rust,
+# so the live log still builds for wasm32 (ADR 0014), where aws-lc-rs has no build. `alloc` keeps the
+# expanded keys on the heap: without it one signature needs over 1 MiB of stack in a debug build,
+# more than a Windows main thread has. `zeroize` wipes the signing key when it drops.
+ml-dsa = { version = "0.1.3", default-features = false, features = ["alloc", "zeroize"] }
+# The SHA-512 pre-hash of RFC 10073's composite signature. The 0.11 line ed25519-dalek already
+# brings into the tree.
+sha2 = { version = "0.11", default-features = false }
 # The seed of a new identity key, from the operating system. Already in the tree through iroh.
 getrandom = "0.4"
 # Snapshots of `sluice --help`, so a change to the help text shows in review. Without its default

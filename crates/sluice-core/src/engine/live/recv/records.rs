@@ -31,13 +31,13 @@ pub(super) async fn records(
     loop {
         let record = read_record(recv).await?;
         match record.len() {
-            sluice_live::Frame::LEN => {
+            sluice_live::Frame::LEN | sluice_live::Frame::HYBRID_LEN => {
                 total = apply_frame(
                     log, &record, store, blobs, file, hasher, bounds, events, rate, total,
                 )
                 .await?;
             }
-            sluice_live::LogClose::LEN => {
+            sluice_live::LogClose::LEN | sluice_live::LogClose::HYBRID_LEN => {
                 return close(log, &record, total, hasher).map_err(Stop::from);
             }
             _ => {

@@ -4,7 +4,8 @@ use std::fmt;
 
 use ed25519_dalek::SigningKey;
 
-use crate::sig::{self, Label};
+use crate::hybrid;
+use crate::sig::{Label, SignKey};
 use crate::{Error, Fault, Frame, LogClose, LogEntry, LogOpen, segment_bytes_in_bounds};
 
 /// Signs the records of one stream, in order, and refuses a call that would break a sender rule
@@ -41,7 +42,7 @@ use crate::{Error, Fault, Frame, LogClose, LogEntry, LogOpen, segment_bytes_in_b
 /// # Ok::<(), sluice_live::Error>(())
 /// ```
 pub struct Sender {
-    key: SigningKey,
+    key: SignKey,
     open: LogOpen,
     head: [u8; 32],
     next: u64,
@@ -50,8 +51,9 @@ pub struct Sender {
 }
 
 impl Sender {
-    /// A sender for the stream `stream_id`, with segments of `segment_bytes`. It signs the
-    /// `LogOpen` at once, and [`Sender::log_open`] gives it.
+    /// A sender for the stream `stream_id`, with segments of `segment_bytes`, that signs version 1
+    /// records with Ed25519 alone. It signs the `LogOpen` at once, and [`Sender::log_open`] gives
+    /// it.
     ///
     /// # Errors
     ///
@@ -67,17 +69,68 @@ impl Sender {
         segment_bytes: u32,
         started: u64,
     ) -> Result<Self, Error> {
+        Self::start(
+            SignKey::Ed25519(Box::new(key)),
+            stream_id,
+            segment_bytes,
+            started,
+        )
+    }
+
+    /// [`Sender::new`] for version 2: every record carries the hybrid Ed25519 and ML-DSA-65
+    /// signature, and the `LogOpen` carries the ML-DSA-65 key.
+    ///
+    /// # Errors
+    ///
+    /// As [`Sender::new`].
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use sluice_live::{LogOpen, Receiver, Sender, hybrid::SigningKey};
+    ///
+    /// let key = SigningKey::from_seed(&[7; 32]);
+    /// let (sender_key, key_hash) = (key.ed25519_key(), key.key_hash());
+    /// let sender = Sender::new_hybrid(key, [1; 16], 1 << 20, 0)?;
+    /// let open = sender.log_open().encode();
+    /// assert_eq!(open.len(), LogOpen::HYBRID_LEN);
+    /// let receiver = Receiver::new_hybrid([1; 16], sender_key, key_hash, &open)?;
+    /// assert_eq!(receiver.segment_bytes(), 1 << 20);
+    /// # Ok::<(), sluice_live::Error>(())
+    /// ```
+    pub fn new_hybrid(
+        key: hybrid::SigningKey,
+        stream_id: [u8; 16],
+        segment_bytes: u32,
+        started: u64,
+    ) -> Result<Self, Error> {
+        Self::start(
+            SignKey::Hybrid(Box::new(key)),
+            stream_id,
+            segment_bytes,
+            started,
+        )
+    }
+
+    fn start(
+        key: SignKey,
+        stream_id: [u8; 16],
+        segment_bytes: u32,
+        started: u64,
+    ) -> Result<Self, Error> {
         if !segment_bytes_in_bounds(segment_bytes) {
             return Err(Error::Policy(Fault::SegmentBytes));
         }
         let mut open = LogOpen {
             stream_id,
-            sender_key: key.verifying_key().to_bytes(),
+            sender_key: key.ed25519_key(),
             segment_bytes,
             started,
+            pq_key: key.pq_key(),
+            pq_sig: None,
             sig: [0; 64],
         };
-        open.sig = sig::sign(&key, Label::Open, &stream_id, &open.signed());
+        (open.pq_sig, open.sig) = key.sign(Label::Open, &stream_id, &open.signed());
         Ok(Self {
             key,
             head: open.hash(),
@@ -94,7 +147,7 @@ impl Sender {
     ///
     /// See [`Sender`].
     pub fn log_open(&self) -> LogOpen {
-        self.open
+        self.open.clone()
     }
 
     /// Signs the entry of the next segment, sealed with root `segment_root` and `len` bytes.
@@ -127,15 +180,10 @@ impl Sender {
             len,
             prev_entry_hash: self.head,
         };
-        let frame = Frame {
-            entry,
-            sig: sig::sign(
-                &self.key,
-                Label::Entry,
-                &self.open.stream_id,
-                &entry.encode(),
-            ),
-        };
+        let (pq_sig, sig) = self
+            .key
+            .sign(Label::Entry, &self.open.stream_id, &entry.encode());
+        let frame = Frame { entry, pq_sig, sig };
         self.head = entry.hash();
         self.next += 1;
         self.total = total;
@@ -155,14 +203,12 @@ impl Sender {
             total_len: self.total,
             closed,
             last_entry_hash: self.head,
+            pq_sig: None,
             sig: [0; 64],
         };
-        close.sig = sig::sign(
-            &self.key,
-            Label::Close,
-            &self.open.stream_id,
-            &close.signed(),
-        );
+        (close.pq_sig, close.sig) =
+            self.key
+                .sign(Label::Close, &self.open.stream_id, &close.signed());
         close
     }
 }

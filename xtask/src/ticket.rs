@@ -95,6 +95,7 @@ mod tests {
             Body::Live {
                 stream_id: [3; 16],
                 sender_key: [3; 32],
+                key_hash: None,
             },
         )
         .unwrap();

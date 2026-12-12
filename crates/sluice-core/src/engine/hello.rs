@@ -25,6 +25,9 @@ pub const CAP_MANIFEST_V1: u64 = 1 << 3;
 pub const CAP_RECEIPTS: u64 = 1 << 4;
 /// zstd content encoding is understood, bit 5.
 pub const CAP_ZSTD: u64 = 1 << 5;
+/// Receipts of version 2, signed with the hybrid Ed25519 and ML-DSA-65 signature, are understood,
+/// bit 6. Set beside `RECEIPTS`.
+pub const CAP_HYBRID_RECEIPTS: u64 = 1 << 6;
 
 /// The capabilities this release offers. A capability is usable only when both sides set it.
 pub const CAPABILITIES: u64 = CAP_LIVE | CAP_PACKS | CAP_MANIFEST_V1;
@@ -274,7 +277,9 @@ impl ProtocolHandler for SluiceProtocol {
             }
         };
         let mut ours = match &self.receipts {
-            Some(receipts) if receipts.enabled() => Hello::ours().with(CAP_RECEIPTS),
+            Some(receipts) if receipts.enabled() => {
+                Hello::ours().with(CAP_RECEIPTS | CAP_HYBRID_RECEIPTS)
+            }
             _ => Hello::ours(),
         };
         if self.delta.as_ref().is_some_and(|delta| delta.offering()) {
@@ -308,7 +313,8 @@ impl ProtocolHandler for SluiceProtocol {
         {
             // One request and one record, and a refused request is answered with nothing: the
             // stream is finished inside, and the connection close is the whole refusal.
-            let _ = super::receipts::serve_request(receipts, &conn, &mut recv, send).await;
+            let hybrid = ours.both(&theirs, CAP_HYBRID_RECEIPTS);
+            let _ = super::receipts::serve_request(receipts, &conn, &mut recv, send, hybrid).await;
             let _ = conn.closed().await;
             return Ok(());
         }

@@ -6,6 +6,10 @@
 //! cannot gain a field. A request is a record of its own, which leaves a 0.1.0 sender reading the
 //! greeting and answering nothing, as section 10 asks.
 //!
+//! A receiver that sets `HYBRID_RECEIPTS` beside `RECEIPTS` gets a version 2 receipt, signed with
+//! the hybrid Ed25519 and ML-DSA-65 signature, from a sender that sets it too, and accepts nothing
+//! else from such a sender. Either side without the bit keeps version 1.
+//!
 //! Nothing here can fail a transfer. The content was verified before a receipt is asked for, and
 //! every refusal is an absence.
 
@@ -17,15 +21,15 @@ use std::{
     time::Duration,
 };
 
-use ed25519_dalek::SigningKey;
 use iroh_blobs::Hash;
 use n0_future::time::timeout;
+use sluice_live::hybrid::SigningKey;
 use tokio::sync::{Notify, mpsc::UnboundedSender};
 
-use super::hello::{CAP_RECEIPTS, Hello, read_stream_varint, varint_bytes};
+use super::hello::{CAP_HYBRID_RECEIPTS, CAP_RECEIPTS, Hello, read_stream_varint, varint_bytes};
 use super::policy::{Asked, Places};
 use super::{Event, Receiver, now_ms};
-use crate::receipt::Receipt;
+use crate::receipt::{HYBRID_RECORD_LEN, RECORD_LEN, Receipt};
 use crate::ticket::Ticket;
 
 mod serve;
@@ -133,8 +137,9 @@ impl Receipts {
         *lock(&self.delay) = by;
     }
 
-    /// Offers a receipt for `root` and `total_len` bytes, signed with the key `seed` names. Called
-    /// before the ticket that names them is printed.
+    /// Offers a receipt for `root` and `total_len` bytes, signed with the keys `seed` names: the
+    /// identity's Ed25519 key, and the ML-DSA-65 key derived from it for version 2. Called before
+    /// the ticket that names them is printed.
     pub(crate) fn offer(
         &self,
         root: [u8; 32],
@@ -145,7 +150,7 @@ impl Receipts {
         *lock(&self.offer) = Some(Offer {
             root,
             total_len,
-            key: SigningKey::from_bytes(&seed),
+            key: SigningKey::from_seed(&seed),
             expiry_ms,
         });
         self.enabled.store(true, Ordering::SeqCst);
@@ -194,11 +199,15 @@ impl Receipts {
     /// holds a place. `now` is the signing time, which is also what the ticket's deadline is
     /// compared with. Every other request is answered with nothing. Nothing is counted here: the
     /// answer is counted when its [`Pending`] guard says the asker took it.
+    ///
+    /// The receipt is version 2 when `hybrid`, which is when both greetings set
+    /// `HYBRID_RECEIPTS`, and version 1 otherwise.
     pub(crate) fn answer(
         &self,
         peer: [u8; 32],
         requested_root: [u8; 32],
         now: u64,
+        hybrid: bool,
     ) -> Option<Receipt> {
         if !self.enabled() {
             return None;
@@ -219,13 +228,12 @@ impl Receipts {
             return None;
         }
         drop(places);
-        let receipt = Receipt::sign(
-            &offer.key,
-            crate::receipt::commitment(&offer.root),
-            offer.total_len,
-            now,
-        );
-        Some(receipt)
+        let commit = crate::receipt::commitment(&offer.root);
+        Some(if hybrid {
+            Receipt::sign_hybrid(&offer.key, commit, offer.total_len, now)
+        } else {
+            Receipt::sign(offer.key.ed25519(), commit, offer.total_len, now)
+        })
     }
 }
 
@@ -271,11 +279,18 @@ async fn exchange(
     root: [u8; 32],
     total_len: u64,
 ) -> Option<Receipt> {
-    let ours = Hello::ours().with(CAP_RECEIPTS);
+    let ours = Hello::ours().with(CAP_RECEIPTS | CAP_HYBRID_RECEIPTS);
     let (theirs, mut send, mut recv) = super::hello::greet_stream_with(conn, ours).await.ok()?;
     if !ours.both(&theirs, CAP_RECEIPTS) {
         return None;
     }
+    // A sender that offers version 2 owes version 2, so a version 1 record from it is an absence:
+    // nothing on the path can strip the ML-DSA-65 half and leave a receipt behind.
+    let expected = if ours.both(&theirs, CAP_HYBRID_RECEIPTS) {
+        HYBRID_RECORD_LEN
+    } else {
+        RECORD_LEN
+    };
     let mut request = varint_bytes(serve::REQUEST_LEN);
     request.extend_from_slice(&root);
     send.write_all(&request).await.ok()?;
@@ -283,10 +298,10 @@ async fn exchange(
     let len = read_stream_varint(&mut recv).await.ok()?;
     // A record of another length is an absence, and nothing more is read from it: a peer that
     // writes a length it does not follow would otherwise make a receiver wait for its bytes.
-    if len != crate::receipt::RECORD_LEN as u64 {
+    if len != expected as u64 {
         return None;
     }
-    let mut bytes = [0u8; crate::receipt::RECORD_LEN];
+    let mut bytes = vec![0u8; expected];
     recv.read_exact(&mut bytes).await.ok()?;
     accept(&bytes, &root, total_len, &sender_key, now_ms())
 }

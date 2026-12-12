@@ -97,13 +97,13 @@ fn an_unknown_version_kind_or_format_is_refused() {
             "{version}"
         );
     }
-    for kind in [3u8, 255] {
+    for kind in [4u8, 255] {
         let parts = Parts {
             kind,
             ..Parts::valid()
         };
         assert!(
-            refusal_of(&parts.bytes()).contains("kind is not 0, 1 or 2"),
+            refusal_of(&parts.bytes()).contains("kind is not 0, 1, 2 or 3"),
             "{kind}"
         );
     }

@@ -62,6 +62,7 @@ fn rule_3_a_frame_that_does_not_verify_is_refused_and_the_right_one_still_counts
     let entry = frames[0].entry;
     let labelled = |label: &[u8], stream: &[u8; 16]| Frame {
         entry,
+        pq_sig: None,
         sig: sign(label, stream, &entry.encode()),
     };
     for wrong in [
@@ -91,7 +92,7 @@ fn rule_5_a_frame_ahead_of_the_next_is_refused_unchecked() {
         after(&[], &frames[1].encode()),
         Outcome::Refused(Fault::Ahead)
     );
-    let mut unsigned = frames[2];
+    let mut unsigned = frames[2].clone();
     unsigned.sig = [0; 64];
     assert_eq!(
         after(&frames[..1], &unsigned.encode()),
@@ -136,7 +137,7 @@ fn rule_7_a_second_signed_entry_for_a_seq_is_a_fork() {
             }
         );
     }
-    let mut unsigned = frames[1];
+    let mut unsigned = frames[1].clone();
     unsigned.entry.len = 5;
     assert_eq!(
         after(&frames, &unsigned.encode()),

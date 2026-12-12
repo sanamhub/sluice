@@ -45,6 +45,19 @@ fn a_live_ticket_has_no_tag_for_its_body() {
 }
 
 #[test]
+fn a_hybrid_live_ticket_is_kind_3_with_the_key_hash_last() {
+    let ticket = Ticket::new(ID, vec![], None, None, hybrid_live_body()).unwrap();
+    let bytes = wire::write(&ticket);
+    assert_eq!(&bytes[..2], [1, 3]);
+    assert_eq!(&bytes[37..53], [0x33; 16]);
+    assert_eq!(&bytes[53..85], KEY);
+    assert_eq!(&bytes[85..], [0x66; 32]);
+    assert_eq!(Ticket::decode(&text(&bytes)).unwrap(), ticket);
+    // Without its hash the body is cut short, and kind 3 is never read as kind 1.
+    assert!(Ticket::decode(&text(&bytes[..85])).is_err());
+}
+
+#[test]
 fn the_sizes_in_the_spec_are_the_measured_ones() {
     let v4 = vec![addr("192.0.2.1:50000"), addr("198.51.100.7:50000")];
     let v6 = vec![addr("[2001:db8::1]:50000"), addr("[2001:db8::2]:50000")];
@@ -54,7 +67,8 @@ fn the_sizes_in_the_spec_are_the_measured_ones() {
     };
     assert_eq!(size(v4.clone(), static_body(100 << 20)), (90, 151));
     assert_eq!(size(v6, static_body(100 << 20)), (114, 190));
-    assert_eq!(size(v4, live_body()), (101, 169));
+    assert_eq!(size(v4.clone(), live_body()), (101, 169));
+    assert_eq!(size(v4, hybrid_live_body()), (133, 220));
 }
 
 #[test]

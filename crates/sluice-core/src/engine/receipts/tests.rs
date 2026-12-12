@@ -68,7 +68,7 @@ fn sender(asked_for_root: bool) -> (Arc<Receipts>, Peer) {
 #[test]
 fn an_admitted_asker_gets_a_receipt_for_what_is_served() {
     let (receipts, asker) = sender(true);
-    let receipt = receipts.answer(asker.endpoint, ROOT, NOW).unwrap();
+    let receipt = receipts.answer(asker.endpoint, ROOT, NOW, false).unwrap();
     receipt.verify().unwrap();
     assert_eq!(receipt.sender_key(), &sender_key());
     assert_eq!(receipt.total_len(), 1024);
@@ -88,12 +88,16 @@ fn an_admitted_asker_gets_a_receipt_for_what_is_served() {
 #[test]
 fn a_peer_the_policy_did_not_admit_gets_nothing() {
     let (receipts, asker) = sender(false);
-    assert!(receipts.answer(asker.endpoint, ROOT, NOW).is_none());
+    assert!(receipts.answer(asker.endpoint, ROOT, NOW, false).is_none());
     assert_eq!(receipts.answered(), 0);
 
     let (receipts, asker) = sender(true);
-    assert!(receipts.answer(asker.endpoint, [10; 32], NOW).is_none());
-    assert!(receipts.answer([11; 32], ROOT, NOW).is_none());
+    assert!(
+        receipts
+            .answer(asker.endpoint, [10; 32], NOW, false)
+            .is_none()
+    );
+    assert!(receipts.answer([11; 32], ROOT, NOW, false).is_none());
     assert_eq!(receipts.answered(), 0);
 }
 
@@ -115,7 +119,7 @@ fn a_limited_send_answers_only_a_holder() {
     }
     let receipts = Receipts::new(asked, places);
     receipts.offer(ROOT, 1024, sender_seed(), None);
-    assert!(receipts.answer([1; 32], ROOT, NOW).is_none());
+    assert!(receipts.answer([1; 32], ROOT, NOW, false).is_none());
 }
 
 /// A sender that has cleared the bit, or whose ticket has expired, writes nothing.
@@ -123,16 +127,29 @@ fn a_limited_send_answers_only_a_holder() {
 fn a_disabled_or_expired_sender_gets_nothing() {
     let (receipts, asker) = sender(true);
     receipts.disable();
-    assert!(receipts.answer(asker.endpoint, ROOT, NOW).is_none());
+    assert!(receipts.answer(asker.endpoint, ROOT, NOW, false).is_none());
 
     let (receipts, asker) = sender(true);
     receipts.offer(ROOT, 1024, sender_seed(), Some(NOW));
-    assert!(receipts.answer(asker.endpoint, ROOT, NOW).is_none());
+    assert!(receipts.answer(asker.endpoint, ROOT, NOW, false).is_none());
     assert!(
         receipts
-            .answer(asker.endpoint, ROOT, NOW.saturating_sub(1))
+            .answer(asker.endpoint, ROOT, NOW.saturating_sub(1), false)
             .is_some()
     );
+}
+
+/// A receiver that asked for version 2 gets the hybrid receipt: the same fields, the identity's
+/// Ed25519 key, and the ML-DSA-65 key derived from the same seed.
+#[test]
+fn a_hybrid_asker_gets_version_2() {
+    let (receipts, asker) = sender(true);
+    let receipt = receipts.answer(asker.endpoint, ROOT, NOW, true).unwrap();
+    receipt.verify().unwrap();
+    assert_eq!(receipt.sender_key(), &sender_key());
+    let key = sluice_live::hybrid::SigningKey::from_seed(&sender_seed());
+    assert_eq!(receipt.key_hash(), Some(key.key_hash()));
+    assert!(accept(&record(&receipt), &ROOT, 1024, &sender_key(), NOW).is_some());
 }
 
 /// Every rule of section 10 that a received record must pass, one at a time.

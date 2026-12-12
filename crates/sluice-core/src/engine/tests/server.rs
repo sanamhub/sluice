@@ -216,7 +216,8 @@ async fn the_greeting_is_exchanged_both_ways() {
     f.close().await;
 }
 
-/// The same greeting while the send offers a receipt: the one more bit is RECEIPTS (4).
+/// The same greeting while the send offers a receipt: the two more bits are RECEIPTS (4) and
+/// HYBRID_RECEIPTS (6).
 #[tokio::test]
 async fn the_greeting_sets_the_receipts_bit_only_while_a_receipt_is_offered() {
     let f = fixture(None).await;
@@ -227,7 +228,7 @@ async fn the_greeting_sets_the_receipts_bit_only_while_a_receipt_is_offered() {
         .await
         .unwrap();
     let theirs = super::greet(&conn).await.unwrap();
-    assert_eq!(theirs.capabilities, 0b1_1111);
+    assert_eq!(theirs.capabilities, 0b101_1111);
     conn.close(0u32.into(), b"done");
     f.close().await;
 }

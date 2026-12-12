@@ -1,9 +1,8 @@
 //! The receiver's side: it checks every record a provider gives against the numbered rules of
 //! `SPEC.md` section 6, and says what to do with it.
 
-use ed25519_dalek::VerifyingKey;
-
-use crate::sig::{self, Label};
+use crate::hybrid::{self, PqSignature};
+use crate::sig::{self, Label, VerifyKey};
 use crate::{Error, Fault, Frame, LogClose, LogEntry, LogOpen, segment_bytes_in_bounds};
 
 /// What the receiver made of one record.
@@ -120,10 +119,10 @@ pub enum Status {
 /// assert_eq!(receiver.status(), Status::Closed { final_root: [2; 32], total_len: 100 });
 /// # Ok::<(), sluice_live::Error>(())
 /// ```
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Receiver {
     stream_id: [u8; 16],
-    key: VerifyingKey,
+    key: VerifyKey,
     segment_bytes: u32,
     open_hash: [u8; 32],
     hashes: Vec<[u8; 32]>,
@@ -134,7 +133,7 @@ pub struct Receiver {
     state: State,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq)]
 enum State {
     Open,
     Closed(LogClose),
@@ -142,8 +141,8 @@ enum State {
 }
 
 impl Receiver {
-    /// A receiver for the stream that a ticket names by `stream_id` and `sender_key`, started
-    /// from the `LogOpen` in `open`.
+    /// A receiver for a version 1 stream, which a ticket names by `stream_id` and `sender_key`,
+    /// started from the `LogOpen` in `open`.
     ///
     /// # Errors
     ///
@@ -156,13 +155,62 @@ impl Receiver {
     /// See [`Receiver`].
     pub fn new(stream_id: [u8; 16], sender_key: [u8; 32], open: &[u8]) -> Result<Self, Error> {
         let record = LogOpen::decode(open)?;
+        if record.pq_key.is_some() {
+            return Err(Error::Verify(Fault::Length));
+        }
         if record.stream_id != stream_id || record.sender_key != sender_key {
             return Err(Error::Verify(Fault::Ticket));
         }
         // No signature verifies under a key that is no point, is not in its one encoding, or is of
         // small order, so such a key is refused the way a bad signature is, under rule 3.
         let key = sig::sender_key(&sender_key).ok_or(Error::Verify(Fault::Signature))?;
-        if !sig::verifies(&key, Label::Open, &stream_id, &record.signed(), &record.sig) {
+        Self::start(stream_id, VerifyKey::Ed25519(key), &record)
+    }
+
+    /// A receiver for a version 2 stream, which a ticket names by `stream_id`, `sender_key` and
+    /// `key_hash`, the hash of the sender's composite key. The ML-DSA-65 key comes in the
+    /// `LogOpen`, and is the sender's only when it hashes, with `sender_key`, to `key_hash`.
+    ///
+    /// # Errors
+    ///
+    /// As [`Receiver::new`]. A `LogOpen` of version 1 breaks rule 1, because a version 2 ticket
+    /// gives the version 2 lengths, so a stream cannot be read with Ed25519 alone once its ticket
+    /// names the hybrid.
+    ///
+    /// # Examples
+    ///
+    /// See [`crate::Sender::new_hybrid`].
+    pub fn new_hybrid(
+        stream_id: [u8; 16],
+        sender_key: [u8; 32],
+        key_hash: [u8; 32],
+        open: &[u8],
+    ) -> Result<Self, Error> {
+        let record = LogOpen::decode(open)?;
+        let Some(pq_key) = &record.pq_key else {
+            return Err(Error::Verify(Fault::Length));
+        };
+        if record.stream_id != stream_id
+            || record.sender_key != sender_key
+            || hybrid::key_hash(&sender_key, pq_key) != key_hash
+        {
+            return Err(Error::Verify(Fault::Ticket));
+        }
+        let key = hybrid::VerifyingKey::new(&sender_key, pq_key)
+            .ok_or(Error::Verify(Fault::Signature))?;
+        Self::start(stream_id, VerifyKey::Hybrid(Box::new(key)), &record)
+    }
+
+    /// Rules 3 and 4 for a `LogOpen` that names the ticket's stream and key.
+    fn start(stream_id: [u8; 16], key: VerifyKey, record: &LogOpen) -> Result<Self, Error> {
+        let signed = record.signed();
+        if !key.verifies(
+            Label::Open,
+            &stream_id,
+            &signed,
+            record.pq_sig.as_ref(),
+            &record.sig,
+        ) {
             return Err(Error::Verify(Fault::Signature));
         }
         if !segment_bytes_in_bounds(record.segment_bytes) {
@@ -195,7 +243,7 @@ impl Receiver {
     ///
     /// See [`Receiver`].
     pub fn status(&self) -> Status {
-        match self.state {
+        match &self.state {
             State::Open => Status::Open {
                 next_seq: self.next_seq(),
             },
@@ -203,7 +251,10 @@ impl Receiver {
                 final_root: close.final_root,
                 total_len: close.total_len,
             },
-            State::Aborted { seq, reason } => Status::Aborted { seq, reason },
+            State::Aborted { seq, reason } => Status::Aborted {
+                seq: *seq,
+                reason: *reason,
+            },
         }
     }
 
@@ -241,8 +292,20 @@ impl Receiver {
         self.hashes.last().copied().unwrap_or(self.open_hash)
     }
 
-    fn verifies(&self, label: Label, body: &[u8], signature: &[u8; 64]) -> bool {
-        sig::verifies(&self.key, label, &self.stream_id, body, signature)
+    fn verifies(
+        &self,
+        label: Label,
+        body: &[u8],
+        pq_sig: Option<&PqSignature>,
+        sig: &[u8; 64],
+    ) -> bool {
+        self.key.verifies(label, &self.stream_id, body, pq_sig, sig)
+    }
+
+    /// Rule 1 for the version: a record of the other version is not a length the ticket's
+    /// version gives.
+    fn other_version(&self, pq_sig: Option<&PqSignature>) -> bool {
+        pq_sig.is_some() != self.key.is_hybrid()
     }
 
     /// An abort sticks. After a close, anything that does not abort is answered with the close.
@@ -266,6 +329,9 @@ impl Receiver {
         let Ok(frame) = Frame::decode(bytes) else {
             return Outcome::Refused(Fault::Length);
         };
+        if self.other_version(frame.pq_sig.as_ref()) {
+            return Outcome::Refused(Fault::Length);
+        }
         let seq = frame.entry.seq;
         let next = self.next_seq();
         if seq > next {
@@ -277,7 +343,7 @@ impl Receiver {
             if self.hashes[seq as usize] == *blake3::hash(&encoded).as_bytes() {
                 return Outcome::Repeat { seq };
             }
-            if !self.verifies(Label::Entry, &encoded, &frame.sig) {
+            if !self.verifies(Label::Entry, &encoded, frame.pq_sig.as_ref(), &frame.sig) {
                 return Outcome::Refused(Fault::Signature);
             }
             return Outcome::Aborted {
@@ -285,7 +351,7 @@ impl Receiver {
                 reason: Fault::Fork,
             };
         }
-        if !self.verifies(Label::Entry, &encoded, &frame.sig) {
+        if !self.verifies(Label::Entry, &encoded, frame.pq_sig.as_ref(), &frame.sig) {
             return Outcome::Refused(Fault::Signature);
         }
         match self.chain_fault(&frame.entry) {
@@ -324,17 +390,25 @@ impl Receiver {
         let Ok(close) = LogClose::decode(bytes) else {
             return Outcome::Refused(Fault::Length);
         };
-        let kept = match self.state {
+        if self.other_version(close.pq_sig.as_ref()) {
+            return Outcome::Refused(Fault::Length);
+        }
+        let kept = match &self.state {
             State::Closed(kept) => Some(kept),
             _ => None,
         };
-        if kept == Some(close) {
+        if kept == Some(&close) {
             return Outcome::Closed {
                 final_root: close.final_root,
                 total_len: close.total_len,
             };
         }
-        if !self.verifies(Label::Close, &close.signed(), &close.sig) {
+        if !self.verifies(
+            Label::Close,
+            &close.signed(),
+            close.pq_sig.as_ref(),
+            &close.sig,
+        ) {
             return Outcome::Refused(Fault::Signature);
         }
         let seq = self.next_seq();
@@ -352,10 +426,11 @@ impl Receiver {
         if close.last_entry_hash != self.head() {
             return abort(Fault::LastEntry);
         }
-        self.state = State::Closed(close);
-        Outcome::Closed {
+        let outcome = Outcome::Closed {
             final_root: close.final_root,
             total_len: close.total_len,
-        }
+        };
+        self.state = State::Closed(close);
+        outcome
     }
 }

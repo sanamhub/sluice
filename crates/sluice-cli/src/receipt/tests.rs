@@ -21,6 +21,7 @@ fn report(file: Option<Check>) -> Report {
         total_len: receipt.total_len(),
         sender_key: hex(receipt.sender_key()),
         utc_ms: receipt.utc_ms(),
+        key_hash: None,
         file,
         code: 0,
     }

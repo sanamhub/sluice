@@ -133,7 +133,8 @@ A rejected case has a `reason` for people, which a runner does not compare:
 | `reason` | string | Rejected cases. What is wrong with it |
 
 In `fields`, `kind` is `static` or `live`. A static ticket has `root`, `size` and `format` (`raw` or
-`hash_sequence`). A live ticket has `stream_id` and `sender_key`. Keys and ids are lower-case hex.
+`hash_sequence`). A live ticket has `stream_id` and `sender_key`, and `key_hash` when it is of
+`kind` 3. Keys and ids are lower-case hex.
 `addrs` are written as `ip:port`, with the IPv6 address in square brackets, and are compared as
 addresses, not as text. `relay_url` and `expiry_ms` are `null` when absent. `size` and `expiry_ms`
 are decimal strings, because a JSON number does not hold a `u64` in every language.
@@ -282,8 +283,9 @@ with the manifest encoder and the BLAKE3 of the `manifests/` vectors, and not fr
 ## `live/`
 
 These vectors test a receiver of the live log in `SPEC.md` section 6: what it answers to each record
-a provider gives it. A case is the `stream_id` and `sender_key` of a Live ticket, the records in the
-order they arrive, and where the stream stands at the end:
+a provider gives it. A case is the `stream_id` and `sender_key` of a Live ticket, and its
+`key_hash` for a stream of version 2, the records in the order they arrive, and where the stream
+stands at the end:
 
 ```json
 {
@@ -304,6 +306,7 @@ order they arrive, and where the stream stands at the end:
 |---|---|---|
 | `name` | string | What the case is. A runner prints it next to a failure and does not compare it |
 | `stream_id`, `sender_key` | string | The ticket's, as lower-case hex |
+| `key_hash` | string | Version 2 only. The ticket's hash of the sender's composite key, as lower-case hex. A receiver given it reads the stream as version 2, and one without it as version 1 |
 | `steps` | array | The records in order. Each has `record` (`open`, `frame` or `close`), `bytes` as hex, and `outcome` |
 | `final` | object | Where the stream stands after the last step. Its `state` is `not started`, `open`, `closed` or `aborted` |
 
@@ -445,13 +448,14 @@ added to the mask cannot leave this file behind.
 ## `receipts/`
 
 A `receipts/` case is one receipt text and the verdict a verifier must reach. The text is the 144
-bytes of `SPEC.md` section 10 behind `sluicereceipt1`, in the same lower-case base32 a ticket uses.
+bytes of a version 1 receipt of `SPEC.md` section 10 behind `sluicereceipt1`, or the 5405 bytes of a
+version 2 one behind `sluicereceipt2`, in the same lower-case base32 a ticket uses.
 
 | Field | Type | Meaning |
 |---|---|---|
 | `receipt` | string | The receipt exactly as a file holds it, without a line ending |
 | `valid` | boolean | `true` if a verifier MUST accept it, `false` if it MUST refuse it |
-| `fields` | object | Present when `valid` is `true`. `commit` and `sender_key` as 64 lower-case hex characters, `total_len` and `utc_ms` as decimal strings |
+| `fields` | object | Present when `valid` is `true`. `commit` and `sender_key` as 64 lower-case hex characters, `total_len` and `utc_ms` as decimal strings, and for version 2 `key_hash`, the hash of the sender's composite key, as 64 lower-case hex characters |
 | `content` | object | Present when the case is about content. `root` is 64 lower-case hex characters, and `matches` is whether the receipt is about content with that root |
 | `refused` | string | Present when `valid` is `false`. `text` for a text that does not decode, `signature` for one that decodes and whose signature does not verify under the key it names |
 

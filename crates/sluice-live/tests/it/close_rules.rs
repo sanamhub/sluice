@@ -55,7 +55,7 @@ fn rule_1_and_3_a_close_that_does_not_verify_is_refused() {
         Outcome::Refused(Fault::Length)
     );
     for at in [0, 32, 40, 48, 79, 80, 143] {
-        let mut bytes = good;
+        let mut bytes = good.clone();
         bytes[at] ^= 1;
         assert_eq!(
             receiver.close(&bytes),

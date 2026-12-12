@@ -196,6 +196,7 @@ async fn closed_by_a_peer(
         Body::Live {
             stream_id: [7; 16],
             sender_key: id,
+            key_hash: None,
         },
     )
     .unwrap();

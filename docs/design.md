@@ -115,6 +115,11 @@ Frame    = { entry, sig(sender_key) }
 Close    = { final_root, total_len, sig }
 ```
 
+A new stream signs with a hybrid of Ed25519 and ML-DSA-65 (RFC 10073), so a forger needs to break
+both, and its ticket, of kind 3, carries the hash of the composite key. The ML-DSA-65 key is derived
+from the identity seed, so a home keeps one key file. A ticket of kind 1 names a stream signed with
+Ed25519 alone, which a receiver still reads. ADR 0044.
+
 Each segment verifies on its own and is readable the moment it lands. The unsealed tail is served at
 its current length and re-verified when its entry arrives. After `Close`, the file is ordinary
 static content. ADR 0004, and `SPEC.md` section 6 for the exact rules.
@@ -197,8 +202,12 @@ is not a terminal, so it never reaches a pipe or a log.
 
 ### Receipts
 
-A receipt is 144 bytes: a commitment to the content's root, its length, the sender's key, the time
-it was signed, and an Ed25519 signature over the first 80 of them under the label `sluice/receipt/1`.
+A receipt is a commitment to the content's root, its length, the sender's key, the time it was
+signed, and a signature over those fields. Version 2 adds the sender's ML-DSA-65 key and signs with
+the hybrid of the live log under the label `sluice/receipt/2`, in 5405 bytes; version 1 signs with
+Ed25519 alone under `sluice/receipt/1`, in 144. A sender and a receiver that both set
+`HYBRID_RECEIPTS` in their greetings exchange version 2 and refuse version 1, and a verifier reads
+both.
 The label is what keeps a receipt's signature from being good for a live record, and a record's from
 being good for a receipt. The verifier checks the signature strictly and refuses a key that breaks
 the rule every other key in Sluice follows, so no two implementations disagree on whether one
@@ -209,7 +218,8 @@ over the root a ticket names. A receipt therefore names the content to a reader 
 the root, and to nobody else. The sender's key, the length and the time are what a receipt proves;
 the root is not in it, so a receipt cannot be turned into a ticket while the send runs.
 
-A receipt is text: those 144 bytes in the ticket's base32 behind `sluicereceipt1`. It is not a
+A receipt is text: its bytes in the ticket's base32 behind `sluicereceipt2`, or `sluicereceipt1` for
+version 1. It is not a
 capability, so it can be written in a file, pasted into a message and mailed. `sluice receipt verify
 FILE` checks one and prints what it names, and with `--file` it rebuilds the root a send of that file
 or folder would name, through the manifest code the send uses, and compares the result with the

@@ -26,9 +26,9 @@ use sluice_core::{
 
 use crate::output::{Outcome, bytes_text};
 
-/// The most of a receipt file that is read: a receipt is 232 characters of text and the rest of a
-/// file is not one.
-const MOST: u64 = 4096;
+/// The most of a receipt file that is read: a version 2 receipt is 8,662 characters of text and a
+/// line ending, and the rest of a file is not one.
+const MOST: u64 = 16384;
 
 #[derive(Args)]
 pub struct ReceiptArgs {
@@ -66,6 +66,9 @@ pub struct Report {
     pub commit: String,
     pub total_len: u64,
     pub sender_key: String,
+    /// For a version 2 receipt, the hash of the sender's composite key, which names the
+    /// ML-DSA-65 key it was signed with as well. `None` for version 1, signed with Ed25519 alone.
+    pub key_hash: Option<String>,
     pub utc_ms: u64,
     pub file: Option<Check>,
     /// The exit code: 0, or 4 when a named file is not the content the receipt names.
@@ -100,6 +103,7 @@ fn verify_one(args: &VerifyArgs) -> Result<Outcome, Error> {
         commit: hex(receipt.commit()),
         total_len: receipt.total_len(),
         sender_key: hex(receipt.sender_key()),
+        key_hash: receipt.key_hash().map(|hash| hex(&hash)),
         utc_ms: receipt.utc_ms(),
         file,
         code,
@@ -162,6 +166,10 @@ pub fn text(report: &Report) -> String {
     };
     out.push_str(&format!("commit    {}\n", report.commit));
     out.push_str(&format!("sender    {}\n", report.sender_key));
+    out.push_str(&match &report.key_hash {
+        Some(hash) => format!("signed    Ed25519 and ML-DSA-65, composite key {hash}\n"),
+        None => "signed    Ed25519 alone\n".to_string(),
+    });
     out.push_str(&format!(
         "length    {} bytes ({})\n",
         report.total_len,
@@ -211,6 +219,7 @@ pub fn json(report: &Report) -> String {
             "commit": report.commit,
             "total_len": report.total_len.to_string(),
             "sender_key": report.sender_key,
+            "key_hash": report.key_hash,
             "utc_ms": report.utc_ms.to_string(),
             "file": file,
         })

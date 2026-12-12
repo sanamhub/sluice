@@ -31,6 +31,9 @@ struct Fields {
     total_len: String,
     sender_key: String,
     utc_ms: String,
+    /// The hash of the sender's composite key, for a version 2 receipt. Absent for version 1.
+    #[serde(default)]
+    key_hash: Option<String>,
 }
 
 /// A root and whether the receipt commits to it.
@@ -81,7 +84,14 @@ fn disagreement(case: &Case) -> Option<String> {
         total_len: receipt.total_len().to_string(),
         sender_key: hex(receipt.sender_key()),
         utc_ms: receipt.utc_ms().to_string(),
+        key_hash: receipt.key_hash().map(|hash| hex(&hash)),
     };
+    if fields.key_hash != got.key_hash {
+        return Some(format!(
+            "{what}: key_hash is {:?}, and the receipt says {:?}",
+            fields.key_hash, got.key_hash
+        ));
+    }
     for (name, they, ours) in [
         ("commit", &fields.commit, &got.commit),
         ("total_len", &fields.total_len, &got.total_len),
