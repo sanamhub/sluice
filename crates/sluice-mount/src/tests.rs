@@ -78,6 +78,7 @@ fn macfuse_mounts_read_only_without_finder_metadata() {
         [
             "ro",
             "fsname=sluice",
+            "default_permissions",
             "volname=my_ odd_mount",
             "noappledouble",
             "noapplexattr"
@@ -85,6 +86,16 @@ fn macfuse_mounts_read_only_without_finder_metadata() {
     );
     let root = crate::fuse::macos_options(std::path::Path::new("/"));
     assert!(root.contains(&"volname=sluice".to_string()));
+}
+
+#[cfg(any(target_os = "linux", target_os = "macos"))]
+#[test]
+fn a_volume_name_keeps_only_safe_characters() {
+    let options = crate::fuse::macos_options(std::path::Path::new("/tmp/Q4 report-v1.2_x=$y;é"));
+    assert!(
+        options.contains(&"volname=Q4 report-v1.2_x__y__".to_string()),
+        "{options:?}"
+    );
 }
 
 #[cfg(target_os = "macos")]
@@ -108,4 +119,21 @@ fn the_mount_call_is_found_wherever_macfuse_is_installed() {
             assert!(e.to_string().contains("macFUSE"), "{e}");
         }
     }
+}
+
+#[test]
+fn names_that_differ_only_in_case_are_found_with_their_paths() {
+    let clean = [
+        entry("a/One.txt", Kind::File, 1),
+        entry("b/one.txt", Kind::File, 1),
+    ];
+    assert_eq!(Tree::new(&clean).case_clash(), None);
+    let clash = [
+        entry("docs/Notes/a.txt", Kind::File, 1),
+        entry("docs/notes/b.txt", Kind::File, 1),
+    ];
+    assert_eq!(
+        Tree::new(&clash).case_clash(),
+        Some(("docs/Notes".to_string(), "docs/notes".to_string()))
+    );
 }
