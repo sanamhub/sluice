@@ -15,6 +15,9 @@ categories = ["network-programming", "filesystem", "cryptography"]
 blake3.workspace = true
 # The ticket and the grant, re-exported as `ticket` and `device::Grant`.
 sluice-ticket = { path = "../sluice-ticket" }
+# The manifest, its packs and their rules, re-exported as `manifest` and shared with the browser
+# build.
+sluice-manifest = { path = "../sluice-manifest" }
 bytes.workspace = true
 ed25519-dalek.workspace = true
 getrandom.workspace = true

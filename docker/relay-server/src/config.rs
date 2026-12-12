@@ -1,5 +1,5 @@
 //! `relay.toml`, the same schema the guard checked. Every key and every default is iroh-relay
-//! 1.6.0's, plus the guard's own `[meet]` table. An unknown key is refused here too, so a config
+//! 1.6.0's, plus the guard's own `[meet]` and `[visitor]` tables. An unknown key is refused here too, so a config
 //! the guard passed is one this binary reads the same way.
 
 use std::net::{Ipv6Addr, SocketAddr};
@@ -11,6 +11,8 @@ use iroh_relay::http::ProtocolVersion;
 use iroh_relay::server::RelayUrls;
 use serde::Deserialize;
 use sluice_meet::meet::Config as MeetLimits;
+
+use crate::visitor::VisitorLimits;
 
 /// A refusal to read the config. It names a key or a rule and never a value.
 #[derive(Debug, thiserror::Error)]
@@ -40,6 +42,11 @@ pub enum ConfigError {
         ProtocolVersion::all_joined()
     )]
     ProtocolVersion,
+    /// `[visitor]` is missing a limit, or one is zero.
+    #[error(
+        "`[visitor]` needs `connections_per_ip`, `bytes_per_ip` and `window_seconds`, each above 0"
+    )]
+    Visitor,
     /// Protocol v3 binds a client's signature to the URL it dialed, so it needs the URLs.
     #[error("`min_protocol_version` requires v3 or later, which requires `relay_urls`")]
     V3WithoutUrls,
@@ -60,6 +67,8 @@ pub struct Config {
     pub relay_urls: Option<RelayUrls>,
     pub min_protocol_version: ProtocolVersion,
     pub meet: Option<MeetLimits>,
+    /// What one source IP may take, when the relay is open to everyone.
+    pub visitor: Option<VisitorLimits>,
 }
 
 /// The HTTPS listener and the certificate it presents.
@@ -116,6 +125,7 @@ struct File {
     relay_urls: Option<Vec<String>>,
     min_protocol_version: Option<String>,
     meet: Option<MeetFile>,
+    visitor: Option<VisitorFile>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -178,6 +188,27 @@ struct MeetFile {
     ttl_seconds: Option<u32>,
 }
 
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct VisitorFile {
+    connections_per_ip: u32,
+    bytes_per_ip: u64,
+    window_seconds: u64,
+}
+
+impl VisitorFile {
+    fn resolve(self) -> Result<VisitorLimits, ConfigError> {
+        if self.connections_per_ip == 0 || self.bytes_per_ip == 0 || self.window_seconds == 0 {
+            return Err(ConfigError::Visitor);
+        }
+        Ok(VisitorLimits {
+            connections_per_ip: self.connections_per_ip,
+            bytes_per_ip: self.bytes_per_ip,
+            window: std::time::Duration::from_secs(self.window_seconds),
+        })
+    }
+}
+
 /// One host name or a list, as iroh-relay reads `tls.hostname`. The binary uses it only for the
 /// relay URLs when `relay_urls` is not set.
 #[derive(Debug, Default)]
@@ -236,6 +267,7 @@ impl Config {
             .limits
             .map_or_else(Limits::default, |limits| limits.resolve());
         let meet = file.meet.map(MeetFile::resolve).transpose()?.flatten();
+        let visitor = file.visitor.map(VisitorFile::resolve).transpose()?;
         Ok(Self {
             http_bind_addr,
             tls,
@@ -247,6 +279,7 @@ impl Config {
             relay_urls,
             min_protocol_version,
             meet,
+            visitor,
         })
     }
 

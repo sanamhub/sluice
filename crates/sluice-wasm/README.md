@@ -52,8 +52,10 @@ for `aws-lc-rs`, which has no wasm build.
 
 ## What is here again
 
-Three wasm-bindgen exports: `relay_reads`, `endpoint_id` and `fetch_blob`. The second binds a real endpoint through
-a relay, and it is proved in Node: the module loads, the relay URL is read, and an endpoint id comes
-back. `fetch_blob` fetched a 2 MiB file from a native `sluice send` through a local relay, in a
-headless browser, and the SHA-256 of the bytes matched the sender's. `docs/browser.md` records the
-run and the address lookup that made it work. There is no app yet.
+The wasm-bindgen exports: `relay_reads`, `endpoint_id`, `key_exchange`, `read_ticket`, `fetch_blob`
+and `fetch_blob_to` for one blob, and `send` and `receive` for a file or a folder.
+`docs/browser.md` gives their signatures, the 1 GiB cap on a send, and the runs that prove them.
+`src/send` builds the manifest with `sluice-manifest`, imports the files into a memory store and
+serves them with the one-time rule of a native send; `src/receive.rs` reads a manifest with the same
+crate and hands each verified window to the page. Their host tests run both against the native
+build on loopback.

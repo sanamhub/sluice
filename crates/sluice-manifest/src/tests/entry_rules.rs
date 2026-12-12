@@ -2,9 +2,9 @@
 //! bytes a decoder reads, and where `Manifest::new` takes the same rule, the typed entries too.
 
 use super::common::*;
-use crate::manifest::{Kind, Loc, Manifest};
+use crate::{Kind, Loc, Manifest};
 
-fn new_fails(entries: Vec<crate::manifest::Entry>, packs: Vec<crate::manifest::PackRef>) -> u8 {
+fn new_fails(entries: Vec<crate::Entry>, packs: Vec<crate::PackRef>) -> u8 {
     let err = Manifest::new(entries, packs).unwrap_err();
     rule_of(&err).0
 }
@@ -235,7 +235,7 @@ fn rule_13_kind_loc_and_size_agree() {
     let bad = typed("a", Kind::Dir, Loc::Blob { root: [0; 32] }, 0);
     assert_eq!(new_fails(vec![bad], vec![]), 13);
     let bad = typed("a", Kind::Symlink, Loc::None, 4);
-    let bad = crate::manifest::Entry {
+    let bad = crate::Entry {
         link_target: typed_link("x", "y").link_target,
         ..bad
     };
@@ -279,7 +279,7 @@ fn rule_14_a_packed_entry_fits_its_pack() {
 
 #[test]
 fn rule_14_for_typed_entries_and_with_several_packs() {
-    use crate::manifest::PackRef;
+    use crate::PackRef;
     let packs = vec![
         PackRef {
             root: [1; 32],
@@ -302,7 +302,7 @@ fn rule_14_for_typed_entries_and_with_several_packs() {
             len,
         )
     };
-    let second = crate::manifest::Entry {
+    let second = crate::Entry {
         path: path("b"),
         ..at(1, 0, 1000)
     };

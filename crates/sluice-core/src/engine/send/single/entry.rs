@@ -94,6 +94,7 @@ pub(in crate::engine) fn one_entry_manifest(
         }],
         packs,
     )
+    .map_err(Error::from)
 }
 
 /// Keeps the manifest and the hash sequence, and checks the store gave each the root its bytes

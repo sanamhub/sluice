@@ -117,10 +117,12 @@ bulk path (ADR 0016). If neither reaches the 10 GbE target, the target is revise
 - [x] Receiving in a tab: the browser build reads a ticket and receives over a relay, with the same
       post-quantum key exchange as the native build (ADR 0040).
 - [x] A share link opens the website with the ticket in its fragment and offers the app.
-- [ ] Sending from a tab.
+- [x] Sending from a tab: the browser build sends a file or a folder over a relay, with the native
+      manifest and packs, and a native receive takes its ticket (ADR 0040).
 - [ ] The website's send screens.
 - [ ] The website's relay: the relay image in `open` mode with a per-visitor rate and size cap, on a
-      host the project runs (ADR 0040). Needs a host from the owner.
+      host the project runs (ADR 0040). The image and its `[visitor]` limits per IP are built, with
+      the deploy steps in `docker/relay/README.md`. Needs a host from the owner.
 - [ ] The PWA, for phones until a mobile app exists.
 - [x] The daemon's page meets WCAG 2.2 AA, with a test for what its text can show (ADR 0036).
 - [ ] The app and the website checked with a screen reader on each platform.

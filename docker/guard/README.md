@@ -13,7 +13,7 @@ sluice-relay-guard [--open | --behind-proxy] --config-path <file>
 | Mode | Flag | Starts a config that |
 |---|---|---|
 | closed | none | relays only for an allowlist, an HTTP check or shared tokens |
-| open | `--open` | lets anyone relay, with `limits.client.rx.bytes_per_second` set |
+| open | `--open` | lets anyone relay, with `limits.client.rx.bytes_per_second` and `[visitor]` set |
 
 `--behind-proxy` is not a mode: it is added to closed or open mode when the config has no `[tls]`
 table and a proxy in front ends TLS (ADR 0019). It is refused with `[tls]`.
@@ -56,6 +56,7 @@ path or an argument, is escaped, so a refusal is one line.
 | text that is not TOML, or a value of the wrong type | named by line and key, never by value |
 | `access` missing, `"everyone"` or a denylist, without `--open` | it lets in ids nobody listed |
 | `--open` without `limits.client.rx.bytes_per_second` | ADR 0011: open needs a per-client byte limit |
+| `--open` without `[visitor]`, or a `[visitor]` limit out of bounds | ADR 0040: a tab makes a new endpoint per transfer, so only a per-IP limit bounds a visitor |
 | `--open` with an allowlist, an HTTP check or shared tokens | the flag must mean what it says |
 | a relay config with no `[tls]` table, without `--behind-proxy` | iroh-relay serves plain HTTP, and a shared token or bearer token would cross the network in clear text (ADR 0019) |
 | `--behind-proxy` with a `[tls]` table | iroh-relay ends TLS itself, so the flag and the config disagree |
@@ -150,7 +151,7 @@ backticked span of a config refusal is fixed text of the guard's or a dotted set
 lower-case letters or `_`. `relay_differential` reads the same bytes through the guard and through a
 loose mirror of how iroh-relay 1.6.0 reads them, and asserts that whatever the guard lets start is
 what iroh-relay would run: closed means a closed `access`, the relay half is on, `enable_metrics`
-was written, `dangerous_http_only` is not true, an open config has a per-client byte limit, a relay
+was written, `dangerous_http_only` is not true, an open config has a per-client byte limit and `[visitor]`, a relay
 config's `[tls]` agrees with `--behind-proxy`, and an HTTP check's URL holds no user name,
 password, query or fragment. Its first byte says whether `IROH_RELAY_ACCESS_TOKEN` is unset, set,
 or set but empty, which the guard must refuse, and the rest is the config.

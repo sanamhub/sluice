@@ -6,8 +6,8 @@ use std::collections::BTreeMap;
 use proptest::prelude::*;
 
 use super::common::path;
-use crate::manifest::path::fold_key as collision_key;
-use crate::manifest::{Entry, Kind, Limits, Loc, Manifest, PackRef, link::LinkTarget, wire};
+use crate::path::fold_key as collision_key;
+use crate::{Entry, Kind, Limits, Loc, Manifest, PackRef, link::LinkTarget, wire};
 
 /// Names that never collide with each other, so a tree made from them is always valid. There is
 /// no `f` for `F` and no `ss` for `ß-x`.

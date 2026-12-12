@@ -3,7 +3,7 @@
 use std::fs;
 use std::path::Path;
 
-use crate::manifest::{Build, Built, Finding, Kind, Manifest, Reason, Refusal};
+use crate::manifest::{Build, Built, Finding, FromDisk, Kind, Manifest, Reason, Refusal};
 
 pub(super) fn put(root: &Path, rel: &str, content: &[u8]) {
     let path = root.join(rel);

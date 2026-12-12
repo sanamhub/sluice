@@ -148,6 +148,80 @@ lookup.add_endpoint_info(EndpointAddr::new(sender).with_relay_url(url.clone()));
 
 That is the whole fix, and it is the difference between a browser that can fetch and one that cannot.
 
+## Sending and receiving files and folders
+
+Two exports carry whole transfers, with the manifest of `SPEC.md` section 8 and the packs of
+section 9. Both build and read manifests with `crates/sluice-manifest`, the crate `sluice_core`
+re-exports as `sluice_core::manifest`, so a tab and a native peer apply one implementation to the
+same bytes. A host test builds a tree with every kind of place both ways and compares the manifest,
+the packs and the hash sequence byte for byte.
+
+```ts
+send(
+  relayUrl: string,
+  entries: Array<{ path: string, file: File }>,
+  onProgress: (event: { phase: "hashing" | "waiting" | "sending" | "done",
+                        bytesDone: number, bytesTotal: number, receivers: number }) => void,
+): Promise<SendSession>
+
+class SendSession {
+  readonly ticket: string
+  readonly keyExchange: string | undefined
+  done(): Promise<void>
+  close(): Promise<void>
+}
+
+receive(
+  ticketText: string,
+  relayUrl: string | null,
+  onStart: (summary: { files: number, bytesTotal: number,
+                       entries: Array<{ path: string, size: number }> }) => Promise<boolean> | boolean,
+  openFile: (entry: { path: string, size: number }) => Promise<{
+    write(bytes: Uint8Array, offset: number): Promise<void> | void,
+    close(): Promise<void> | void }>,
+  onProgress: (event: { bytesDone: number, bytesTotal: number, file: string }) => void,
+  signal?: AbortSignal,
+): Promise<{ files: number, bytes: number, keyExchange: string }>
+```
+
+**Send.** One entry is a one-file transfer; several, or a `path` with a `/`, is a folder, with a
+`Dir` entry for every parent. A path is written in NFC and checked by the path rules a receiver
+applies, and a refusal quotes at most 32 characters of it. Files are mode `0o644` and folders
+`0o755`, a file's time is its `lastModified`, and a folder's is the newest file below it. The tab
+hashes every file with BLAKE3, in 8 MiB reads, and holds the bytes in memory to serve them, so a
+send is capped at **1 GiB**: `iroh-blobs` reads a blob synchronously, and a `File` can only be read
+through a promise. The endpoint reaches the network through `relayUrl` alone, serves the static
+content ALPN with push refused and every request checked against the send's blobs (`SPEC.md`
+section 5), and closes a connection whose handshake did not agree on `X25519MLKEM768` with the
+policy close code. The ticket names the relay and has no expiry. `done()` resolves once one receiver
+has been served every byte of every blob and its connections have closed, or 30 s after the last
+byte when they stay open, as a native one-time send does; the send then refuses every request, so a
+ticket is good for one transfer. `close()` stops serving at once, and `done()` then rejects. `keyExchange` is `X25519MLKEM768`
+once a receiver has connected.
+
+**Receive.** `relayUrl` is `null` for the ticket's own relay. The tab fetches the hash sequence and
+the manifest, checks every rule of `SPEC.md` section 8 and that the sequence is the one the manifest
+yields, and calls `onStart` before any file's bytes are fetched; anything but `true` ends the
+receive. Each file is fetched in 8 MiB windows, every window verified against its root before
+`write` sees it, and a pack is split back into its files as it arrives, each into its own writer.
+Every `path` has passed the path rules, so a page can write it under a folder of its own. `signal`
+stops the receive before its next window. A receive that `onStart` declined or `signal` stopped
+rejects with an `Error` named `AbortError`; every other failure is an `Error` whose message a page
+can show, and none quotes the ticket.
+
+The page builds the module with:
+
+```sh
+cargo build -p sluice-wasm --target wasm32-unknown-unknown --release
+wasm-bindgen --target web --out-dir site/src/lib/wasm \
+  target/wasm32-unknown-unknown/release/sluice_wasm.wasm
+```
+
+and imports `sluice_wasm.js` from there, calling its default export once before anything else. The
+`browsers` workflow builds the same module into `web/` and runs `web/proof/tab.html` in Chromium
+and Firefox: a tab sends a folder that a native `sluice recv` writes byte for byte, and receives a
+folder a native `sluice send` offers.
+
 ## What is not done
 
 - The page is a test page, not the app. The screens, the Svelte 5 UI, the PWA, the service worker,
@@ -163,7 +237,7 @@ That is the whole fix, and it is the difference between a browser that can fetch
   (ADR 0040 point 4). The CI proof receives 20 MiB in three windows in Chromium and Firefox. What
   the page's `write` does with them, a `FileSystemWritableFileStream` in Chromium or a service
   worker's stream elsewhere, is the website's part, with resume and the manifest limits.
-- Sending from a tab is not started.
+- A tab sends and receives files and folders; the next section gives the two exports.
 - The run above is now a CI check: the `browsers` workflow runs `web/proof/ci.mjs` in Chromium and
   Firefox against a native send and fails unless the bytes match and the key exchange is
   `X25519MLKEM768`.

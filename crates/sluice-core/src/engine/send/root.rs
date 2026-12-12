@@ -10,7 +10,7 @@ use iroh_blobs::Hash;
 
 use super::single::{checked_file, one_entry_manifest};
 use crate::Error;
-use crate::manifest::{Build, Kind, Manifest, path::shown};
+use crate::manifest::{Build, FromDisk, Kind, Manifest, path::shown};
 
 /// The root a send of one path names, its length, and how many files it carries.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

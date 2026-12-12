@@ -2,8 +2,9 @@
 //! plain-HTTP captive-portal check, QUIC address discovery on its own port, and metrics when the
 //! config asks for them.
 
-use std::net::SocketAddr;
-use std::sync::Arc;
+use std::collections::HashMap;
+use std::net::{IpAddr, SocketAddr};
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use anyhow::{Context, Result};
@@ -25,6 +26,7 @@ use tokio::task::JoinHandle;
 
 use crate::config::Config;
 use crate::meet::MeetHttp;
+use crate::visitor::{Visitors, carry};
 
 /// How long a connection has to finish TLS and the WebSocket handshake.
 const ESTABLISH_TIMEOUT: Duration = Duration::from_secs(30);
@@ -34,6 +36,8 @@ pub struct Running {
     /// The address the relay service answers on, which a test connects to.
     pub addr: SocketAddr,
     listener: JoinHandle<()>,
+    /// The loopback listener the counted connections reach the relay service through.
+    inner: Option<JoinHandle<()>>,
     captive: Option<JoinHandle<()>>,
     server: Option<Server>,
 }
@@ -42,6 +46,9 @@ impl Running {
     /// Stops every listener and the QUIC server.
     pub async fn shutdown(mut self) -> Result<()> {
         self.listener.abort();
+        if let Some(inner) = self.inner.take() {
+            inner.abort();
+        }
         if let Some(captive) = self.captive.take() {
             captive.abort();
         }
@@ -104,20 +111,20 @@ pub async fn start(config: Config, meet: Option<Arc<MeetHttp>>) -> Result<Runnin
         .local_addr()
         .context("cannot read the relay address")?;
     let tls_for_conn = tls.as_ref().map(|tls| TlsConfig::new(tls.clone()));
-    let accept_service = service.clone();
-    let listener = tokio::spawn(async move {
-        loop {
-            let Ok((stream, peer)) = listener.accept().await else {
-                break;
-            };
-            let service = accept_service.clone();
-            let tls = tls_for_conn.clone();
-            tokio::spawn(crate::meet::PEER_IP.scope(
-                peer.ip(),
-                service.handle_connection(stream, tls, ESTABLISH_TIMEOUT),
-            ));
+    let (listener, inner) = match config.visitor {
+        None => (spawn_direct(listener, service.clone(), tls_for_conn), None),
+        Some(limits) => {
+            let (outer, inner) = spawn_counted(
+                listener,
+                service.clone(),
+                tls_for_conn,
+                Visitors::new(limits),
+            )
+            .await
+            .context("cannot listen on loopback for the visitor limits")?;
+            (outer, Some(inner))
         }
-    });
+    };
 
     let captive = match (&tls, config.captive_bind_addr() != addr) {
         (Some(_), true) => {
@@ -174,9 +181,104 @@ pub async fn start(config: Config, meet: Option<Arc<MeetHttp>>) -> Result<Runnin
     Ok(Running {
         addr,
         listener,
+        inner,
         captive,
         server: quic_server,
     })
+}
+
+/// Hands every connection to the relay service as it is accepted, with its peer's IP for the
+/// meeting place's per-IP limit.
+fn spawn_direct(
+    listener: TcpListener,
+    service: RelayService,
+    tls: Option<TlsConfig>,
+) -> JoinHandle<()> {
+    tokio::spawn(async move {
+        loop {
+            let Ok((stream, peer)) = listener.accept().await else {
+                break;
+            };
+            tokio::spawn(
+                crate::meet::PEER_IP.scope(
+                    peer.ip(),
+                    service
+                        .clone()
+                        .handle_connection(stream, tls.clone(), ESTABLISH_TIMEOUT),
+                ),
+            );
+        }
+    })
+}
+
+/// Admits each connection by its IP's `[visitor]` limits and carries it, counting every byte,
+/// to a listener on loopback that hands it to the relay service. The service takes a TCP stream
+/// and nothing else, so the count sits between two sockets. The loopback side is told which IP a
+/// connection is for by the port it dials from, which is known before it connects.
+async fn spawn_counted(
+    listener: TcpListener,
+    service: RelayService,
+    tls: Option<TlsConfig>,
+    visitors: Arc<Visitors>,
+) -> std::io::Result<(JoinHandle<()>, JoinHandle<()>)> {
+    let loopback = TcpListener::bind((std::net::Ipv4Addr::LOCALHOST, 0)).await?;
+    let loopback_addr = loopback.local_addr()?;
+    let peers: Arc<Mutex<HashMap<u16, IpAddr>>> = Arc::default();
+    let inner_peers = Arc::clone(&peers);
+    let inner = tokio::spawn(async move {
+        loop {
+            let Ok((stream, from)) = loopback.accept().await else {
+                break;
+            };
+            // A connection that is not one of the accept loop's has no visitor and is closed.
+            let Some(ip) = lock(&inner_peers).remove(&from.port()) else {
+                continue;
+            };
+            tokio::spawn(
+                crate::meet::PEER_IP.scope(
+                    ip,
+                    service
+                        .clone()
+                        .handle_connection(stream, tls.clone(), ESTABLISH_TIMEOUT),
+                ),
+            );
+        }
+    });
+    let outer = tokio::spawn(async move {
+        loop {
+            let Ok((outside, peer)) = listener.accept().await else {
+                break;
+            };
+            let Some(admitted) = visitors.admit(peer.ip()) else {
+                continue;
+            };
+            let peers = Arc::clone(&peers);
+            tokio::spawn(async move {
+                let Ok(socket) = TcpSocket::new_v4() else {
+                    return;
+                };
+                let Ok(port) = socket
+                    .bind((std::net::Ipv4Addr::LOCALHOST, 0).into())
+                    .and_then(|()| socket.local_addr())
+                    .map(|addr| addr.port())
+                else {
+                    return;
+                };
+                lock(&peers).insert(port, peer.ip());
+                if let Ok(inside) = socket.connect(loopback_addr).await {
+                    carry(outside, inside, &admitted).await;
+                }
+                lock(&peers).remove(&port);
+            });
+        }
+    });
+    Ok((outer, inner))
+}
+
+fn lock(peers: &Mutex<HashMap<u16, IpAddr>>) -> std::sync::MutexGuard<'_, HashMap<u16, IpAddr>> {
+    peers
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
 /// Binds `addr` with a listen queue of `backlog`, as iroh-relay 1.6.0's own listener does.

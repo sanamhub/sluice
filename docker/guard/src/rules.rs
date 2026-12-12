@@ -1,7 +1,7 @@
 //! The checks of ADR 0019 on a config's text: it parses with every key known, every
 //! setting that would open something by default is written out, and the config is what its mode
-//! says. A closed relay has a closed `access`, and an open one has `--open` and a per-client byte
-//! limit. The relay half is always on, because this image carries traffic.
+//! says. A closed relay has a closed `access`, and an open one has `--open`, a per-client byte
+//! limit and the per-IP limits of `[visitor]`. The relay half is always on, because this image carries traffic.
 //!
 //! No message prints a value from the config. A `shared_token` entry or `access.http.bearer_token`
 //! is a secret, and so may be the query of `access.http.url`, and a misplaced one would turn up in
@@ -47,6 +47,7 @@ pub(crate) fn check(
     check_tls(&config, behind_proxy)?;
     check_metrics(&config)?;
     check_meet(&config)?;
+    check_visitor(&config)?;
     check_access(&config, mode)
 }
 
@@ -87,6 +88,30 @@ fn check_meet(config: &Config) -> Result<(), Refusal> {
         return Err(Refusal::new(
             "`cert_mode = \"LetsEncrypt\"` cannot be used with `[meet] enable = true`: ACME is not \
              supported with the meeting place yet; use `cert_mode = \"Manual\"`",
+        ));
+    }
+    Ok(())
+}
+
+/// `[visitor]`, when it is there, is inside the bounds below: a limit of 0 would refuse everyone,
+/// and a window over a day would make one heavy hour cost a visitor the next day too.
+fn check_visitor(config: &Config) -> Result<(), Refusal> {
+    let Some(visitor) = &config.visitor else {
+        return Ok(());
+    };
+    if !(1..=256).contains(&visitor.connections_per_ip) {
+        return Err(Refusal::new(
+            "`visitor.connections_per_ip` must be from 1 to 256 connections at once",
+        ));
+    }
+    if visitor.bytes_per_ip < 1 << 20 {
+        return Err(Refusal::new(
+            "`visitor.bytes_per_ip` must be at least 1048576 (1 MiB)",
+        ));
+    }
+    if !(60..=86_400).contains(&visitor.window_seconds) {
+        return Err(Refusal::new(
+            "`visitor.window_seconds` must be from 60 to 86400",
         ));
     }
     Ok(())
@@ -164,7 +189,7 @@ fn check_access(config: &Config, mode: Mode) -> Result<(), Refusal> {
             "`access` is {name}: list the ids that may relay in `[access] allowlist`, or start \
              with --open to run it open on purpose"
         ))),
-        (false, _) => check_rate(config),
+        (false, _) => check_rate(config).and_then(|()| check_visitor_set(config)),
         (true, _) => Ok(()),
     }
 }
@@ -186,6 +211,18 @@ fn access_name(access: Option<&AccessConfig>) -> &'static str {
         Some(AccessConfig::Denylist(_)) => "a denylist, which lets in every id not on it",
         Some(AccessConfig::Http(_)) => "an HTTP check",
         Some(AccessConfig::SharedToken(_)) => "a list of shared tokens",
+    }
+}
+
+/// An open relay needs `[visitor]` too: the byte limit is per client endpoint, and a tab makes a new
+/// endpoint for every transfer, so only a limit per IP bounds what one visitor costs (ADR 0040).
+fn check_visitor_set(config: &Config) -> Result<(), Refusal> {
+    match config.visitor {
+        Some(_) => Ok(()),
+        None => Err(Refusal::new(
+            "--open needs a `[visitor]` table with `connections_per_ip`, `bytes_per_ip` and \
+             `window_seconds`, the most one IP may take: copy it from /etc/relay/open.toml",
+        )),
     }
 }
 

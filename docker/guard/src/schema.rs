@@ -52,6 +52,21 @@ pub(crate) struct Config {
     /// The meeting place of ADR 0041. It is the guard's own table, not iroh-relay's: the relay
     /// binary reads it and starts `GET /meet`, and iroh-relay itself has no such setting.
     pub meet: Option<MeetConfig>,
+    /// What one source IP may take from an open relay (ADR 0040 point 3). The guard's own table
+    /// as well: the relay binary counts it, and iroh-relay has no per-IP limit.
+    pub visitor: Option<VisitorConfig>,
+}
+
+/// `[visitor]` in `relay.toml`: the per-IP limits of an open relay. Every key is required.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct VisitorConfig {
+    /// Connections one IP holds at once, 1..=256.
+    pub connections_per_ip: u32,
+    /// Bytes one IP's connections move in a window, both ways, at least 1 MiB.
+    pub bytes_per_ip: u64,
+    /// How long a window lasts, 60..=86400 seconds.
+    pub window_seconds: u64,
 }
 
 /// `[meet]` in `relay.toml`: the meeting place beside `/relay`.

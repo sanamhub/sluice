@@ -4,7 +4,7 @@
 
 use super::common::*;
 use crate::Error;
-use crate::manifest::{Limits, Manifest};
+use crate::{Limits, Manifest};
 
 /// The characters of `secret` the message shares a run of `window` with, if any.
 fn echoed(message: &str, secret: &str, window: usize) -> Option<String> {
@@ -106,7 +106,7 @@ fn a_path_in_any_other_fault_is_not_in_the_error() {
 
 #[test]
 fn new_does_not_name_a_path_either() {
-    use crate::manifest::{Entry, Kind, Loc};
+    use crate::{Entry, Kind, Loc};
     let entry = |text: &str| Entry {
         path: path(text),
         kind: Kind::File,

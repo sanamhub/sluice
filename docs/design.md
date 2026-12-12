@@ -544,6 +544,8 @@ crates/
   sluice-core/    session, jobs, queue, events, tickets, manifest, packing, store, identity.
                   Wraps iroh and iroh-blobs. The only crate with hard async.
   sluice-live/    the live segment log. Sans-IO.
+  sluice-manifest/ the directory manifest and packs: bytes, rules, layout. Sans-IO; the core
+                  re-exports it and adds the walk of a folder, and sluice-wasm uses it as is.
   sluice-cli/     the `sluice` binary, including `sluice mcp`.
 ```
 

@@ -88,8 +88,8 @@ docker run -d --name relay -p 443:443 -p 80:80 -p 7842:7842/udp \
 ```
 
 `relay.toml` is the closed recipe and ships empty. [meeting-point.toml](meeting-point.toml) adds the
-ADR 0028 per-client rate. [open.toml](open.toml) lets anyone relay at 2 MiB/s; it is used only with
-`--open`:
+ADR 0028 per-client rate. [open.toml](open.toml) lets anyone relay at 2 MiB/s, within the per-IP
+limits of `[visitor]`; it is used only with `--open`:
 
 ```
 docker run -d --name relay -p 443:443 -p 80:80 -p 7842:7842/udp \
@@ -98,11 +98,43 @@ docker run -d --name relay -p 443:443 -p 80:80 -p 7842:7842/udp \
   --open --config-path /etc/relay/relay.toml
 ```
 
+## The website's relay
+
+The site's pages send and receive through a relay that anyone may use (ADR 0040 point 3). It is
+[open.toml](open.toml) with `--open`, on a host of its own and a name such as
+`relay.sluice.example`, and it limits each visitor two ways:
+
+| Limit | Default in open.toml | Counted by |
+|---|---|---|
+| bytes each client endpoint sends into the relay | 2 MiB/s, bursts of 8 MiB | iroh-relay, per endpoint id |
+| connections one IP holds at once | 16 | sluice-relay, per source IP |
+| bytes one IP's connections move, both ways together | 2 GiB per hour | sluice-relay, per source IP |
+
+A tab makes a new endpoint for every transfer, so the per-endpoint rate alone would let one visitor
+open as many as it likes; the `[visitor]` limits count the address it comes from. An IP over either
+limit is refused at accept, and a connection that crosses the byte budget is closed, until the hour
+is over. A tab sends at most 1 GiB (`docs/browser.md`), so one transfer fits a window with room
+for its retries. The guard refuses `--open` without `[visitor]`, or with a limit outside 1 to 256
+connections, at least 1 MiB, and 60 s to a day.
+
+The relay must see visitors' own addresses, so it ends TLS itself (`[tls]` with a Manual
+certificate) and stands behind no proxy: behind one, every visitor would share the proxy's IP. To
+deploy:
+
+1. Point the name's A and AAAA records at the host, and open TCP 80 and 443 and UDP 7842.
+2. Put the certificate for the name in `certs/default.crt` and `certs/default.key`, renewed by the
+   host's own ACME client, since sluice-relay carries none.
+3. Write `relay_urls = ["https://relay.sluice.example/"]` into a copy of open.toml, so clients get
+   protocol v3, and start it as the open recipe above does, with `--restart unless-stopped`.
+4. Check it from a machine outside: `curl -sI https://relay.sluice.example/ping` answers 200.
+5. Name the relay in the site's build, so its pages pass it as `relayUrl` and list it in their
+   `connect-src`.
+
 ## Access
 
 `[access] allowlist` holds 64 lower-case hex characters, the endpoint ids `sluice id` prints. The
-guard refuses anything else. `access = "everyone"` needs `--open` and a per-client byte limit under
-`[limits.client.rx]`. Shared tokens, an HTTP check and a denylist are the other forms iroh-relay
+guard refuses anything else. `access = "everyone"` needs `--open`, a per-client byte limit under
+`[limits.client.rx]` and the per-IP limits of `[visitor]`. Shared tokens, an HTTP check and a denylist are the other forms iroh-relay
 1.6.0 has; the guard's README lists the rules.
 
 `RUST_LOG` at `debug` or `trace` makes iroh-relay print its whole server config, tokens included.

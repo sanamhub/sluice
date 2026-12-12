@@ -5060,6 +5060,7 @@ dependencies = [
  "serde_json",
  "sluice-delta",
  "sluice-live",
+ "sluice-manifest",
  "sluice-ticket",
  "subtle",
  "tempfile",
@@ -5112,6 +5113,20 @@ dependencies = [
  "proptest",
  "serde_json",
  "thiserror 2.0.21",
+]
+
+[[package]]
+name = "sluice-manifest"
+version = "0.2.3"
+dependencies = [
+ "blake3",
+ "postcard",
+ "proptest",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+ "unicase",
+ "unicode-normalization",
 ]
 
 [[package]]
@@ -5212,11 +5227,16 @@ dependencies = [
  "iroh-blobs",
  "js-sys",
  "n0-future",
+ "noq-proto",
  "ring",
  "rustls",
+ "sluice-core",
+ "sluice-manifest",
  "sluice-pq",
  "sluice-ticket",
+ "tempfile",
  "tokio",
+ "unicode-normalization",
  "wasm-bindgen",
  "wasm-bindgen-futures",
 ]

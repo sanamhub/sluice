@@ -70,7 +70,7 @@ struct Folder {
 /// Lists the arguments of one `send`. Each argument contributes its own name as a top-level entry,
 /// so `send DIR` writes `DIR/...` in the output and `send a.mov photos/` writes `a.mov` and
 /// `photos/...`. With `name_roots` false the folder is treated as a tree whose own name the caller
-/// already carries, which is what [`crate::manifest::Manifest::build`] does.
+/// already carries, which is what [`crate::manifest::FromDisk::build`] does.
 pub(super) fn walk_paths(paths: &[PathBuf], name_roots: bool) -> Result<Walk, Error> {
     if paths.is_empty() {
         return Err(Error::Policy("there is nothing to send".to_string()));

@@ -124,6 +124,15 @@ impl From<sluice_ticket::Error> for Error {
     }
 }
 
+impl From<sluice_manifest::Error> for Error {
+    fn from(error: sluice_manifest::Error) -> Self {
+        match error {
+            sluice_manifest::Error::Policy(message) => Error::Policy(message),
+            sluice_manifest::Error::Verify(message) => Error::Verify(message),
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::{Error, ErrorKind};

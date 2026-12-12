@@ -10,7 +10,7 @@ use serde_json::Value;
 
 use super::common::rule_of;
 use crate::Error;
-use crate::manifest::{Limits, Manifest};
+use crate::{Limits, Manifest};
 
 fn hex(text: &str) -> Vec<u8> {
     (0..text.len() / 2)
