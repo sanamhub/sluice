@@ -22,7 +22,7 @@ pub(crate) fn check(
     behind_proxy: bool,
 ) -> Result<(), Refusal> {
     let readme = readme();
-    // iroh-relay 1.6.0 stops at start on an empty token: an empty value replaces the list with one
+    // iroh-relay 1.7.0 stops at start on an empty token: an empty value replaces the list with one
     // empty entry, and `bail_any!` refuses it (main.rs:236-243). The guard refuses it first so the
     // operator gets exit 64 and one line that names the variable.
     if access_token == Some("") {
@@ -97,7 +97,7 @@ fn readme() -> &'static str {
     "docker/relay/README.md"
 }
 
-/// `enable_relay` defaults to true (main.rs:107 and 376-378), so a config that turns it off would
+/// `enable_relay` defaults to true (main.rs:107 and 379-381), so a config that turns it off would
 /// serve address discovery only. The image exists to carry traffic, so that config is refused
 /// rather than started as something else.
 fn check_relay_half_on(config: &Config) -> Result<(), Refusal> {
@@ -111,7 +111,7 @@ fn check_relay_half_on(config: &Config) -> Result<(), Refusal> {
 }
 
 /// HTTPS stays on, and a relay with no `[tls]` at all needs `--behind-proxy`. `dangerous_http_only`
-/// turns HTTPS off on a relay that has TLS (main.rs:593-600 and 703-721), which is what `--dev`
+/// turns HTTPS off on a relay that has TLS (main.rs:596-603 and 696-714), which is what `--dev`
 /// does, so a shared token would then cross the network in clear text. A config with no `[tls]`
 /// serves plain HTTP only, which is right behind a proxy that ends TLS and wrong anywhere else: the
 /// guard cannot tell those apart, so the operator says which one it is with the flag.
@@ -140,13 +140,13 @@ fn check_tls(config: &Config, behind_proxy: bool) -> Result<(), Refusal> {
     }
 }
 
-/// iroh-relay runs its metrics server unless the file says otherwise (main.rs:145 and 384-386),
+/// iroh-relay runs its metrics server unless the file says otherwise (main.rs:145 and 387-389),
 /// on port 9090 with no login. Either value passes, as long as someone wrote it.
 fn check_metrics(config: &Config) -> Result<(), Refusal> {
     match config.enable_metrics {
         Some(_) => Ok(()),
         None => Err(Refusal::new(
-            "`enable_metrics` is not set, and iroh-relay 1.6.0 then serves metrics on port 9090 \
+            "`enable_metrics` is not set, and iroh-relay 1.7.0 then serves metrics on port 9090 \
              with no login: write `enable_metrics = false`, or `true` to keep them on purpose",
         )),
     }
@@ -180,7 +180,7 @@ fn is_closed(config: &Config) -> bool {
 
 fn access_name(access: Option<&AccessConfig>) -> &'static str {
     match access {
-        None => "not set, which iroh-relay 1.6.0 reads as everyone",
+        None => "not set, which iroh-relay 1.7.0 reads as everyone",
         Some(AccessConfig::Everyone) => "\"everyone\", which lets anyone relay",
         Some(AccessConfig::Allowlist(_)) => "an allowlist",
         Some(AccessConfig::Denylist(_)) => "a denylist, which lets in every id not on it",

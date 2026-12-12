@@ -1,7 +1,7 @@
 # sluice-relay-guard
 
 The entry point of the [`relay`](../relay/README.md) image (ADR 0019). It
-checks the config that `iroh-relay` 1.6.0 is about to start with, refuses one that would open
+checks the config that `iroh-relay` 1.7.0 is about to start with, refuses one that would open
 more than the operator wrote, and then replaces itself with
 `/usr/local/bin/sluice-relay --config-path=/proc/self/fd/0`, with a sealed copy of the bytes it
 checked on descriptor 0, so the server runs as PID 1 and gets the container's signals.
@@ -20,13 +20,13 @@ table and a proxy in front ends TLS (ADR 0019). It is refused with `[tls]`.
 
 ## Why it exists
 
-`iroh-relay` 1.6.0 opens the relay to anyone, with no byte limit and nothing in its log, in three
+`iroh-relay` 1.7.0 opens the relay to anyone, with no byte limit and nothing in its log, in three
 ways (`src/main.rs` of that crate):
 
 - a missing `access` setting is read as everyone (`#[serde(default)]`, main.rs:157);
 - a key it does not know is ignored, so `[acess]` is read as no access setting at all;
 - a config path that does not exist, or no `--config-path`, runs its open default
-  (main.rs:542-554).
+  (main.rs:545-557).
 
 `enable_relay` defaults to true (main.rs:107), and the guard refuses a config that turns it off:
 the image carries traffic, so a relay half that is off serves nothing it is meant to serve.
@@ -37,7 +37,7 @@ the image carries traffic, so a relay half that is off serves nothing it is mean
 Every refusal is one line on stderr, starting `sluice-relay-guard:`, and exits with 64, `EX_USAGE`.
 No message prints a value from the config: a `shared_token` entry, `access.http.bearer_token` and
 the query of `access.http.url` can be secrets. A key the guard does not know is named only when it
-is 1 to 32 lower-case ASCII letters or `_`, which every iroh-relay 1.6.0 setting is; any other is
+is 1 to 32 lower-case ASCII letters or `_`, which every iroh-relay 1.7.0 setting is; any other is
 "a key", with its line, since it may be a token pasted in the wrong place. A hex or base64url key
 has digits or capitals, or is longer, so it is not printed. A token of lower-case letters alone, 32
 characters or fewer, would be: no rule can tell it from a setting. An unknown argument is named
@@ -52,7 +52,7 @@ path or an argument, is escaped, so a refusal is one line.
 | no `--config-path`, a path that does not exist, a folder | iroh-relay runs open without a file |
 | a FIFO at the config path, even one swapped in after the path was read | it is not a regular file, and the open must not wait for a writer |
 | `--dev`, and any argument but `--open`, `--behind-proxy` and `--config-path` | `--dev` turns TLS off and runs on any config |
-| a key iroh-relay 1.6.0 does not have, at any level | iroh-relay would ignore it |
+| a key iroh-relay 1.7.0 does not have, at any level | iroh-relay would ignore it |
 | text that is not TOML, or a value of the wrong type | named by line and key, never by value |
 | `access` missing, `"everyone"` or a denylist, without `--open` | it lets in ids nobody listed |
 | `--open` without `limits.client.rx.bytes_per_second` | ADR 0011: open needs a per-client byte limit |
@@ -89,7 +89,7 @@ iroh-relay an empty file and `toml::from_str("")` is its open default.
 
 **The path must resolve, or the relay runs open.** iroh-relay tests its config path with
 `exists()`, which is false on any error, and then runs its open default: relay on, everyone, no
-limit (main.rs:542-567). The check before the exec proves that `/proc` is mounted and gives this
+limit (main.rs:545-570). The check before the exec proves that `/proc` is mounted and gives this
 process's own descriptors. If it does not, the guard prints one line naming the step that failed
 and exits with 69, and starts nothing. `/proc/self/fd/0` is a path of the kernel's, and not
 `/dev/stdin`, which is a link the container runtime makes and some runtimes do not.
@@ -108,17 +108,17 @@ checks the three limits and the ACME refusal above; the relay binary reads the s
 
 - Change the config, or start iroh-relay with anything but the sealed copy of the bytes it checked.
 - Print a value from the config.
-- Accept a key because a newer iroh-relay might have it. The schema is 1.6.0's and no other.
+- Accept a key because a newer iroh-relay might have it. The schema is 1.7.0's and no other.
 - Pass `--dev`, which turns TLS off and is refused on the command line.
 
 ## Moving iroh-relay on
 
-`schema.rs` mirrors `Config` and every type it holds in `iroh-relay` 1.6.0's `src/main.rs`, and
+`schema.rs` mirrors `Config` and every type it holds in `iroh-relay` 1.7.0's `src/main.rs`, and
 names the lines of each. A new release may add a key, rename one, or change what a default means,
 so before moving `IROH_RELAY_VERSION`:
 
 1. Read the new release's `src/main.rs`, from `struct Cli` down to `build_relay_config`, and diff
-   it against 1.6.0's.
+   it against 1.7.0's.
 2. Bring `schema.rs` in line, field by field, with the new line numbers, and copy the release's own
    example configs into `testdata/iroh-relay-<version>/`.
 3. Move `IROH_RELAY_VERSION` in `src/lib.rs`, `iroh-relay` in `docker/relay-server/Cargo.toml` and
@@ -148,7 +148,7 @@ without `--behind-proxy`, and as a command line split at each NUL. It asserts th
 a control character or prints a key or an argument outside the rules above, and that every
 backticked span of a config refusal is fixed text of the guard's or a dotted setting name of 1 to 32
 lower-case letters or `_`. `relay_differential` reads the same bytes through the guard and through a
-loose mirror of how iroh-relay 1.6.0 reads them, and asserts that whatever the guard lets start is
+loose mirror of how iroh-relay 1.7.0 reads them, and asserts that whatever the guard lets start is
 what iroh-relay would run: closed means a closed `access`, the relay half is on, `enable_metrics`
 was written, `dangerous_http_only` is not true, an open config has a per-client byte limit, a relay
 config's `[tls]` agrees with `--behind-proxy`, and an HTTP check's URL holds no user name,

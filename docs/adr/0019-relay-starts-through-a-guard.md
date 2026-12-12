@@ -5,7 +5,7 @@
 ## Context
 
 ADR 0011 says the relay runs closed, and that open mode needs a flag and a per-client byte limit.
-The `relay` image runs `sluice-relay`, our binary around `iroh-relay` 1.6.0, which reads
+The `relay` image runs `sluice-relay`, our binary around `iroh-relay` 1.7.0, which reads
 `iroh-relay`'s config. That config handling opens or weakens the relay without a word in these
 ways (line numbers in `docker/guard/README.md`):
 
@@ -39,7 +39,7 @@ then replaces itself with `sluice-relay`:
 
 1. It requires `--config-path`, and the file must be a regular file. It is opened once, without
    waiting on a FIFO.
-2. It parses the bytes with a schema of its own that mirrors `iroh-relay` 1.6.0's config, and
+2. It parses the bytes with a schema of its own that mirrors `iroh-relay` 1.7.0's config, and
    refuses any key that schema does not know, at every level.
 3. A closed config is an allowlist, an HTTP check, or shared tokens, and starts as it is.
 4. Everyone, a denylist, or no `access` setting is open. It starts only with `--open`, and only when

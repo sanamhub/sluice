@@ -33,8 +33,8 @@ The provider passed to the endpoint decides the handshake, not which crates are 
    `0x534C0002`.
 4. A loopback test on Linux, macOS and Windows asserts the group on every CI run. There is no
    `cargo tree` check for `ring`.
-5. The browser build offers `X25519MLKEM768` alone, through `sluice-pq`, and applies the same check
-   (ADR 0040). No peer accepts a classical handshake, from a browser or not.
+5. The browser build offers `X25519MLKEM768` alone, `noq`'s group through `sluice-pq`, and applies
+   the same check (ADR 0040). No peer accepts a classical handshake, from a browser or not.
 6. The session panel and `sluice doctor` show the negotiated group.
 
 ## Consequences

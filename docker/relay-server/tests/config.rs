@@ -88,7 +88,7 @@ fn the_relay_urls_come_from_the_file_or_from_the_tls_host_names() {
     assert_eq!(urls, ["https://relay.example/"]);
     assert_eq!(config.listen_backlog, 512);
 
-    // iroh-relay 1.6.0's own fallback test: only the plain host names make a URL, with the port
+    // iroh-relay 1.7.0's own fallback test: only the plain host names make a URL, with the port
     // when it is not 443.
     let names = "enable_metrics = false\n[access]\nallowlist = []\n[tls]\ncert_mode = \"Manual\"\n\
                  hostname = [\"\", \".\", \"Relay.Example.com\", \"a.example.com:443\", \"b.example.com/c\"]\n";

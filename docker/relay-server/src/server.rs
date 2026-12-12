@@ -179,7 +179,7 @@ pub async fn start(config: Config, meet: Option<Arc<MeetHttp>>) -> Result<Runnin
     })
 }
 
-/// Binds `addr` with a listen queue of `backlog`, as iroh-relay 1.6.0's own listener does.
+/// Binds `addr` with a listen queue of `backlog`, as iroh-relay 1.7.0's own listener does.
 /// `/ping`: an empty answer a client times, with the header that lets a tab read it.
 fn probe(
     _request: Request<Incoming>,
@@ -231,10 +231,10 @@ fn load_tls(config: &crate::config::Tls) -> Result<Arc<rustls::ServerConfig>> {
         .with_context(|| format!("cannot read {}", cert_path.display()))?;
     let key: PrivateKeyDer<'static> = PrivateKeyDer::from_pem_file(&key_path)
         .with_context(|| format!("cannot read {}", key_path.display()))?;
-    // X25519MLKEM768 first, then `ring`'s own groups: a client that can do the hybrid gets it, so
-    // the endpoint id it presents to the relay is not exposed to a later quantum adversary, and one
-    // that cannot still connects (ADR 0044).
-    let provider = sluice_pq::preferring(sluice_pq::Probe::new());
+    // iroh-relay's own provider: X25519MLKEM768 first, then `ring`'s own groups. A client that can
+    // do the hybrid gets it, so the endpoint id it presents to the relay is not exposed to a later
+    // quantum adversary, and one that cannot still connects (ADR 0044).
+    let provider = iroh_relay::tls::default_provider();
     let server = rustls::ServerConfig::builder_with_provider(provider)
         // TLS 1.3 only, as the NSA's December 2026 advisory asks: the hybrid group needs it anyway,
         // and every iroh client and browser speaks it.

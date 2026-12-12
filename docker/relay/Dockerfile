@@ -7,11 +7,11 @@
 # BuildKit reads Dockerfile.dockerignore, beside this file, and lets in only what the build needs.
 # The legacy builder reads the root .dockerignore, which lets in the same files.
 
-FROM rust:1.99.1-slim-trixie@sha256:4df2ae8cfdfebdfc13a65da7f253b73d68983dc0339f2719bc17a279c913b13d AS build
+FROM rust:1.100.1-slim-trixie@sha256:391b75c3f92c9be38199a8c5b93a4e05394f1b33e288aac99f327706f918a578 AS build
 
 # The release the root Cargo.lock resolves for iroh-relay. The relay workspace pins the same
 # version, and a test of the guard fails if this line names another.
-ARG IROH_RELAY_VERSION=1.6.0
+ARG IROH_RELAY_VERSION=1.7.0
 
 # The guard first, so its own lock and sources are one layer.
 COPY docker/guard/Cargo.toml docker/guard/Cargo.lock /src/docker/guard/
@@ -23,9 +23,6 @@ RUN cargo install --path /src/docker/guard --locked --root /out
 COPY crates/sluice-meet/Cargo.toml /src/crates/sluice-meet/
 COPY crates/sluice-meet/words.txt /src/crates/sluice-meet/
 COPY crates/sluice-meet/src /src/crates/sluice-meet/src
-# The hybrid key exchange the relay's TLS prefers (ADR 0044), a path dependency in the same way.
-COPY crates/sluice-pq/Cargo.toml /src/crates/sluice-pq/
-COPY crates/sluice-pq/src /src/crates/sluice-pq/src
 
 # The relay workspace, with its own lock. The tests are not copied: the image builds the binary.
 COPY docker/relay-server/Cargo.toml docker/relay-server/Cargo.lock /src/docker/relay-server/

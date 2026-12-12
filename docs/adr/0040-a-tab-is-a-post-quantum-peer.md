@@ -69,9 +69,9 @@ A tab cannot open a UDP socket, so it reaches every peer through a relay for the
   `keccak`, `shake`, `sponge-cursor`), Apache-2.0 or MIT. None has an independent audit; `ml-kem`
   carries the FIPS 203 known-answer tests. The native build keeps `aws-lc-rs`. The threat model
   names the difference.
-- rustls's own combiner is not public, so `crates/sluice-pq` writes the order and the sizes out, and
-  a host test runs it against `aws-lc-rs` on every CI run. The relay's TLS uses the same crate
-  (ADR 0044).
+- The group is `noq`'s pure-Rust `X25519MLKEM768` for `ring`, which `crates/sluice-pq` offers alone,
+  and a host test runs it against `aws-lc-rs` on every CI run. The relay's TLS uses the same group
+  through `iroh-relay` (ADR 0044).
 - The project runs one relay. Its egress is the cost of the website, its caps are what keep it free,
   and it stores nothing and logs no transfer. The roadmap's "no hosted service" stays true in that
   sense and says so.

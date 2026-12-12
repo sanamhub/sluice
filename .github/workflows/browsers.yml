@@ -51,7 +51,7 @@ jobs:
       # The version the crate pins; the module and the bindings it generates have to agree.
       - uses: taiki-e/install-action@8cca0918f8471c33515202b73f56ab27f2bed283 # v2.87.29
         with:
-          tool: wasm-bindgen@0.2.129
+          tool: wasm-bindgen@0.2.130
       # The tab's module, built for the target with the runner's clang compiling `ring`'s C, and its
       # bindings written beside the proof page.
       - run: cargo build -p sluice-wasm --target wasm32-unknown-unknown

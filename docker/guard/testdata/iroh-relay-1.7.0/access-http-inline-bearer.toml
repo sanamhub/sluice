@@ -1,2 +1,2 @@
-# iroh-relay 1.6.0, src/main.rs:1087-1089, test_access_config.
+# iroh-relay 1.7.0, src/main.rs:1079-1081, test_access_config.
 access.http = { url = "https://example.com/foo", bearer_token = "foo" }
