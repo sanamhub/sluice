@@ -119,6 +119,10 @@ jobs:
         working-directory: ${{ runner.temp }}/out/flatpak
         run: |
           flatpak-builder --user --force-clean --disable-rofiles-fuse --repo=repo build io.github.sanamhub.Sluice.yml
+      # Flathub's build service mirrors the screenshots into its own storage, so a local build always
+      # reports the two mirror findings; any other finding fails the job.
       - name: Lint the build
         working-directory: ${{ runner.temp }}/out/flatpak
-        run: flatpak run --command=flatpak-builder-lint org.flatpak.Builder repo repo
+        run: |
+          flatpak run --command=flatpak-builder-lint org.flatpak.Builder repo repo | tee lint.json || true
+          jq -e '.errors // [] | map(select(. != "appstream-screenshots-not-mirrored-in-ostree" and . != "appstream-external-screenshot-url")) | length == 0' lint.json
