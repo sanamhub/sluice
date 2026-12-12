@@ -85,7 +85,8 @@ when it is submitted, which is what removes the SmartScreen warning.
    | `MSIX_PUBLISHER` | Package/Identity/Publisher, the whole `CN=...` string |
    | `MSIX_PUBLISHER_DISPLAY_NAME` | Package/Properties/PublisherDisplayName |
 
-   Without them the package carries placeholder values and Partner Center rejects it.
+   A tag build of `app-release` fails while the first two are empty; a run on a branch packs a
+   package with placeholder values, which Partner Center rejects.
 3. Run `app-release` for the tag (or tag a release) and download the `msix` artifact.
 4. In Partner Center, start a submission, upload `sluice-app_<version>_x64.msix` under Packages,
    and fill the listing: the description from `app/README.md`, the screenshots in
