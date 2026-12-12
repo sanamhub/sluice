@@ -225,9 +225,10 @@ async function main() {
         out.includes(`windows ${WINDOWS}`) &&
         out.includes('key exchange X25519MLKEM768')
       console.log(`${browser.name()}: ${ok ? 'ok' : 'FAILED'}\n${out}\n`)
-      failed ||= !ok
-      failed ||= !(await tabSends(launched, browser.name(), base, sluice))
-      failed ||= !(await tabReceives(launched, browser.name(), base, folderTicket))
+      // Every check runs whatever the one before it said, so a run reports all three.
+      const sent = await tabSends(launched, browser.name(), base, sluice)
+      const received = await tabReceives(launched, browser.name(), base, folderTicket)
+      failed = failed || !ok || !sent || !received
     } finally {
       await launched.close()
     }

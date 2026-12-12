@@ -54,7 +54,8 @@ async function send(module) {
   // `ci.mjs` reads the ticket from here and hands it to a native receive.
   line('ticket ' + session.ticket);
   await session.done();
-  line('key exchange ' + module.key_exchange());
+  // The group the receiver's connection agreed on, which the send records for itself.
+  line('key exchange ' + session.keyExchange);
 }
 
 async function receive(module) {

@@ -9,7 +9,10 @@
 
 use std::{
     collections::{BTreeMap, BTreeSet, HashMap},
-    sync::{Arc, Mutex, MutexGuard},
+    sync::{
+        Arc, Mutex, MutexGuard,
+        atomic::{AtomicBool, Ordering},
+    },
     time::Duration,
 };
 
@@ -87,12 +90,29 @@ impl Serving {
 /// read from the connection's own handshake as the native provider reads it (ADR 0040 point 1). The tab offers no other group, so a
 /// handshake on another one cannot complete; the check is there so a change of provider cannot pass
 /// quietly.
-#[derive(Debug)]
-pub(crate) struct PostQuantum;
+#[derive(Clone, Debug, Default)]
+pub(crate) struct PostQuantum {
+    /// Set once a receiver's handshake has agreed on the hybrid group. The tab's probe records a
+    /// group where the tab dials, and a provider is dialled, so the send keeps its own record.
+    agreed: Arc<AtomicBool>,
+}
+
+impl PostQuantum {
+    /// `X25519MLKEM768` once a receiver has connected, and `None` before.
+    pub(crate) fn agreed(&self) -> Option<&'static str> {
+        self.agreed
+            .load(Ordering::SeqCst)
+            .then_some(sluice_pq::HYBRID_NAME)
+    }
+}
 
 impl EndpointHooks for PostQuantum {
     async fn after_handshake<'a>(&'a self, conn: &'a Connection) -> AfterHandshakeOutcome {
-        if conn.side() != Side::Server || agreed(conn) == Some(NamedGroup::X25519MLKEM768) {
+        if conn.side() != Side::Server {
+            return AfterHandshakeOutcome::accept();
+        }
+        if agreed(conn) == Some(NamedGroup::X25519MLKEM768) {
+            self.agreed.store(true, Ordering::SeqCst);
             return AfterHandshakeOutcome::accept();
         }
         AfterHandshakeOutcome::Reject {

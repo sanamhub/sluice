@@ -37,6 +37,7 @@ const FOLDER_MODE: u32 = 0o755;
 pub struct SendSession {
     ticket: String,
     serving: Serving,
+    hook: serve::PostQuantum,
 }
 
 #[wasm_bindgen]
@@ -46,6 +47,13 @@ impl SendSession {
     #[wasm_bindgen(getter)]
     pub fn ticket(&self) -> String {
         self.ticket.clone()
+    }
+
+    /// The key exchange a receiver's connection agreed on, `X25519MLKEM768`, or `undefined` before
+    /// any receiver has connected. A connection on any other group is closed before it is served.
+    #[wasm_bindgen(getter, js_name = "keyExchange")]
+    pub fn key_exchange(&self) -> Option<String> {
+        self.hook.agreed().map(str::to_string)
     }
 
     /// Resolves when one receiver has fetched every blob and closed, or 30 s after the last blob
@@ -119,10 +127,11 @@ pub async fn send(
     )
     .await
     .map_err(error)?;
+    let hook = serve::PostQuantum::default();
     let endpoint = Endpoint::builder(presets::Minimal)
         .crypto_provider(pq::provider())
         .relay_mode(relay_only(url.clone()))
-        .hooks(serve::PostQuantum)
+        .hooks(hook.clone())
         .bind()
         .await
         .map_err(|e| error(Bad(format!("cannot open an endpoint: {e}"))))?;
@@ -155,7 +164,11 @@ pub async fn send(
             }
         }
     });
-    Ok(SendSession { ticket, serving })
+    Ok(SendSession {
+        ticket,
+        serving,
+        hook,
+    })
 }
 
 /// Serves `content` from `endpoint` and writes the ticket that names it: the endpoint's id, its
