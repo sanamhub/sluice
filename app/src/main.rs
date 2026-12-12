@@ -78,6 +78,15 @@ fn main() -> ExitCode {
             return ExitCode::FAILURE;
         }
     };
+    // In a Flatpak the desktop file is named for the app id, and the window manager matches the
+    // window to it by this id. Elsewhere the id stays the binary's name, which the `.deb`'s
+    // desktop file matches.
+    #[cfg(target_os = "linux")]
+    if let Some(id) = std::env::var_os("FLATPAK_ID")
+        && let Err(error) = slint::set_xdg_app_id(id.to_string_lossy().as_ref())
+    {
+        eprintln!("sluice: could not set the window's app id: {error}");
+    }
     window.global::<Theme>().set_mono(MONO.into());
     ui::start(window, Arc::clone(&engine));
     devices::start_if_trusted(&engine);

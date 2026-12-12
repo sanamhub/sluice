@@ -97,6 +97,31 @@ jobs:
         working-directory: app
         shell: bash
         run: cargo packager --config Packager.toml --out-dir dist --formats ${{ matrix.formats }}
+      # An unsigned MSIX for the Microsoft Store, which signs it on ingestion. It is a workflow
+      # artifact, not a release asset: Partner Center takes it from here. The Store identity comes
+      # from repository variables (packaging/README.md); without them the values are placeholders.
+      - name: Pack the MSIX (Windows)
+        if: runner.os == 'Windows'
+        shell: bash
+        env:
+          MSIX_IDENTITY_NAME: ${{ vars.MSIX_IDENTITY_NAME }}
+          MSIX_PUBLISHER: ${{ vars.MSIX_PUBLISHER }}
+          MSIX_PUBLISHER_DISPLAY_NAME: ${{ vars.MSIX_PUBLISHER_DISPLAY_NAME }}
+        run: |
+          set -euo pipefail
+          # A tag build is the one a Store submission comes from: it must carry the real identity.
+          if [ "$GITHUB_REF_TYPE" = tag ] && { [ -z "$MSIX_IDENTITY_NAME" ] || [ -z "$MSIX_PUBLISHER" ]; }; then
+            echo "MSIX_IDENTITY_NAME and MSIX_PUBLISHER must be set as repository variables (packaging/README.md)" >&2
+            exit 1
+          fi
+          version="$(sed -n 's/^version = "\(.*\)"/\1/p' app/Packager.toml)"
+          packaging/app/msix/build.sh "$version" app/dist msix
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: runner.os == 'Windows'
+        with:
+          name: msix
+          path: msix/*.msix
+          if-no-files-found: error
       - name: Sign ad hoc and make the disk image (macOS)
         if: runner.os == 'macOS'
         run: |
@@ -131,6 +156,7 @@ jobs:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           path: out
+          pattern: installers-*
           merge-multiple: true
       - name: Write the notes
         run: |
@@ -156,3 +182,35 @@ jobs:
           version="${TAG#app-v}"
           gh release create "$TAG" out/* --repo "$GITHUB_REPOSITORY" --draft \
             --title "Sluice app $version" --notes-file notes.md --verify-tag
+
+  # The winget and Flathub files of this release, filled in from the installers' own checksums and
+  # the tag's commit, for the maintainer to submit (packaging/README.md). Separate from the draft so
+  # that a failure here never blocks the release.
+  store-manifests:
+    needs: installers
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: installers
+          pattern: installers-*
+          merge-multiple: true
+      - name: Write the manifests
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          (cd installers && sha256sum -- * > SHA256SUMS)
+          packaging/app/render.sh --version "${TAG#app-v}" --sums installers/SHA256SUMS \
+            --commit "$GITHUB_SHA" --date "$(date -u +%F)" --out store
+          rm -r store/msix
+          packaging/app/cargo-sources.sh store/flatpak/cargo-sources.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: store-manifests
+          path: store
+          if-no-files-found: error
