@@ -13,9 +13,17 @@ publish = false
 sluice-core = { path = "../sluice-core" }
 tokio.workspace = true
 
-# macOS needs macFUSE's headers at build time, so FUSE is Linux only until the macOS mount lands.
+# Linux mounts through fuser's own code and `fusermount3`, with no C library.
 [target.'cfg(target_os = "linux")'.dependencies]
 fuser = { version = "0.19", default-features = false }
+
+# macOS mounts through macFUSE's libfuse, opened at run time (src/macfuse.rs). `macos-no-mount` keeps
+# fuser from linking libfuse, so the build needs no macFUSE and the binary starts on a Mac without
+# it; fuser then serves the descriptor libfuse returns. `nix` unmounts.
+[target.'cfg(target_os = "macos")'.dependencies]
+fuser = { version = "0.19", default-features = false, features = ["macos-no-mount"] }
+libc.workspace = true
+nix = { workspace = true, features = ["mount"] }
 
 # Windows mounts through the Cloud Files API, the placeholders OneDrive uses; it needs no driver.
 [target.'cfg(windows)'.dependencies]
@@ -28,5 +36,11 @@ tempfile.workspace = true
 [target.'cfg(windows)'.dev-dependencies]
 sluice-embed = { path = "../../sdk/sluice-embed" }
 
-[lints]
-workspace = true
+# The workspace forbids `unsafe`; this crate denies it and allows it in src/macfuse.rs alone, which
+# loads macFUSE's library.
+[lints.rust]
+unsafe_code = "deny"
+missing_docs = "deny"
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }

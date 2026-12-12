@@ -3,16 +3,18 @@
 //! keeps it for the rest of the mount, so a program can open a 50 GB archive and read its index
 //! without the rest of it crossing the network.
 //!
-//! The mount runs on FUSE on Linux and on the Cloud Files API on Windows, where the files are
-//! placeholders that Windows fills as they are read and keeps until the mount stops. macOS (FSKit
-//! or macFUSE) is planned.
+//! The mount runs on FUSE on Linux, on macFUSE on macOS, and on the Cloud Files API on Windows,
+//! where the files are placeholders that Windows fills as they are read and keeps until the mount
+//! stops. Linux and macOS share one FUSE filesystem.
 
 pub mod tree;
 
 #[cfg(windows)]
 mod cloud;
-#[cfg(target_os = "linux")]
+#[cfg(any(target_os = "linux", target_os = "macos"))]
 mod fuse;
+#[cfg(target_os = "macos")]
+mod macfuse;
 
 use std::path::Path;
 
@@ -27,6 +29,9 @@ pub async fn mount(
     store_root: &Path,
     stop: impl std::future::Future<Output = ()>,
 ) -> Result<(), Error> {
+    // A Mac without macFUSE is told so before the ticket's provider is dialled.
+    #[cfg(target_os = "macos")]
+    macfuse::check()?;
     let (events, _) = tokio::sync::mpsc::unbounded_channel();
     let remote = engine::Remote::open(ticket, store_root, Limits::default(), events).await?;
     let served = serve(&remote, mountpoint, stop).await;
@@ -35,23 +40,23 @@ pub async fn mount(
     closed
 }
 
-#[cfg(target_os = "linux")]
+#[cfg(any(target_os = "linux", target_os = "macos"))]
 async fn serve(
     remote: &std::sync::Arc<engine::Remote>,
     mountpoint: &Path,
     stop: impl std::future::Future<Output = ()>,
 ) -> Result<(), Error> {
-    let session = fuse::spawn(
+    let mounted = fuse::spawn(
         remote.clone(),
         tokio::runtime::Handle::current(),
         mountpoint,
     )?;
     stop.await;
-    // Dropping the session unmounts the folder and joins the thread that served it, which holds
-    // the last other reference to the reader.
-    tokio::task::spawn_blocking(move || drop(session))
+    // Stopping unmounts the folder and joins the thread that served it, which holds the last other
+    // reference to the reader. Reads in flight block on this runtime, so it runs off it.
+    tokio::task::spawn_blocking(move || mounted.stop())
         .await
-        .map_err(|e| Error::Bug(format!("the mount did not stop: {e}")))
+        .map_err(|e| Error::Bug(format!("the mount did not stop: {e}")))?
 }
 
 #[cfg(windows)]
@@ -73,14 +78,14 @@ async fn serve(
         .map_err(|e| Error::Bug(format!("the mount did not stop: {e}")))?
 }
 
-#[cfg(not(any(target_os = "linux", windows)))]
+#[cfg(not(any(target_os = "linux", target_os = "macos", windows)))]
 async fn serve(
     _remote: &std::sync::Arc<engine::Remote>,
     _mountpoint: &Path,
     _stop: impl std::future::Future<Output = ()>,
 ) -> Result<(), Error> {
     Err(Error::Policy(
-        "mount runs on Linux and Windows today; the macOS mount is planned. \
+        "mount runs on Linux, macOS and Windows. \
          `sluice recv --range` reads part of a file on every system"
             .to_string(),
     ))

@@ -7,7 +7,7 @@ exit criteria pass, so there are no dates. Status as of 2026-12-08, after the 0.
 |---|---|---|
 | [Transport measurement](#transport-measurement) | Published numbers that decide QUIC alone or QUIC plus a TCP bulk path | Open: needs the VPS run |
 | [Engine and CLI](#engine-and-cli) | `send` and `recv` that meet the performance targets, with a public benchmark page | Built in 0.1.0; the benchmark page and the exit runs are open |
-| [Programmable](#programmable) | An agent or a program drives transfers without a shell | Built in 0.2.3; macOS mount, remote control and the exit runs are open |
+| [Programmable](#programmable) | An agent or a program drives transfers without a shell | Built in 0.2.3; a real macOS mount run, remote control and the exit runs are open |
 | [Front door](#front-door) | The README and the website lead with sending a file | Done |
 | [For everyone](#for-everyone) | A person who never opened a terminal sends a 5 GB folder | Desktop app shipped; Slint move, stores, browser send and the website relay are open |
 | [Reach](#reach) | Go, C#, generated clients and a Helm chart | Done in 0.2.3 |
@@ -84,7 +84,7 @@ bulk path (ADR 0016). If neither reaches the 10 GbE target, the target is revise
 - [x] Delta transfers with `recv --delta-from` (ADR 0005, ADR 0035).
 - [x] Mirrors with `recv --mirror` (ADR 0043).
 - [x] `sluice mount` on Linux (FUSE) and Windows (Cloud Files) (ADR 0043).
-- [ ] `sluice mount` on macOS, through FSKit or macFUSE.
+- [ ] `sluice mount` on macOS, through macFUSE (ADR 0043): built and unit-tested on macOS CI; a real mount run is pending.
 - [x] Short codes (ADR 0041) and signed receipts (`SPEC.md` section 10).
 - [x] Paired devices with a `deliver` grant: one computer sends into another's inbox (ADR 0039).
 - [ ] Remote control: the `control` grant's listener (ADR 0039).

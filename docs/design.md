@@ -64,7 +64,7 @@ would put the parts where transfer tools corrupt data into new code. ADR 0001.
 | Content-addressed store, partial files, resume, multi-provider download | `iroh-blobs` |
 | Relay server | `iroh-relay`, packaged as one container |
 | TLS 1.3, hybrid post-quantum key exchange | `rustls` with `aws-lc-rs` |
-| Compression, PAKE, FUSE, WinFsp, MCP, gRPC | `zstd`, `spake2`, `fuse3`, `winfsp`, `rmcp`, `tonic` |
+| Compression, PAKE, FUSE, Cloud Files, MCP, gRPC | `zstd`, `spake2`, `fuser`, `cloud-filter`, `rmcp`, `tonic` |
 | Live transfer of a growing file | **ours** |
 | Delta hints over a verified tree | **ours** |
 | Directory manifest, small-file packing, transfer queue | **ours** |
@@ -548,7 +548,7 @@ crates/
 ```
 
 Later phases add `sluice-delta` (sans-IO), `sluice-api` (the control service), `sluice-mount`
-(fuse3, WinFsp, FSKit), `sluice-ffi`, `sluice-uniffi`, `sluice-node` and `sluice-wasm`. Each arrives
+(FUSE on Linux and macOS, Cloud Files on Windows), `sluice-ffi`, `sluice-uniffi`, `sluice-node` and `sluice-wasm`. Each arrives
 with the phase that needs it, along with its README.
 
 The protocol crates take bytes and timer ticks in and return actions, with no IO of their own. That

@@ -1,4 +1,7 @@
-//! The FUSE side of a mount: kernel requests answered from the tree and the reader.
+//! The FUSE side of a mount: kernel requests answered from the tree and the reader. Linux mounts
+//! through fuser's own code and `fusermount3`; macOS mounts through macFUSE's libfuse, opened when
+//! the mount starts (see `macfuse`), and fuser serves the descriptor it returns. Everything after
+//! the mount is the same code on both.
 
 use std::{
     ffi::OsStr,
@@ -9,15 +12,22 @@ use std::{
 
 use fuser::{
     BackgroundSession, Config, Errno, FileAttr, FileHandle, FileType, Filesystem, FopenFlags,
-    Generation, INodeNo, LockOwner, MountOption, OpenFlags, ReplyAttr, ReplyData, ReplyDirectory,
-    ReplyEntry, ReplyOpen, ReplyStatfs, Request,
+    Generation, INodeNo, LockOwner, OpenFlags, ReplyAttr, ReplyData, ReplyDirectory, ReplyEntry,
+    ReplyOpen, ReplyStatfs, ReplyXattr, Request,
 };
 use sluice_core::{Error, engine::Remote, manifest::Kind};
 
 use crate::tree::{Node, Tree};
 
+#[cfg(any(test, target_os = "macos"))]
+pub(crate) mod macos;
+
 /// How long the kernel may cache an answer. Nothing in a mount changes, so this is long.
 const TTL: Duration = Duration::from_secs(3600);
+
+/// How long stopping waits for the thread that served the mount, which may be inside a read that
+/// waits on the network. Past this the thread is left to end on its own.
+const STOP_WAIT: Duration = Duration::from_secs(10);
 
 struct Mount {
     remote: Arc<Remote>,
@@ -27,21 +37,29 @@ struct Mount {
     gid: u32,
 }
 
+/// A running mount. [`Mounted::stop`] unmounts it and waits for the thread that served it.
+pub(crate) struct Mounted {
+    session: BackgroundSession,
+    #[cfg(target_os = "macos")]
+    mountpoint: std::path::PathBuf,
+}
+
 pub(crate) fn spawn(
     remote: Arc<Remote>,
     runtime: tokio::runtime::Handle,
     mountpoint: &Path,
-) -> Result<BackgroundSession, Error> {
+) -> Result<Mounted, Error> {
     let tree = Tree::new(remote.entries());
+    // A volume that ignores case cannot show two names that differ only in case.
+    #[cfg(target_os = "macos")]
+    if let Some((one, other)) = tree.case_clash() {
+        return Err(Error::Policy(format!(
+            "cannot mount on macOS: {one} and {other} differ only in case, and the volume ignores \
+             case. `sluice recv` writes both on a case-sensitive volume"
+        )));
+    }
     // The files appear owned by whoever owns the mount folder, which needs no unsafe call.
     let (uid, gid) = owner_of(mountpoint)?;
-    let mut config = Config::default();
-    config.mount_options = vec![
-        MountOption::RO,
-        MountOption::FSName("sluice".to_string()),
-        MountOption::Subtype("sluice".to_string()),
-        MountOption::DefaultPermissions,
-    ];
     let fs = Mount {
         remote,
         runtime,
@@ -49,12 +67,86 @@ pub(crate) fn spawn(
         uid,
         gid,
     };
-    fuser::spawn_mount(fs, mountpoint, &config).map_err(|e| {
+    start(fs, mountpoint)
+}
+
+#[cfg(target_os = "linux")]
+fn start(fs: Mount, mountpoint: &Path) -> Result<Mounted, Error> {
+    use fuser::MountOption;
+    let mut config = Config::default();
+    config.mount_options = vec![
+        MountOption::RO,
+        MountOption::FSName("sluice".to_string()),
+        MountOption::Subtype("sluice".to_string()),
+        MountOption::DefaultPermissions,
+    ];
+    let session = fuser::spawn_mount(fs, mountpoint, &config).map_err(|e| {
         Error::Policy(format!(
-            "cannot mount at {}: {e}. Is FUSE installed (fuse3 on Linux, macFUSE on macOS)?",
+            "cannot mount at {}: {e}. Is FUSE installed (the fuse3 package)?",
             mountpoint.display()
         ))
+    })?;
+    Ok(Mounted { session })
+}
+
+#[cfg(target_os = "macos")]
+fn start(fs: Mount, mountpoint: &Path) -> Result<Mounted, Error> {
+    let fd = crate::macfuse::mount(mountpoint, &macos::options(mountpoint))?;
+    // `from_fd` reads the kernel's INIT request and answers it, so the folder is already mounted
+    // when it fails, and is unmounted again.
+    let session = fuser::Session::from_fd(fs, fd, fuser::SessionACL::Owner, Config::default())
+        .and_then(fuser::Session::spawn)
+        .map_err(|e| {
+            let _ = macos::unmount(mountpoint);
+            Error::Policy(format!("cannot mount at {}: {e}", mountpoint.display()))
+        })?;
+    Ok(Mounted {
+        session,
+        mountpoint: mountpoint.to_path_buf(),
     })
+}
+
+impl Mounted {
+    #[cfg(target_os = "linux")]
+    pub(crate) fn stop(self) -> Result<(), Error> {
+        // Dropping the session unmounts the folder and joins the thread that served it, which
+        // holds the last other reference to the reader. fuser gives up on a connection that is
+        // still alive 5 s after the unmount; the wait bounds a read still in flight.
+        let session = self.session;
+        within(STOP_WAIT, move || {
+            drop(session);
+            Ok(())
+        })
+    }
+
+    #[cfg(target_os = "macos")]
+    pub(crate) fn stop(self) -> Result<(), Error> {
+        // fuser does not unmount a session it did not mount, so it is unmounted here, and dropping
+        // such a session leaves its thread running rather than waiting for it. Once the folder is
+        // unmounted the kernel ends the connection and the thread returns.
+        macos::unmount(&self.mountpoint)?;
+        let session = self.session;
+        within(STOP_WAIT, move || session.join())
+    }
+}
+
+/// Runs `work` on a thread of its own and waits for it at most `limit`.
+fn within(
+    limit: Duration,
+    work: impl FnOnce() -> std::io::Result<()> + Send + 'static,
+) -> Result<(), Error> {
+    let (done, finished) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let _ = done.send(work());
+    });
+    match finished.recv_timeout(limit) {
+        Ok(Ok(())) => Ok(()),
+        Ok(Err(e)) => Err(Error::Bug(format!("the mount did not stop cleanly: {e}"))),
+        Err(_) => Err(Error::Storage(format!(
+            "the folder is unmounted, but a read in flight did not end within {} s",
+            limit.as_secs()
+        ))),
+    }
 }
 
 fn owner_of(path: &Path) -> Result<(u32, u32), Error> {
@@ -109,9 +201,18 @@ fn file_type(kind: Kind) -> FileType {
 
 impl Filesystem for Mount {
     fn lookup(&self, _req: &Request, parent: INodeNo, name: &OsStr, reply: ReplyEntry) {
-        let found = name
-            .to_str()
-            .and_then(|name| self.tree.lookup(parent.0, name));
+        let found = name.to_str().and_then(|name| {
+            // On macOS fuser asks for a volume that ignores case (`FUSE_CASE_INSENSITIVE`, in the
+            // flags its INIT reply requests), so there a name that differs only in case finds the
+            // entry. An exact match always wins, and the mount refuses names that clash.
+            self.tree.lookup(parent.0, name).or_else(|| {
+                if cfg!(target_os = "macos") {
+                    self.tree.lookup_ignoring_case(parent.0, name)
+                } else {
+                    None
+                }
+            })
+        });
         match found {
             Some(node) => reply.entry(&TTL, &self.attr(node), Generation(0)),
             None => reply.error(Errno::ENOENT),
@@ -208,6 +309,31 @@ impl Filesystem for Mount {
             }
         }
         reply.ok();
+    }
+
+    // A manifest carries no extended attributes, so every file has none. Answering here, rather than
+    // leaving fuser's "not implemented", keeps `ls -l@`, `xattr` and Finder from reading the mount as
+    // broken. Writing one is refused by the kernel, because the mount is read-only.
+    fn getxattr(
+        &self,
+        _req: &Request,
+        _ino: INodeNo,
+        _name: &OsStr,
+        _size: u32,
+        reply: ReplyXattr,
+    ) {
+        #[cfg(target_os = "macos")]
+        reply.error(Errno::ENOATTR);
+        #[cfg(target_os = "linux")]
+        reply.error(Errno::ENODATA);
+    }
+
+    fn listxattr(&self, _req: &Request, _ino: INodeNo, size: u32, reply: ReplyXattr) {
+        if size == 0 {
+            reply.size(0);
+        } else {
+            reply.data(&[]);
+        }
     }
 
     fn statfs(&self, _req: &Request, _ino: INodeNo, reply: ReplyStatfs) {
