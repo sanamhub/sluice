@@ -85,18 +85,21 @@ pub const DAEMON: &str = "\
 Examples:
   sluice daemon --root ~/Shared --inbox ~/Shared/inbox
   sluice daemon --root ~/Shared --ui      Also serve the page for `sluice ui`
-  sluice daemon status";
+  sluice daemon status
+  sluice daemon status --remote nas       The daemon this device paired with as nas";
 
 pub const PAIR: &str = "\
 Examples:
   sluice pair --name phone                On the daemon's machine: print a pairing ticket
+  sluice pair --grant control --name laptop
   sluice pair --redeem <TICKET> --name desk
   sluice pair --list";
 
 pub const DEVICES: &str = "\
 Examples:
   sluice devices list
-  sluice devices revoke phone";
+  sluice devices revoke phone
+  sluice devices list --remote nas        The devices of the daemon this device calls nas";
 
 pub const DELIVER: &str = "\
 Examples:

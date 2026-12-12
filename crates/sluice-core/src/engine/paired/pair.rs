@@ -12,6 +12,7 @@ use iroh::{
 };
 use subtle::ConstantTimeEq;
 
+use super::control::ControlGate;
 use super::limits::{Held, Limits, lock};
 use crate::device::{Devices, Grant};
 use crate::engine::now_ms;
@@ -142,6 +143,8 @@ pub(super) struct PairHandler {
     pub(super) pairing: Arc<Pairing>,
     pub(super) limits: Limits,
     pub(super) held: Held,
+    /// Turned on when this pairing writes the first `control` grant.
+    pub(super) control: Arc<ControlGate>,
 }
 
 impl std::fmt::Debug for PairHandler {
@@ -179,10 +182,15 @@ impl PairHandler {
             return;
         };
         let redeeming = tokio::time::timeout(READ_WAIT, read_secret(&mut recv)).await;
-        let status = match redeeming {
-            Ok(Ok(secret)) => self.pairing.redeem(peer, &secret).status(),
-            _ => Redeemed::Refused.status(),
+        let redeemed = match redeeming {
+            Ok(Ok(secret)) => self.pairing.redeem(peer, &secret),
+            _ => Redeemed::Refused,
         };
+        if redeemed == Redeemed::Accepted {
+            // The control listener is on before the device reads that it may use it.
+            self.control.refresh();
+        }
+        let status = redeemed.status();
         let _ = send.write_all(&[status]).await;
         let _ = send.finish();
     }

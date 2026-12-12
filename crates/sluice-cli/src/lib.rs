@@ -25,6 +25,7 @@ mod receipt;
 mod recv;
 mod send;
 pub mod short_code;
+mod target;
 mod ui;
 
 use std::ffi::OsString;
