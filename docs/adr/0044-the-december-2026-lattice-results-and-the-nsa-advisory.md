@@ -36,12 +36,15 @@ offers that group alone (ADR 0040), and every signature is Ed25519.
    library offers it.
 2. **The relay image's TLS prefers the hybrid.** On `ring`'s classical groups alone, the TLS that
    carries a client's endpoint id and relay traffic to the relay could be recorded and opened later.
-   The relay's HTTPS and QUIC run on `sluice-pq`'s provider: `X25519MLKEM768` first, `ring`'s own
-   groups after, so every client that can do the hybrid gets it and one that cannot still connects.
+   The relay's HTTPS and QUIC run on `iroh-relay`'s own provider, which its `server` feature builds
+   on `ring` with `noq`'s `X25519MLKEM768` first and `ring`'s own groups after, so every client that
+   can do the hybrid gets it and one that cannot still connects.
    The content inside is end-to-end post-quantum either way; this covers the metadata around it.
    The relay's TLS is 1.3 only, which the hybrid needs and the advisory asks for.
-3. **One crate holds the hybrid for every `ring` build.** `crates/sluice-pq` holds the group, and
-   both the browser build and the relay use it, so one interop test covers both.
+3. **One implementation holds the hybrid for every `ring` build.** `noq` 1.7 ships `X25519MLKEM768`
+   for `ring`, interop-tested upstream against `aws-lc-rs`. The relay takes it through `iroh-relay`,
+   and the browser build through `crates/sluice-pq`, which offers it alone and records the group a
+   handshake agreed on. A host test runs a tab's handshake against `aws-lc-rs` on every CI run.
 4. **The inventory is a file, and it is kept.** `docs/crypto-inventory.md` lists every primitive,
    where it is used, what a quantum adversary does to it, and the plan. A change that adds or
    changes a primitive changes the file in the same pull request.

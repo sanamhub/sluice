@@ -1,6 +1,6 @@
 //! How the bytes the guard checked reach iroh-relay.
 //!
-//! iroh-relay opens its config path itself and reads it from the start (main.rs:542-567). The path
+//! iroh-relay opens its config path itself and reads it from the start (main.rs:545-570). The path
 //! cannot be trusted with the bytes: a rename between the guard's read and the relay's starts a
 //! file nobody checked, and a write that truncates the file in place leaves an empty one, which
 //! iroh-relay reads as its open default. So the guard copies the checked bytes into a `memfd`,

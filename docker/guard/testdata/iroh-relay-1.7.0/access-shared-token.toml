@@ -1,0 +1,2 @@
+# iroh-relay 1.7.0, src/main.rs:1092-1094, test_access_config.
+access.shared_token = ["token-a", "token-b"]

@@ -11,8 +11,8 @@
 # What differs is below: the build compiles sluice instead of installing iroh-relay, the entry
 # point is the tool itself rather than a guard, and the image declares the home it writes.
 
-# rust 1.99.1 slim trixie, the toolchain rust-toolchain.toml names, pinned by digest.
-FROM rust:1.99.1-slim-trixie@sha256:4df2ae8cfdfebdfc13a65da7f253b73d68983dc0339f2719bc17a279c913b13d AS build
+# rust 1.100.1 slim trixie, the toolchain rust-toolchain.toml names, pinned by digest.
+FROM rust:1.100.1-slim-trixie@sha256:391b75c3f92c9be38199a8c5b93a4e05394f1b33e288aac99f327706f918a578 AS build
 
 WORKDIR /src
 

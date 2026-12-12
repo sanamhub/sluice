@@ -13,8 +13,8 @@ forges is still trusted.
 |---|---|---|---|
 | TLS 1.3 over QUIC | Every peer connection (`iroh`) | Version is current | Nothing older is offered |
 | `X25519MLKEM768` (hybrid) | Every native connection: required, anything else is closed (ADR 0018) | Post-quantum; classical half is the floor if lattices weaken (ADR 0044) | Add `SecP384r1MLKEM1024` as a second accepted group when every provider has it |
-| `X25519MLKEM768` from `sluice-pq` (`ring` + RustCrypto `ml-kem`) | Browser tab: the only group offered (ADR 0040) | Post-quantum; `ml-kem` has no independent audit | Interop-tested against `aws-lc-rs` in CI, in Chromium and Firefox |
-| `X25519MLKEM768` preferred, classical groups after | The relay image's HTTPS and QUIC (ADR 0044) | Post-quantum for any client that offers it | Classical kept only for third-party clients |
+| `X25519MLKEM768` from `noq` (`ring` + RustCrypto `ml-kem`), offered by `sluice-pq` | Browser tab: the only group offered (ADR 0040) | Post-quantum; `ml-kem` has no independent audit | Interop-tested against `aws-lc-rs` in CI, in Chromium and Firefox |
+| `X25519MLKEM768` preferred, classical groups after (`iroh-relay`'s provider) | The relay image's HTTPS and QUIC (ADR 0044) | Post-quantum for any client that offers it | Classical kept only for third-party clients |
 | `TLS_AES_256_GCM_SHA384` | Negotiated between Sluice peers | AES-256: CNSA 2.0 | `TLS_AES_128_GCM_SHA256` stays listed for QUIC Initial packets |
 | SPAKE2 over Ed25519 (`spake2` 0.4.0) | Short codes at the relay (ADR 0041) | Classical; protects a ticket that expires | Replace with a reviewed post-quantum PAKE when one exists |
 
@@ -46,7 +46,7 @@ and received files are plain files. Nothing here needs a quantum plan.
 |---|---|---|
 | `aws-lc-rs` | Native TLS provider, including ML-KEM | AWS-LC has a FIPS 140-3 validated build; Sluice uses the default build |
 | `ring` 0.17 | Browser TLS, relay TLS, short-code AEAD | Widely reviewed |
-| `ml-kem` 0.3 (RustCrypto) | ML-KEM-768 in `sluice-pq` | No independent audit; FIPS 203 vectors in the crate |
+| `ml-kem` 0.3 (RustCrypto) | ML-KEM-768 in `noq`'s group for `ring`: the browser build and the relay | No independent audit; FIPS 203 vectors in the crate |
 | `ed25519-dalek` 2 | Receipts, live logs | Widely used; no audit is relied on here |
 | `blake3` | Content addressing | Reference implementation |
 | `spake2` 0.4.0 | Short codes | No independent audit (ADR 0041) |

@@ -1,6 +1,6 @@
 # relay
 
-The `relay` image runs `sluice-relay`, our binary around `iroh-relay` 1.6.0. It serves the relay at
+The `relay` image runs `sluice-relay`, our binary around `iroh-relay` 1.7.0. It serves the relay at
 `/relay` and the short-code **meeting place** at `GET /meet` on one HTTPS listener, the plain-HTTP
 captive-portal check on port 80, QUIC address discovery on UDP 7842, and metrics only when the
 config asks for them. It starts through [`sluice-relay-guard`](../guard/README.md), which refuses a
@@ -103,7 +103,7 @@ docker run -d --name relay -p 443:443 -p 80:80 -p 7842:7842/udp \
 `[access] allowlist` holds 64 lower-case hex characters, the endpoint ids `sluice id` prints. The
 guard refuses anything else. `access = "everyone"` needs `--open` and a per-client byte limit under
 `[limits.client.rx]`. Shared tokens, an HTTP check and a denylist are the other forms iroh-relay
-1.6.0 has; the guard's README lists the rules.
+1.7.0 has; the guard's README lists the rules.
 
 `RUST_LOG` at `debug` or `trace` makes iroh-relay print its whole server config, tokens included.
 The image sets `RUST_LOG=info`; keep it there on a relay with tokens. The meeting place logs no

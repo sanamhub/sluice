@@ -1,13 +1,11 @@
 # The build context is the repository root, because the relay workspace depends on
-# crates/sluice-meet and crates/sluice-pq by path. Only what the two workspaces and the image need goes in: a target/
+# crates/sluice-meet by path. Only what the two workspaces and the image need goes in: a target/
 # folder, a local config, a certificate or a key never reaches the build. The guard's tests are left
 # out too, and the relay's own tests, because the image builds the two binaries.
 *
 !crates/sluice-meet/Cargo.toml
 !crates/sluice-meet/words.txt
 !crates/sluice-meet/src
-!crates/sluice-pq/Cargo.toml
-!crates/sluice-pq/src
 !docker/guard/Cargo.toml
 !docker/guard/Cargo.lock
 !docker/guard/src

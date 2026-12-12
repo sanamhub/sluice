@@ -148,7 +148,7 @@ bulk path (ADR 0016). If neither reaches the 10 GbE target, the target is revise
 ADR 0044 and [`crypto-inventory.md`](crypto-inventory.md).
 
 - [x] The hybrid `X25519MLKEM768` on every connection, native and browser, and never ML-KEM alone.
-- [x] The relay's TLS prefers the hybrid and is TLS 1.3 only, through `crates/sluice-pq`.
+- [x] The relay's TLS prefers the hybrid and is TLS 1.3 only, through `iroh-relay`'s own provider.
 - [x] The cryptographic inventory, changed in the same pull request as any primitive.
 - [ ] ML-KEM-1024 (`SecP384r1MLKEM1024`) as a second accepted group, once both native providers and
       the browser's can offer it.
