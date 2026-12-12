@@ -1,0 +1,205 @@
+/* The send and receive screens (site/src/components/send). Global and kept under `.transfer`, so
+   the two components share one set of rules for the file list, the progress channel and the
+   buttons row. */
+
+.transfer .basin {
+  display: grid;
+  gap: var(--space-2);
+  justify-items: center;
+  padding: clamp(2rem, 6vw, 4rem) var(--space-3);
+  border: 2px dashed var(--line-strong);
+  border-radius: var(--radius-l);
+  background: var(--stone);
+  text-align: center;
+  transition:
+    background 160ms ease,
+    border-color 160ms ease;
+}
+.transfer .basin.over {
+  border-color: var(--water);
+  background: var(--water-soft);
+}
+.transfer .basin-title {
+  margin: 0;
+  font-size: var(--step-1);
+  font-stretch: var(--wide);
+  font-weight: 650;
+}
+.transfer .pickers,
+.transfer .go {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+.transfer .pickers {
+  justify-content: center;
+}
+.transfer .go {
+  margin-block: var(--space-3) 0;
+}
+.transfer .files {
+  inline-size: min(100%, 36rem);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  text-align: start;
+}
+.transfer .files li {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  gap: var(--space-2);
+  align-items: center;
+  padding-block: 0.35rem;
+  border-block-end: 1px solid var(--line);
+}
+.transfer .path {
+  overflow: hidden;
+  font-family: var(--font-code);
+  font-size: var(--step--1);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.transfer .size,
+.transfer .more,
+.transfer .note,
+.transfer .sum {
+  color: var(--mist);
+  font-size: var(--step--1);
+}
+.transfer .remove {
+  inline-size: 2rem;
+  block-size: 2rem;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--mist);
+  font-size: 1.2rem;
+  cursor: pointer;
+}
+.transfer .remove:hover {
+  background: var(--stone-2);
+  color: var(--ink);
+}
+.transfer .panel {
+  display: grid;
+  gap: var(--space-2);
+  justify-items: start;
+  padding: var(--space-4) var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-l);
+  background: var(--stone);
+}
+.transfer .panel p {
+  margin: 0;
+  max-inline-size: var(--measure);
+}
+.transfer .state {
+  margin: 0;
+  font-size: var(--step-1);
+  font-stretch: var(--wide);
+  font-weight: 650;
+}
+.transfer .waiting::after {
+  content: "";
+  display: inline-block;
+  inline-size: 0.6em;
+  block-size: 0.6em;
+  margin-inline-start: 0.6em;
+  border-radius: 50%;
+  background: var(--water);
+  animation: transfer-pulse 1.6s ease-in-out infinite;
+}
+.transfer .delivered {
+  color: var(--brass);
+}
+.transfer .channel {
+  inline-size: 100%;
+  block-size: 0.5rem;
+  border-radius: var(--radius-pill);
+  background: var(--water-soft);
+  overflow: hidden;
+}
+.transfer .channel span {
+  display: block;
+  block-size: 100%;
+  background: var(--water);
+  transition: inline-size 240ms ease;
+}
+.transfer .share {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: var(--space-4);
+  align-items: start;
+  padding: var(--space-4) var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-l);
+  background: var(--stone);
+}
+.transfer .share-main {
+  display: grid;
+  gap: var(--space-2);
+  justify-items: start;
+  min-inline-size: 0;
+}
+.transfer .share-main .go {
+  margin: 0;
+}
+.transfer .field {
+  display: grid;
+  gap: 0.35rem;
+  inline-size: 100%;
+  font-weight: 600;
+}
+.transfer .field input {
+  inline-size: 100%;
+  padding: 0.7rem 0.9rem;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-m);
+  background: var(--basin);
+  color: var(--ink);
+  font-family: var(--font-code);
+  font-size: var(--step--1);
+}
+.transfer .qr {
+  display: grid;
+  gap: var(--space-1);
+  justify-items: center;
+  margin: 0;
+}
+.transfer .qr svg {
+  inline-size: 11rem;
+  block-size: 11rem;
+  padding: 0.4rem;
+  border-radius: var(--radius-m);
+  background: #fff;
+  color: #000;
+}
+.transfer .qr figcaption {
+  color: var(--mist);
+  font-size: var(--step--1);
+}
+.transfer .warn {
+  margin-block: var(--space-2) 0;
+  padding: var(--space-2);
+  border-inline-start: 3px solid var(--brass);
+  background: var(--brass-soft);
+}
+@media (max-width: 40rem) {
+  .transfer .share {
+    grid-template-columns: 1fr;
+  }
+}
+@keyframes transfer-pulse {
+  50% {
+    opacity: 0.25;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .transfer .waiting::after {
+    animation: none;
+  }
+  .transfer .channel span,
+  .transfer .basin {
+    transition: none;
+  }
+}

@@ -209,16 +209,37 @@ stops the receive before its next window. A receive that `onStart` declined or `
 rejects with an `Error` named `AbortError`; every other failure is an `Error` whose message a page
 can show, and none quotes the ticket.
 
-The site builds the module from this crate with `wasm-bindgen --target web` and imports
+The site builds the module from this crate (see below) and imports
 `sluice_wasm.js`, calling its default export once before anything else. The `browsers` workflow
 builds the same module into `web/` and runs `web/proof/tab.html` in Chromium and Firefox: a tab
 sends a folder that a native `sluice recv` writes byte for byte, and receives a folder a native
 `sluice send` offers.
 
+## The website's pages
+
+The website carries the screens; `web/proof` stays the CI's test page.
+
+- `/send/` (`site/src/components/send/SendApp.svelte`) takes files or a folder, hashes them in the
+  module, and shows a link to `/r#<ticket>` with a QR code. The tab serves the files through the
+  website's relay until the receiver has them, and asks before the page closes while it does.
+  Without a configured relay (`PUBLIC_SLUICE_RELAY` at build time) the page offers the app instead.
+  A `?relay=` override is honoured on a loopback host only, for local runs.
+- `/r` keeps the app, the command and its copy button first, and adds a receive in the tab
+  (`ReceiveApp.svelte`). It reads the summary before it asks, then writes into a folder the person
+  picks (`showDirectoryPicker`), the browser's private storage, or memory up to 512 MB, in that
+  order of what the browser offers, and lists the files to save from the last two.
+- The module is built by `cargo xtask site-wasm` into `site/public/wasm/` and committed, because
+  Cloudflare builds the site without Rust. `source.json` beside it holds a BLAKE3 hash of every
+  input the build reads; the `site` workflow runs `cargo xtask site-wasm --check` and fails when the
+  tree's sources no longer match it.
+- The PWA: `manifest.webmanifest` with a share target, and `sw.js`, which keeps the pages and the
+  module for offline starts (network first for pages and `/wasm/`, cache first for the hashed
+  `/_astro/` files). A file shared to the installed app lands in a cache and opens `/send/?shared`.
+- The content security policy allows `wasm-unsafe-eval` for the module, and `connect-src` allows
+  `https:` and `wss:` because a ticket names its relay.
+
 ## What is not done
 
-- The page is a test page, not the app. The screens, the Svelte 5 UI, the PWA, the service worker,
-  the content security policy and the budgets are all unwritten.
 - The tab reads tickets itself: `read_ticket(text)` returns `{ sender, relay, root, size, layout,
   expires_ms }` through `sluice-ticket`, the crate the native build's `sluice_core::ticket` now
   re-exports, so a tab applies the same rules of `SPEC.md` section 4 to the same bytes. It accepts a
