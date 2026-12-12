@@ -103,6 +103,7 @@ fn show_assistants(app: &App) {
     let state = app.window.global::<SettingsState>();
     state.set_ai_available(found.command.is_some());
     state.set_ai_in_claude(found.claude_desktop);
+    state.set_ai_can_add_claude(found.can_add_to_claude_desktop);
     state.set_ai_has_code(found.claude_code.is_some());
 }
 

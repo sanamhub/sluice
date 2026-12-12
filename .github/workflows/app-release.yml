@@ -109,6 +109,11 @@ jobs:
           MSIX_PUBLISHER_DISPLAY_NAME: ${{ vars.MSIX_PUBLISHER_DISPLAY_NAME }}
         run: |
           set -euo pipefail
+          # A tag build is the one a Store submission comes from: it must carry the real identity.
+          if [ "$GITHUB_REF_TYPE" = tag ] && { [ -z "$MSIX_IDENTITY_NAME" ] || [ -z "$MSIX_PUBLISHER" ]; }; then
+            echo "MSIX_IDENTITY_NAME and MSIX_PUBLISHER must be set as repository variables (packaging/README.md)" >&2
+            exit 1
+          fi
           version="$(sed -n 's/^version = "\(.*\)"/\1/p' app/Packager.toml)"
           packaging/app/msix/build.sh "$version" app/dist msix
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -151,6 +156,7 @@ jobs:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           path: out
+          pattern: installers-*
           merge-multiple: true
       - name: Write the notes
         run: |

@@ -208,6 +208,7 @@ fn stage(window: &MainWindow, shot: &Shot) {
     settings.set_keep(0);
     settings.set_ai_available(true);
     settings.set_ai_has_code(true);
+    settings.set_ai_can_add_claude(true);
 }
 
 fn sample_rows() -> Vec<TransferRow> {

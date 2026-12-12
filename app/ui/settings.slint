@@ -15,6 +15,7 @@ export global SettingsState {
     in-out property <int> keep;
     in property <bool> ai-available;
     in property <bool> ai-in-claude;
+    in property <bool> ai-can-add-claude;
     in property <bool> ai-has-code;
     in property <string> ai-note;
     in property <string> error;
@@ -103,7 +104,7 @@ export component SettingsDialog inherits Dialog {
         HorizontalLayout {
             spacing: Theme.space-1;
             alignment: start;
-            Button {
+            if SettingsState.ai-can-add-claude: Button {
                 text: SettingsState.ai-in-claude ? "Update in Claude Desktop" : "Add to Claude Desktop";
                 clicked => { SettingsState.add-claude(); }
             }

@@ -10,7 +10,8 @@ here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 root="$(cd "$here/../../.." && pwd)"
 
 # The newest Windows SDK's makeappx.
-makeappx="$(find "/c/Program Files (x86)/Windows Kits/10/bin" -path "*/x64/makeappx.exe" | sort -V | tail -n 1)"
+makeappx="$(find "/c/Program Files (x86)/Windows Kits/10/bin" -path "*/x64/makeappx.exe" | sort -V | tail -n 1 || true)"
+[ -n "$makeappx" ] || { echo "build.sh: makeappx.exe not found under the Windows SDK; install the SDK" >&2; exit 1; }
 
 stage="$(mktemp -d)"
 trap 'rm -rf "$stage"' EXIT
