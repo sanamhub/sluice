@@ -108,7 +108,8 @@ impl std::error::Error for Refusal {}
 /// turned off. A config with no `[tls]` table is refused unless `behind_proxy` says a proxy in
 /// front ends TLS, and `behind_proxy` with a `[tls]` table is refused, because then iroh-relay ends
 /// TLS itself. An HTTP access URL holds no secret, and shared tokens are not empty. Closed needs a
-/// closed `access`, and open needs an open one and a per-client byte limit. Each flag is refused
+/// closed `access`, and open needs an open one, a per-client byte limit and the per-IP limits of
+/// `[visitor]`. Each flag is refused
 /// with a config of another mode, so it always means what it says.
 ///
 /// `access_token` is the value of [`ACCESS_TOKEN_VAR`], or `None` if it is unset or not UTF-8, as
@@ -133,7 +134,9 @@ impl std::error::Error for Refusal {}
 /// assert!(check_config(&closed, Mode::Closed, None, true).is_err());
 ///
 /// let open = "enable_metrics = false\naccess = \"everyone\"\n\
-///             [limits.client.rx]\nbytes_per_second = 2097152\n[tls]\ncert_mode = \"Manual\"\n";
+///             [limits.client.rx]\nbytes_per_second = 2097152\n\
+///             [visitor]\nconnections_per_ip = 16\nbytes_per_ip = 2147483648\nwindow_seconds = 3600\n\
+///             [tls]\ncert_mode = \"Manual\"\n";
 /// assert_eq!(check_config(open, Mode::Open, None, false), Ok(()));
 /// assert!(check_config(open, Mode::Closed, None, false).is_err());
 ///
