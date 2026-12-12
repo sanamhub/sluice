@@ -4964,6 +4964,7 @@ version = "0.2.3"
 dependencies = [
  "blake3",
  "getrandom 0.4.3",
+ "http-body-util",
  "hyper-util",
  "prost",
  "protox",

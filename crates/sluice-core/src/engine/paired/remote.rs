@@ -166,7 +166,7 @@ impl ControlDialer {
             .open_bi()
             .await
             .map_err(|e| Error::Network(format!("cannot open the control stream: {e}")))?;
-        Ok(ControlStream::dialled(conn, send, recv))
+        Ok(ControlStream::new(conn, send, recv))
     }
 
     /// Closes this device's endpoint, and with it every connection it opened.

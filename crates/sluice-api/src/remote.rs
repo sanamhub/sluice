@@ -44,13 +44,30 @@ const CONNECTION_WINDOW: u32 = 8 * STREAM_WINDOW;
 /// How long a device waits for the daemon to answer its control connection.
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(15);
 
-/// The endpoint id of the device at the other end of a control connection, which the server puts
-/// beside every call it reads from that connection.
-#[derive(Clone, Copy, Debug)]
-pub(crate) struct Peer([u8; 32]);
+/// How often the daemon pings a control connection over HTTP/2, and how long it waits for the
+/// answer before it closes the connection, so a device that went away gives its place back.
+const KEEPALIVE: Duration = Duration::from_secs(30);
+const KEEPALIVE_TIMEOUT: Duration = Duration::from_secs(20);
+
+/// The device at the other end of a control connection, which the server puts beside every call
+/// it reads from that connection, with the calls that connection has in flight.
+#[derive(Clone)]
+pub(crate) struct Peer {
+    pub(crate) id: [u8; 32],
+    activity: Arc<idle::Activity>,
+}
+
+impl Peer {
+    pub(crate) fn new(id: [u8; 32]) -> Self {
+        Self {
+            id,
+            activity: idle::Activity::new(),
+        }
+    }
+}
 
 /// A control stream as the gRPC server reads it.
-struct Io(ControlStream);
+struct Io(ControlStream, Peer);
 
 impl AsyncRead for Io {
     fn poll_read(
@@ -84,7 +101,7 @@ impl Connected for Io {
     type ConnectInfo = Peer;
 
     fn connect_info(&self) -> Self::ConnectInfo {
-        Peer(self.0.peer())
+        self.1.clone()
     }
 }
 
@@ -92,7 +109,7 @@ impl Connected for Io {
 /// daemon's list on every call, not from the connection.
 fn check_grant(devices: &Devices, request: &Request<()>) -> Result<(), Status> {
     match request.extensions().get::<Peer>() {
-        Some(Peer(peer)) if devices.allows(peer, Grant::Control) => Ok(()),
+        Some(peer) if devices.allows(&peer.id, Grant::Control) => Ok(()),
         _ => Err(Status::permission_denied(
             "this device holds no control grant on this daemon",
         )),
@@ -110,7 +127,11 @@ pub(crate) async fn serve(
         return Ok(());
     };
     let devices = listener.devices().clone();
-    let incoming = ReceiverStream::new(streams).map(|stream| Ok::<_, io::Error>(Io(stream)));
+    let incoming = ReceiverStream::new(streams).map(|stream| {
+        let peer = Peer::new(stream.peer());
+        idle::watch(Arc::clone(&peer.activity), stream.closer());
+        Ok::<_, io::Error>(Io(stream, peer))
+    });
     let checked = InterceptedService::new(Grpc::server(service), move |request: Request<()>| {
         check_grant(&devices, &request)?;
         Ok(request)
@@ -118,7 +139,9 @@ pub(crate) async fn serve(
     grpc::builder()
         .initial_stream_window_size(STREAM_WINDOW)
         .initial_connection_window_size(CONNECTION_WINDOW)
-        .add_service(checked)
+        .http2_keepalive_interval(Some(KEEPALIVE))
+        .http2_keepalive_timeout(Some(KEEPALIVE_TIMEOUT))
+        .add_service(idle::Counted(checked))
         .serve_with_incoming_shutdown(incoming, shutdown)
         .await
         .map_err(|e| ApiError::Failed(format!("the control listener failed: {e}")))
@@ -191,6 +214,8 @@ fn deepest(error: &(dyn std::error::Error + 'static)) -> String {
     }
     at.to_string()
 }
+
+mod idle;
 
 #[cfg(test)]
 mod tests;

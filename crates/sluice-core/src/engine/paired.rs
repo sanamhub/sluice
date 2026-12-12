@@ -43,7 +43,7 @@ mod pair;
 pub use attached::Attached;
 pub(in crate::engine) use attached::attach_for;
 use attached::{AttachedBlobs, AttachedSluice, Slots};
-pub use control::{ControlStream, MAX_CONTROL_CONNECTIONS};
+pub use control::{ControlCloser, ControlStream, MAX_CONTROL_CONNECTIONS};
 
 /// How many connection reports the daemon holds for an attached send that has fallen behind. A
 /// report is a few bytes and a send reads them as they arrive, so this is far more than it needs.
@@ -236,12 +236,15 @@ impl Listener {
 
     /// Makes one pairing ticket for `grant`, valid for `ttl` seconds or [`DEFAULT_TTL`] of them.
     /// More than one hour is refused: a pairing ticket is a bearer invitation. `label` names the
-    /// device that redeems it, if its maker wants a name other than the default one.
+    /// device that redeems it, if its maker wants a name other than the default one. `issuer` is
+    /// the paired device that asked for it over remote control, or `None` for the local user; a
+    /// revoke of that device forgets the ticket.
     pub fn pair(
         &self,
         grant: Grant,
         ttl: Option<u64>,
         label: Option<&str>,
+        issuer: Option<[u8; 32]>,
     ) -> Result<PairTicket, Error> {
         let label = match label {
             Some(label) => Some(crate::device::check_label(label)?),
@@ -276,7 +279,8 @@ impl Listener {
             Body::Pairing { secret, grant },
         )?;
         let text = ticket.encode();
-        self.pairing.remember(secret, grant, expires_ms, label);
+        self.pairing
+            .remember(secret, grant, expires_ms, label, issuer);
         Ok(PairTicket { text, expires_ms })
     }
 
@@ -298,9 +302,10 @@ impl Listener {
         Ok(removed.is_some())
     }
 
-    /// Whether the control listener is on, which is while some device holds a `control` grant.
+    /// Whether the endpoint offers the control ALPN now, which is while some device holds a
+    /// `control` grant.
     pub fn serves_control(&self) -> bool {
-        self.control.is_on()
+        self.control.offers_control()
     }
 
     /// The control streams the listener accepts, each from a peer that held a `control` grant when

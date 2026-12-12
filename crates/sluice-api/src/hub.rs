@@ -124,16 +124,24 @@ impl Watcher {
         if since.elapsed() < limit {
             return None;
         }
-        Some(
-            queue
-                .items
-                .iter()
-                .map(|item| match item {
-                    Item::Event(_) => 1,
-                    Item::Gap(count) => *count,
-                })
-                .sum(),
-        )
+        Some(Self::count(&queue))
+    }
+
+    fn count(queue: &Queue) -> u64 {
+        queue
+            .items
+            .iter()
+            .map(|item| match item {
+                Item::Event(_) => 1,
+                Item::Gap(count) => *count,
+            })
+            .sum()
+    }
+
+    /// How many events this watcher has not read: the ones waiting and the ones counted as dropped.
+    pub fn missed(&self) -> u64 {
+        let queue = lock(&self.shared.queue);
+        Self::count(&queue)
     }
 
     /// How many items wait in this buffer, for a test that checks the bound.

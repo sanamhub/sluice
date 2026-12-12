@@ -47,7 +47,7 @@ Options:
           Show the daemons this device has paired with, and what they granted
 
       --remote <NAME>
-          Ask the daemon this device paired with under this name, with a control grant, for the ticket instead of the local one
+          Ask the daemon this device paired with under this name, with a control grant, for the ticket instead of the local one. Such a daemon makes deliver tickets only
 
   -h, --help
           Print help (see a summary with '-h')

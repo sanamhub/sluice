@@ -482,11 +482,15 @@ process with no socket.
   `control` grant, on `/sluice/control/1` (ADR 0039, `SPEC.md` section 11.4). The endpoint offers
   that ALPN only while a `control` grant exists: the first one written turns it on and the last
   revoke turns it off. Each connection carries one stream, which becomes one HTTP/2 connection of
-  the server. The engine reads the grant when the stream opens and closes a peer without one before
-  a byte of it is read; an interceptor reads it again on every call and answers
-  `PERMISSION_DENIED`. A revoke closes the device's connections, and so its watches. The limits are
-  the socket's: 1 MiB a message, 64 calls a connection, 32 connections, with a 1 MiB window per call
-  and 8 MiB per connection, so a watch nobody reads cannot stall another call. A device dials with
+  the server. The grant is read at three places: the engine reads it when it accepts the connection
+  and again when the stream opens, and closes a peer without one before a byte of the stream is
+  read; an interceptor reads it on every call and answers `PERMISSION_DENIED`. A revoke closes the
+  device's connections, and so its watches. Over this path `CreatePairing` makes `deliver` tickets
+  only and `RevokeDevice` revokes only the caller; a revoke forgets the tickets that device made.
+  The limits are the socket's: 1 MiB a message, 64 calls a connection, 32 connections, counted from
+  accept and before the stream opens, with a 1 MiB window per call and 8 MiB per connection, so a
+  watch nobody reads cannot stall another call. A connection must open its stream within 10
+  seconds, is closed after 5 minutes with no call in flight, and is pinged every 30 seconds. A device dials with
   `sluice daemon status --remote NAME`, `sluice pair --remote NAME` and
   `sluice devices --remote NAME`, using the daemon it saved under that name when it redeemed the
   ticket.

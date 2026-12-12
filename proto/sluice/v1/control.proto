@@ -43,7 +43,8 @@ service ControlService {
   rpc ListEntries(ListEntriesRequest) returns (ListEntriesResponse);
 
   // Makes a pairing ticket for one device and one grant. The ticket is secret material, and this
-  // answer is the only place it appears.
+  // answer is the only place it appears. Over remote control it makes deliver tickets only, and a
+  // revoke of the device that asked forgets the tickets it made.
   rpc CreatePairing(CreatePairingRequest) returns (CreatePairingResponse);
 
   // The devices this daemon has granted, with their labels and pairing times.
@@ -52,7 +53,8 @@ service ControlService {
   // Changes one device's label and nothing else.
   rpc RenameDevice(RenameDeviceRequest) returns (RenameDeviceResponse);
 
-  // Removes a device's grant and closes its connections. A ticket cannot restore it.
+  // Removes a device's grant and closes its connections. A ticket cannot restore it. Over remote
+  // control a device may revoke only itself.
   rpc RevokeDevice(RevokeDeviceRequest) returns (RevokeDeviceResponse);
 
   // Stops the daemon. Running jobs end as cancelled and a receive keeps its partial store, then the
@@ -385,12 +387,14 @@ enum Grant {
   GRANT_UNSPECIFIED = 0;
   // Hand this daemon a ticket and have it received into the inbox, within the quota.
   GRANT_DELIVER = 1;
-  // Every call of this interface, including the device calls and Shutdown. Not served in 1.1.
+  // Every call of this interface from another device, with two limits: such a device makes
+  // deliver tickets only, and revokes only itself. SPEC.md section 11.4.
   GRANT_CONTROL = 2;
 }
 
 message CreatePairingRequest {
-  // The grant the ticket gives. Only GRANT_DELIVER is served in 1.1; GRANT_CONTROL is refused.
+  // The grant the ticket gives. GRANT_CONTROL is made only by the local client; a paired device
+  // asking for one is answered PERMISSION_DENIED.
   Grant grant = 1;
   // How long the ticket works, in seconds from now. Zero is the default of 10 minutes; the most is
   // one hour.

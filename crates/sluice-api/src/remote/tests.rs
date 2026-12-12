@@ -51,11 +51,14 @@ impl Daemon {
     ) -> (Home, PairedDaemon) {
         let text = self
             .service
-            .create_pairing(proto::CreatePairingRequest {
-                grant: grant as i32,
-                ttl_seconds: 0,
-                label: name.to_string(),
-            })
+            .create_pairing(
+                proto::CreatePairingRequest {
+                    grant: grant as i32,
+                    ttl_seconds: 0,
+                    label: name.to_string(),
+                },
+                None,
+            )
             .unwrap()
             .ticket
             .unwrap()
@@ -183,21 +186,91 @@ async fn a_deliver_device_and_an_unpaired_one_are_refused_before_a_call() {
     daemon.listener.stop();
 }
 
-/// With no `control` grant the daemon does not offer the ALPN, so a dial fails at the handshake.
+/// With no `control` grant the daemon does not offer the ALPN, so no control connection reaches
+/// it; the engine's tests dial it.
 #[tokio::test(flavor = "multi_thread")]
 async fn the_listener_is_off_without_a_control_grant() {
     let dir = tempfile::tempdir().unwrap();
     let daemon = Daemon::start(dir.path()).await;
-    let (home, saved) = daemon
+    let _ = daemon
         .pair(dir.path(), "laptop", proto::Grant::Deliver)
         .await;
     assert!(!daemon.listener.serves_control());
-    let dialer = ControlDialer::bind(&home, saved).await.unwrap();
-    assert!(
-        dialer.open().await.is_err(),
-        "the handshake offered no ALPN"
+    daemon.listener.stop();
+}
+
+/// Over remote control a device makes deliver tickets but not control ones, revokes itself but no
+/// other device, and may stop the daemon; the tickets it made go with its revoke.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_remote_device_has_the_least_it_needs() {
+    let dir = tempfile::tempdir().unwrap();
+    let daemon = Daemon::start(dir.path()).await;
+    let (home, saved) = daemon
+        .pair(dir.path(), "phone", proto::Grant::Control)
+        .await;
+    let _ = daemon
+        .pair(dir.path(), "laptop", proto::Grant::Deliver)
+        .await;
+    let remote = Remote::bind(&home, saved).await.unwrap();
+    let mut client = remote.client().await.unwrap();
+    let ask = |grant: proto::Grant| proto::CreatePairingRequest {
+        grant: grant as i32,
+        ttl_seconds: 0,
+        label: String::new(),
+    };
+
+    let control = client.create_pairing(ask(proto::Grant::Control)).await;
+    assert_eq!(
+        control.unwrap_err().code(),
+        tonic::Code::PermissionDenied,
+        "no control ticket over remote"
     );
-    dialer.close().await;
+    let deliver = client
+        .create_pairing(ask(proto::Grant::Deliver))
+        .await
+        .unwrap()
+        .into_inner()
+        .ticket
+        .unwrap()
+        .text;
+
+    let devices = daemon.service.list_devices().unwrap().devices;
+    let id_of = |label: &str| {
+        devices
+            .iter()
+            .find(|d| d.label == label)
+            .unwrap()
+            .endpoint_id
+            .clone()
+    };
+    let other = client
+        .revoke_device(proto::RevokeDeviceRequest {
+            endpoint_id: id_of("laptop"),
+        })
+        .await;
+    assert_eq!(other.unwrap_err().code(), tonic::Code::PermissionDenied);
+    assert_eq!(daemon.service.list_devices().unwrap().devices.len(), 2);
+
+    let stopped = client.shutdown(proto::ShutdownRequest {}).await;
+    assert!(stopped.is_ok(), "{stopped:?}");
+
+    // The revoke closes the connection the call came on, so the answer may not arrive; the list
+    // says what happened.
+    let _ = client
+        .revoke_device(proto::RevokeDeviceRequest {
+            endpoint_id: id_of("phone").to_uppercase(),
+        })
+        .await;
+    let left = daemon.service.list_devices().unwrap().devices;
+    assert!(
+        left.iter().all(|d| d.label != "phone"),
+        "a device may revoke itself"
+    );
+
+    // The deliver ticket the revoked device made is forgotten with it.
+    let late = Home::open(&dir.path().join("late")).unwrap();
+    assert_eq!(redeem(&late, &deliver).await.unwrap(), PairOutcome::Refused);
+    remote.close().await;
     daemon.listener.stop();
 }
 
@@ -212,7 +285,7 @@ fn every_call_reads_the_grant_again() {
     let call = |peer: Option<[u8; 32]>| {
         let mut request = Request::new(());
         if let Some(peer) = peer {
-            request.extensions_mut().insert(Peer(peer));
+            request.extensions_mut().insert(Peer::new(peer));
         }
         check_grant(&devices, &request)
     };

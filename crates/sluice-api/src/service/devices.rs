@@ -8,10 +8,13 @@ use crate::error::ApiError;
 use crate::proto;
 
 impl Service {
-    /// Makes a pairing ticket for one device and one grant, valid for a while.
+    /// Makes a pairing ticket for one device and one grant, valid for a while. `issuer` is the
+    /// paired device that asked over remote control, or `None` for the local user, and a revoke of
+    /// that device forgets the ticket.
     pub fn create_pairing(
         &self,
         request: proto::CreatePairingRequest,
+        issuer: Option<[u8; 32]>,
     ) -> Result<proto::CreatePairingResponse, ApiError> {
         let listener = self.listener()?;
         let grant = match proto::Grant::try_from(request.grant) {
@@ -28,7 +31,7 @@ impl Service {
         let ttl = (request.ttl_seconds > 0).then_some(request.ttl_seconds);
         let label = (!request.label.trim().is_empty()).then_some(request.label.as_str());
         let ticket = listener
-            .pair(grant, ttl, label)
+            .pair(grant, ttl, label, issuer)
             .map_err(|error| ApiError::from_core(&error, ""))?;
         Ok(proto::CreatePairingResponse {
             ticket: Some(proto::Ticket { text: ticket.text }),

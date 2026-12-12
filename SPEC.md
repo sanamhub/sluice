@@ -1418,16 +1418,28 @@ to no one else.
   connector, and keep its other calls on the first: a cancel then has flow control of its own and is
   not held up by a watch that is not being read.
 - The limits are the ones the local listener has: a message of at most 1 MiB, 64 open calls on a
-  connection, and 32 connections. A daemon MUST size its HTTP/2 connection window so that one
-  watcher's full queue does not stall another call.
+  connection, and 32 connections. The 32 count connections from the moment the daemon accepts one,
+  before its stream opens, and a connection past them is closed at once. A daemon MUST size its
+  HTTP/2 connection window so that one watcher's full queue does not stall another call.
+- A connection that has not opened its stream 10 seconds after it was accepted is closed. One with
+  no call in flight for 5 minutes is closed, and a daemon pings each connection over HTTP/2 every 30
+  seconds and closes one that does not answer within 20.
 - A daemon offers the ALPN only while some device holds a `control` grant, so with none a
   connection that offers it is closed at the handshake. The first `control` grant written turns it
   on, and the revoke of the last one turns it off.
-- A peer without a grant is closed when it opens the stream, before a call is read, and learns
-  nothing of the grants.
-- The grant is read again for every call, so a connection that outlives a revoke serves nothing. A
-  call whose peer holds no `control` grant ends with `PERMISSION_DENIED`, and a revoke closes the
-  device's connections, which ends its watches.
+- The grant is read three times: when the connection is accepted, when its stream opens, and on
+  every call. A peer without a `control` grant at either of the first two is closed before a byte
+  of the stream is read, and learns nothing of the grants. A call whose peer holds no `control`
+  grant ends with `PERMISSION_DENIED`, so a connection that outlives a revoke serves nothing, and a
+  revoke closes the device's connections, which ends its watches.
+- A paired device has every call with two limits, so that no device can make itself or another
+  device more than the person at the daemon's own computer made it. `CreatePairing` with
+  `GRANT_CONTROL` ends with `PERMISSION_DENIED`, and a `deliver` ticket it makes is forgotten when
+  that device is revoked. `RevokeDevice` ends with `PERMISSION_DENIED` unless it names the caller
+  itself, and a device that revokes itself may not read the answer, because the revoke closes its
+  connection. `Shutdown` is allowed.
+- A watch whose answer has had no room for 10 seconds, because its client is not reading, ends with
+  `RESOURCE_EXHAUSTED` as section 11 says for a full queue.
 - A daemon MUST NOT serve this interface over TCP. The loopback JSON listener of this section is the
   only TCP listener, and the socket or pipe is the local client's; pairing changes neither.
 
