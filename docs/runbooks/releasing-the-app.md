@@ -26,14 +26,11 @@ desktop app, as `app/README.md` does.
 
 ## The stores
 
-None of these is automated yet; each is a manual step after the release is published.
-
-- **winget**: submit a manifest for `Sluice.SluiceApp` pointing at the `-setup.exe`, with
-  `wingetcreate new <installer URL>`. The CLI's manifests come from `cargo xtask package`.
-- **Microsoft Store**: upload the `-setup.exe` as an MSI/EXE app in Partner Center. The store signs
-  what it lists, which removes the SmartScreen warning the unsigned installer shows.
-- **Flathub**: not submitted yet. Flathub builds from source with vendored cargo sources
-  (`flatpak-builder-tools`); the manifest and AppStream metadata are the next packaging task.
+The release run's `store-manifests` and `msix` artifacts hold the files for winget, Flathub and the
+Microsoft Store, filled from the release. Submitting them is a manual step after the release is
+published; [`packaging/README.md`](../../packaging/README.md) lists each store's steps. The
+Microsoft Store signs what it lists, which removes the SmartScreen warning the unsigned installer
+shows.
 
 ## What a beginner sees
 

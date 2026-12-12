@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Sluice
+Comment=Send files to anyone, verified and resumable
+Exec=sluice-app %u
+Icon=io.github.sanamhub.Sluice
+Terminal=false
+Categories=Network;FileTransfer;
+Keywords=send;receive;transfer;share;file;p2p;
+MimeType=x-scheme-handler/sluice;
+StartupWMClass=sluice-app

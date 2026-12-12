@@ -1,0 +1,124 @@
+name: store-packaging
+
+# The store files of the desktop app (packaging/app/, packaging/README.md): winget, Flathub and the
+# Microsoft Store. Each is checked with the registry's own tool where a runner has one, so a
+# template change that a registry would refuse fails here and not at submission.
+on:
+  push:
+    branches: [main]
+    paths: &paths
+      - packaging/app/**
+      - packaging/expected/app/**
+      - app/Packager.toml
+      - app/Cargo.lock
+      - app/icons/**
+      - .github/workflows/store-packaging.yml
+  pull_request:
+    paths: *paths
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: store-packaging-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  # The generator against fixed values: what it writes is what is committed under
+  # packaging/expected/app, so a template change is a diff a reviewer sees.
+  templates:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: shellcheck packaging/app/*.sh packaging/app/msix/build.sh
+      - name: The files are the expected ones
+        run: |
+          packaging/app/render.sh --version 1.2.3 --sums packaging/expected/app/SHA256SUMS \
+            --commit abababababababababababababababababababab --date 2026-01-02 --out "$RUNNER_TEMP/out"
+          diff -r --exclude SHA256SUMS "$RUNNER_TEMP/out" packaging/expected/app
+
+  winget:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install winget if the runner has none
+        shell: pwsh
+        run: |
+          if (-not (Get-Command winget -ErrorAction SilentlyContinue)) {
+            Install-PackageProvider -Name NuGet -Force | Out-Null
+            Install-Module -Name Microsoft.WinGet.Client -Force -Repository PSGallery | Out-Null
+            Repair-WinGetPackageManager -AllUsers
+          }
+          winget --version
+      - name: Validate the manifests
+        shell: bash
+        run: |
+          packaging/app/render.sh --version 1.2.3 --sums packaging/expected/app/SHA256SUMS \
+            --commit abababababababababababababababababababab --date 2026-01-02 --out "$RUNNER_TEMP/out"
+          winget validate --manifest "$(cygpath -w "$RUNNER_TEMP/out/winget")"
+
+  # makeappx checks the manifest against the package schema and every asset it names. The binaries
+  # are stand-ins: app-release.yml packs the real ones.
+  msix:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Pack with stand-in binaries
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir bin
+          echo stand-in > bin/sluice-app.exe
+          echo stand-in > bin/sluice.exe
+          packaging/app/msix/build.sh 1.2.3 bin out
+          test -s out/sluice-app_1.2.3_x64.msix
+
+  # Lints the manifest and the metainfo with Flathub's linter and builds the app from this commit
+  # with the vendored crates, as Flathub will from the tag.
+  flatpak:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install flatpak, the runtime and Flathub's tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y flatpak flatpak-builder appstream
+          flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+          flatpak install --user -y flathub org.freedesktop.Platform//26.08 org.freedesktop.Sdk//26.08 \
+            org.freedesktop.Sdk.Extension.rust-stable//26.08 org.flatpak.Builder
+      - name: Write the files for this commit
+        run: |
+          set -euo pipefail
+          version="$(sed -n 's/^version = "\(.*\)"/\1/p' app/Packager.toml)"
+          printf '%064d  sluice-app_%s_x64-setup.exe\n' 0 "$version" > "$RUNNER_TEMP/SHA256SUMS"
+          packaging/app/render.sh --version "$version" --sums "$RUNNER_TEMP/SHA256SUMS" \
+            --commit "$GITHUB_SHA" --date "$(date -u +%F)" --out "$RUNNER_TEMP/out" \
+            --flatpak-source "$GITHUB_WORKSPACE"
+          packaging/app/cargo-sources.sh "$RUNNER_TEMP/out/flatpak/cargo-sources.json"
+      - name: Lint the metainfo and the manifest
+        working-directory: ${{ runner.temp }}/out/flatpak
+        run: |
+          appstreamcli validate --pedantic --no-net io.github.sanamhub.Sluice.metainfo.xml
+          desktop-file-validate io.github.sanamhub.Sluice.desktop
+          flatpak run --command=flatpak-builder-lint org.flatpak.Builder appstream io.github.sanamhub.Sluice.metainfo.xml
+          flatpak run --command=flatpak-builder-lint org.flatpak.Builder manifest io.github.sanamhub.Sluice.yml
+      - name: Build
+        working-directory: ${{ runner.temp }}/out/flatpak
+        run: |
+          flatpak-builder --user --force-clean --disable-rofiles-fuse --repo=repo build io.github.sanamhub.Sluice.yml
+      - name: Lint the build
+        working-directory: ${{ runner.temp }}/out/flatpak
+        run: flatpak run --command=flatpak-builder-lint org.flatpak.Builder repo repo
