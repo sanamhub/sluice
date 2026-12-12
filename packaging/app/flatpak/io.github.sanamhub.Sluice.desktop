@@ -8,4 +8,4 @@ Terminal=false
 Categories=Network;FileTransfer;
 Keywords=send;receive;transfer;share;file;p2p;
 MimeType=x-scheme-handler/sluice;
-StartupWMClass=sluice-app
+StartupWMClass=io.github.sanamhub.Sluice

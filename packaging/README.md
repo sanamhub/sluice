@@ -26,13 +26,24 @@ file: change the template and the expected file in the same commit.
 
 The app id is `io.github.sanamhub.Sluice`, which Flathub accepts without a domain check because the
 repository owner is `sanamhub`. The manifest builds from the `app-v<version>` tag with every crate
-vendored, on the Freedesktop 26.08 runtime and its `rust-stable` extension.
+vendored, on the Freedesktop 26.08 runtime and its `rust-stable` extension. It builds and installs both
+`sluice-app` and the `sluice` command beside it, which the app runs for AI assistants, so
+`cargo-sources.json` holds the crates of `app/Cargo.lock` and `Cargo.lock` (`jq` is needed to join them).
+
+The sandbox changes two things in the app. Its window uses the app id as its window class. Its
+Settings, AI assistants, shows `flatpak run --command=sluice io.github.sanamhub.Sluice mcp --root ...`
+as the command to copy, because `/app/bin/sluice` exists only inside the sandbox, and hides **Add to
+Claude Desktop**: the sandbox's config folder is `~/.var/app/io.github.sanamhub.Sluice/config`, not the
+`~/.config/Claude/claude_desktop_config.json` that Claude Desktop reads, and a grant on that file
+would still point Claude at a path it cannot run. A Flatpak user adds the copied command to Claude
+Desktop by hand. A received-files folder outside `~/Downloads/Sluice` is not visible to the sandbox
+unless the user grants it with Flatpak Permissions.
 
 1. Publish the app release, then download the `store-manifests` artifact of its `app-release` run.
    Its `flatpak/` folder holds the manifest, the metainfo, the `.desktop` file and
    `cargo-sources.json`.
 2. Fork `flathub/flathub`, create a branch from `new-pr` named `add-io.github.sanamhub.Sluice`, and
-   copy the folder's five files into the root of the branch.
+   copy the folder's four files into the root of the branch.
 3. Open a pull request against the `new-pr` branch of `flathub/flathub`, following
    [the submission guide](https://docs.flathub.org/docs/for-app-authors/submission). The pull
    request needs its checklist ticked and a note that the author is the submitter. Flathub's bots
