@@ -4,23 +4,19 @@ version = "0.2.3"
 edition = "2024"
 rust-version = "1.91"
 license = "Apache-2.0 OR MIT"
-description = "X25519MLKEM768 for rustls's ring provider, from RustCrypto's ml-kem: the browser build and the relay's TLS"
-homepage = "https://github.com/sanamhub/sluice"
+description = "The browser build's X25519MLKEM768-only ring provider, over noq's hybrid group, and its handshake probe"
+homepage = "https://sluicedrop.com"
 repository = "https://github.com/sanamhub/sluice"
 publish = false
 
 # Not a default member of the workspace: its `ring` feature of rustls would join the native build,
-# which passes `aws-lc-rs` explicitly and has its own hybrid group there. The browser build and the
-# relay image, which run on `ring`, are the two users (ADR 0040, ADR 0044). The versions are written
-# out rather than inherited, so the relay's own workspace can depend on this folder alone.
+# which passes `aws-lc-rs` explicitly and has its own hybrid group there. The browser build, which
+# runs on `ring`, is the user (ADR 0040).
 [dependencies]
-# The post-quantum half. Pure Rust and `no_std`-capable, so it builds for wasm32 where `aws-lc-rs`
-# has no build. `zeroize` wipes a decapsulation key when it drops.
-ml-kem = { version = "0.3.4", default-features = false, features = ["alloc", "zeroize"] }
-rustls = { version = "0.23.46", default-features = false, features = ["std", "ring"] }
-ring = "0.17.14"
-# The generator trait `ml-kem` takes, which `ring`'s entropy is wrapped in.
-rand_core = "0.10"
+# The hybrid group itself, RustCrypto's `ml-kem` with `ring`'s X25519, which builds for wasm32 where
+# `aws-lc-rs` has no build. The release `iroh` 1.7 resolves, so the tab's tree holds one copy.
+noq-proto = { version = "1.7", default-features = false, features = ["ring-ml-kem"] }
+rustls = { version = "0.23.49", default-features = false, features = ["std", "ring"] }
 
 [lints.rust]
 unsafe_code = "forbid"

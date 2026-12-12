@@ -228,7 +228,7 @@ certificate, the two recipes and the allowlist. Upgrade with the next version's 
 
 ## From source
 
-The repository pins Rust 1.99.1 in `rust-toolchain.toml`, and `rustup` reads that file in the
+The repository pins Rust 1.100.1 in `rust-toolchain.toml`, and `rustup` reads that file in the
 checkout:
 
 ```
@@ -239,7 +239,7 @@ cargo install --path crates/sluice-cli --locked
 sluice --version
 ```
 
-`rustc --version` starts with `rustc 1.99.1`; another version means `rustup` did not read the file,
+`rustc --version` starts with `rustc 1.100.1`; another version means `rustup` did not read the file,
 and the build is not the one CI tested. Upgrade with `git pull` and the same `cargo install` line,
 which needs `--force` once `sluice` is installed. Uninstall with `cargo uninstall sluice-cli`.
 

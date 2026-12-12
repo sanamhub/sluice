@@ -35,7 +35,7 @@ tokio-rustls = "0.26"
 rustls.workspace = true
 url.workspace = true
 webpki-roots = "1"
-portmapper = "0.19.3"
+portmapper = "0.20.3"
 # The QR code `send --qr` prints. It draws nothing itself: the half blocks are written here.
 qrcodegen.workspace = true
 # The width of the terminal the code is drawn on, from the console API on Windows and `TIOCGWINSZ`

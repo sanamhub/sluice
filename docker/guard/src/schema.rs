@@ -1,8 +1,8 @@
-//! iroh-relay 1.6.0's config file, as `src/main.rs` of that crate reads it, with every unknown key
+//! iroh-relay 1.7.0's config file, as `src/main.rs` of that crate reads it, with every unknown key
 //! refused at every level. iroh-relay itself ignores a key it does not know, so `[acess]` would be
 //! read there as no access setting at all, which it runs as open (ADR 0019).
 //!
-//! Each type names the lines of `iroh-relay-1.6.0/src/main.rs` it mirrors. The field names, the
+//! Each type names the lines of `iroh-relay-1.7.0/src/main.rs` it mirrors. The field names, the
 //! types, which fields may be left out and the serde shape of the enums are copied from there. Two
 //! types differ, and parse the same TOML: `EndpointId` and `Url` are read as strings, so that the
 //! guard checks them itself, with messages that never print them. `relay_urls` and
@@ -28,7 +28,7 @@ use serde::Deserialize;
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct Config {
-    /// `true` by default there (main.rs:108-109, 486-488). Here a missing one stays `None`, so that
+    /// `true` by default there (main.rs:108-109, 489-491). Here a missing one stays `None`, so that
     /// the guard can refuse a config that writes `false` (ADR 0019).
     pub enable_relay: Option<bool>,
     pub http_bind_addr: Option<SocketAddr>,
@@ -36,7 +36,7 @@ pub(crate) struct Config {
     #[serde(default)]
     pub enable_quic_addr_discovery: bool,
     pub limits: Option<Limits>,
-    /// `true` by default there (main.rs:146-147, 494-496). Here a missing one stays `None`, so the
+    /// `true` by default there (main.rs:146-147, 497-499). Here a missing one stays `None`, so the
     /// guard can say that it was left out (ADR 0019).
     pub enable_metrics: Option<bool>,
     pub metrics_bind_addr: Option<SocketAddr>,
@@ -101,7 +101,7 @@ pub(crate) enum CertMode {
     Reloading,
 }
 
-/// `struct TlsConfig`, main.rs:510-572. `cert_mode` has no default there, so it is required.
+/// `struct TlsConfig`, main.rs:513-575. `cert_mode` has no default there, so it is required.
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct TlsConfig {
@@ -113,7 +113,7 @@ pub(crate) struct TlsConfig {
     pub cert_dir: Option<PathBuf>,
     pub manual_cert_path: Option<PathBuf>,
     pub manual_key_path: Option<PathBuf>,
-    /// `true` by default there (main.rs:499-501 and 558-559), and `false` here, which differs. It only
+    /// `true` by default there (main.rs:502-504 and 561-562), and `false` here, which differs. It only
     /// picks the LetsEncrypt directory, so the guard never reads it: no rule depends on what it
     /// says, and the field exists so that a misspelling of it is refused.
     #[serde(default)]
@@ -123,7 +123,7 @@ pub(crate) struct TlsConfig {
     pub dangerous_http_only: bool,
 }
 
-/// `fn string_or_seq`, main.rs:603-618: one host name, or a list of them.
+/// `fn string_or_seq`, main.rs:606-621: one host name, or a list of them.
 fn string_or_seq<'de, D: serde::Deserializer<'de>>(
     deserializer: D,
 ) -> Result<Vec<String>, D::Error> {
@@ -140,7 +140,7 @@ fn string_or_seq<'de, D: serde::Deserializer<'de>>(
     })
 }
 
-/// `struct Limits`, main.rs:621-628.
+/// `struct Limits`, main.rs:624-631.
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct Limits {
@@ -149,14 +149,14 @@ pub(crate) struct Limits {
     pub client: Option<PerClientRateLimitConfig>,
 }
 
-/// `struct PerClientRateLimitConfig`, main.rs:638-641.
+/// `struct PerClientRateLimitConfig`, main.rs:641-644.
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct PerClientRateLimitConfig {
     pub rx: Option<RateLimitConfig>,
 }
 
-/// `struct RateLimitConfig`, main.rs:644-649.
+/// `struct RateLimitConfig`, main.rs:647-652.
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct RateLimitConfig {

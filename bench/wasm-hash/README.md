@@ -77,7 +77,7 @@ The page sends nothing anywhere. It loads nothing from a CDN.
 
 ```
 rustup target add wasm32-unknown-unknown
-cargo install wasm-bindgen-cli --version 0.2.129 --locked
+cargo install wasm-bindgen-cli --version 0.2.130 --locked
 cargo xtask wasm-hash
 cd bench/wasm-hash/page
 bun install
