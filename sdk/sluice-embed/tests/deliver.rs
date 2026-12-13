@@ -36,7 +36,7 @@ fn a_paired_client_delivers_into_the_inbox_and_a_taken_name_gets_a_number() {
         .unwrap()
     });
     let mut reports = listener.deliveries();
-    let made = listener.pair(Grant::Deliver, None, Some("laptop")).unwrap();
+    let made = listener.pair(Grant::Deliver, None, Some("laptop"), None).unwrap();
 
     // The laptop redeems it and keeps the desktop on its list, then lets go of its home.
     runtime.block_on(async {
