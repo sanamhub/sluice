@@ -1,7 +1,8 @@
 //! The checks of ADR 0019 on a config's text: it parses with every key known, every
 //! setting that would open something by default is written out, and the config is what its mode
 //! says. A closed relay has a closed `access`, and an open one has `--open`, a per-client byte
-//! limit and the per-IP limits of `[visitor]`. The relay half is always on, because this image carries traffic.
+//! limit and the per-IP limits of `[visitor]`. The relay half is always on, because this image
+//! carries traffic.
 //!
 //! No message prints a value from the config. A `shared_token` entry or `access.http.bearer_token`
 //! is a secret, and so may be the query of `access.http.url`, and a misplaced one would turn up in
@@ -220,8 +221,9 @@ fn check_visitor_set(config: &Config) -> Result<(), Refusal> {
     match config.visitor {
         Some(_) => Ok(()),
         None => Err(Refusal::new(
-            "--open needs a `[visitor]` table with `connections_per_ip`, `bytes_per_ip` and \
-             `window_seconds`, the most one IP may take: copy it from /etc/relay/open.toml",
+            "--open needs `visitor.connections_per_ip`, `visitor.bytes_per_ip` and \
+             `visitor.window_seconds`, the most one IP may take: copy the table from \
+             /etc/relay/open.toml",
         )),
     }
 }

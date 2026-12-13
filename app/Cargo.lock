@@ -6357,6 +6357,7 @@ dependencies = [
  "serde_json",
  "sluice-delta",
  "sluice-live",
+ "sluice-manifest",
  "sluice-ticket",
  "subtle",
  "thiserror 2.0.21",
@@ -6396,6 +6397,18 @@ dependencies = [
  "sha2",
  "thiserror 2.0.21",
  "zeroize",
+]
+
+[[package]]
+name = "sluice-manifest"
+version = "0.2.3"
+dependencies = [
+ "blake3",
+ "postcard",
+ "serde",
+ "thiserror 2.0.21",
+ "unicase",
+ "unicode-normalization",
 ]
 
 [[package]]
