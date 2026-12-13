@@ -577,7 +577,7 @@ The QUIC stack is tested by its own project, so we don't simulate QUIC.
 | Tasks | `cargo xtask` |
 | Tests and snapshots | `cargo nextest`, `insta` |
 | Benchmarks | Planned, none run by a workflow: `divan` with CodSpeed for CPU work per pull request, and a self-hosted pair for throughput |
-| Fuzzing | `cargo-fuzz` in `fuzz.yml`, on every pull request and nightly. OSS-Fuzz is planned |
+| Fuzzing | `cargo-fuzz` in `fuzz.yml`, nightly and on a pull request that changes a fuzzed parser. OSS-Fuzz is planned |
 | Lint | `clippy` and `rustfmt`, and `actionlint` and `shellcheck` on the workflows and their scripts, in `ci.yml`. `taplo` and `biome` are planned |
 | Proto | Planned, no workflow runs them: `buf lint`, `buf breaking` |
 | Dependencies | `cargo-deny` in `ci.yml`. `cargo-udeps` and Renovate are planned |

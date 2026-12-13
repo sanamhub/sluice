@@ -18,6 +18,10 @@ concurrency:
   group: ci-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+# Only a push to main saves a Rust build cache (`save-if`); a pull request restores main's and
+# writes none. The repository's caches are capped at 10 GB, and a cache per job per pull request
+# went over it within minutes, so each job evicted the others and most builds started cold.
+#
 # Each job stops well before GitHub's default of 6 hours, so a hung test cannot hold release.yml,
 # which runs these jobs, and a second run for the same tag queues behind it. Each limit allows for
 # a build with no cache on the slowest runner of its matrix.
@@ -74,6 +78,8 @@ jobs:
           persist-credentials: false
       - run: rustup toolchain install --profile minimal
       - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - run: cargo clippy --all-targets -- -D warnings
 
   test:
@@ -94,6 +100,8 @@ jobs:
           persist-credentials: false
       - run: rustup toolchain install --profile minimal
       - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - uses: taiki-e/install-action@8cca0918f8471c33515202b73f56ab27f2bed283 # v2.87.29
         with:
           tool: nextest
@@ -125,6 +133,8 @@ jobs:
       # Keep in step with rust-version in the root Cargo.toml.
       - run: rustup toolchain install 1.91 --profile minimal
       - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       # The probe is not a product crate, so it may need a newer Rust than the one users build with.
       - run: cargo +1.91 check --all-targets --workspace --exclude sluice-probe --exclude sluice-wasm
 
@@ -140,6 +150,8 @@ jobs:
       - run: rustup toolchain install --profile minimal
       - run: rustup target add wasm32-unknown-unknown
       - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - run: cargo check -p sluice-live --target wasm32-unknown-unknown
 
   deny:
@@ -170,6 +182,7 @@ jobs:
       - run: rustup toolchain install --profile minimal
       - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
         with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
           workspaces: docker/guard -> target
       - uses: taiki-e/install-action@8cca0918f8471c33515202b73f56ab27f2bed283 # v2.87.29
         with:
@@ -213,4 +226,6 @@ jobs:
           persist-credentials: false
       - run: rustup toolchain install --profile minimal
       - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - run: cargo xtask cold-start

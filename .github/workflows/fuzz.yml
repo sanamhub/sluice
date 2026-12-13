@@ -1,13 +1,27 @@
 name: fuzz
 
-# Every pull request and every push to main runs each fuzz target for 60 seconds, seeded from the
-# test vectors, so a parser change that panics on a near-valid input fails before it merges. The
-# nightly run gives each target 10 minutes and keeps the corpus it grows in the Actions cache, so
-# each night starts where the last one stopped.
+# The nightly run gives each target 10 minutes and keeps the corpus it grows in the Actions cache,
+# so each night starts where the last one stopped. A pull request runs each target for 60 seconds,
+# seeded from the test vectors, only when it changes a fuzzed parser, its fuzz crate or the vectors:
+# eleven target builds on every pull request held the runners other checks wait for.
 on:
-  push:
-    branches: [main]
   pull_request:
+    paths:
+      - crates/sluice-core/src/manifest.rs
+      - crates/sluice-core/src/manifest/**
+      - crates/sluice-core/src/range.rs
+      - crates/sluice-core/src/range/**
+      - crates/sluice-core/src/engine/hello.rs
+      - crates/sluice-ticket/**
+      - crates/sluice-manifest/**
+      - crates/sluice-live/**
+      - crates/sluice-delta/**
+      - "**/fuzz/**"
+      - docker/guard/**
+      - tests/vectors/**
+      - xtask/src/fuzz_seeds*
+      - xtask/src/fuzz_seeds/**
+      - .github/workflows/fuzz.yml
   schedule:
     - cron: "23 2 * * *"
   workflow_dispatch:
@@ -21,7 +35,7 @@ concurrency:
 
 env:
   # cargo-fuzz needs nightly for the sanitizer flags. Pinned, so that a broken nightly does not fail
-  # every pull request on the day it ships. Move it on by hand, with the cargo-fuzz release.
+  # every fuzz run on the day it ships. Move it on by hand, with the cargo-fuzz release.
   NIGHTLY: nightly-2026-10-20
   CARGO_FUZZ: 0.13.2
 
@@ -34,7 +48,6 @@ jobs:
     # condition is false and the run is skipped. A manual run always starts.
     if: >-
       github.event_name == 'pull_request' ||
-      github.event_name == 'push' ||
       github.event_name == 'workflow_dispatch' ||
       (github.event_name == 'schedule' && github.event.repository.visibility == 'public')
     runs-on: ubuntu-latest
@@ -45,6 +58,8 @@ jobs:
           persist-credentials: false
       - run: rustup toolchain install --profile minimal
       - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
+        with:
+          save-if: ${{ github.event_name == 'schedule' }}
       - name: Seeds
         shell: bash
         run: |
@@ -104,6 +119,7 @@ jobs:
       # toolchain, so the nightly goes in the key by hand. The bin folder is cached above.
       - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
         with:
+          save-if: ${{ github.event_name == 'schedule' }}
           key: ${{ matrix.target }}-${{ env.NIGHTLY }}
           workspaces: ${{ matrix.dir }}/fuzz -> target
           cache-bin: "false"
