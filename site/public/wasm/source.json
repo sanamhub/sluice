@@ -1,5 +1,5 @@
 {
-  "inputs": "6b710c072c45576a38dde30c379b69efc7db638d779405d6db6827fcccd750d5",
-  "module": "42df36e63ed0d9fd9931a97efc71df1a32e7b869449256a631ad487620dec8c2",
+  "inputs": "3d332494c68f65105d57a938c3a9a794c8efc8d4a065ebc6b8947696f5bb2533",
+  "module": "3ced3ab235ea861ee3a5c8802c510c2582c382bdcd314bdc7e17fcc415cc3f3a",
   "wasm_bindgen": "0.2.130"
 }
