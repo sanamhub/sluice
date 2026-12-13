@@ -17,7 +17,7 @@
     type SendProgress,
     type SendSession,
   } from "../../lib/sluice";
-  import { relayForPage, WEB_RELAY_CAP_BYTES } from "../../data/relay";
+  import { relayForPage, TAB_SEND_CAP_BYTES } from "../../data/relay";
   import "../../styles/transfer.css";
 
   type Stage = "pick" | "hashing" | "ready" | "sending" | "done" | "failed";
@@ -36,7 +36,7 @@
   let copied = $state("");
 
   const bytes = $derived(total(entries));
-  const tooBig = $derived(bytes > WEB_RELAY_CAP_BYTES);
+  const tooBig = $derived(bytes > TAB_SEND_CAP_BYTES);
   const link = $derived(session ? `${location.origin}/r#${session.ticket}` : "");
   const qr = $derived(link ? renderSVG(link, { ecc: "M", border: 2 }) : "");
   const percent = $derived(
@@ -189,7 +189,7 @@
 
     {#if tooBig}
       <p class="warn" role="alert">
-        A send from a browser carries up to {size(WEB_RELAY_CAP_BYTES)} through the website's relay. For
+        A browser tab sends up to {size(TAB_SEND_CAP_BYTES)} at once. For
         {size(bytes)}, <a href={appHref}>the app</a> sends straight from your computer with no limit.
       </p>
     {/if}
@@ -249,6 +249,7 @@
     <div class="panel" aria-live="polite">
       <p class="state delivered">Delivered</p>
       <p>{entries.length} {entries.length === 1 ? "file" : "files"}, {size(bytes)}. Their side checked every block against the link before saving it.</p>
+      {#if session?.keyExchange}<p class="note">Key exchange: {session.keyExchange}, post-quantum hybrid.</p>{/if}
       <button class="button primary" type="button" onclick={again}>Send something else</button>
     </div>
   {:else}
