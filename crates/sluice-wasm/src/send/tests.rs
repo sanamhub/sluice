@@ -134,15 +134,17 @@ async fn a_tabs_manifest_is_the_native_one_byte_for_byte() {
     assert_eq!(content.size, size);
 }
 
-/// The tab's endpoint as the page binds it, on loopback with no relay.
-async fn tab_endpoint() -> Endpoint {
-    Endpoint::builder(presets::Empty)
+/// The tab's endpoint as the page binds it, on loopback with no relay, and its hook.
+async fn tab_endpoint() -> (Endpoint, PostQuantum) {
+    let hook = PostQuantum::default();
+    let endpoint = Endpoint::builder(presets::Empty)
         .crypto_provider(pq::provider())
         .relay_mode(RelayMode::Disabled)
-        .hooks(PostQuantum)
+        .hooks(hook.clone())
         .bind()
         .await
-        .unwrap()
+        .unwrap();
+    (endpoint, hook)
 }
 
 fn options(out: &Path) -> ReceiveOptions {
@@ -172,7 +174,8 @@ fn options(out: &Path) -> ReceiveOptions {
 async fn send_and_receive(dir: &Path, paths: &[PathBuf]) -> TempDir {
     let native = native(paths);
     let content = import(dir, &listing(&native), &native).await;
-    let endpoint = tab_endpoint().await;
+    let (endpoint, hook) = tab_endpoint().await;
+    assert_eq!(hook.agreed(), None);
     let (serving, ticket) = start(endpoint.clone(), &content, None).unwrap();
     let mut status = serving.status();
     assert_eq!(status.borrow().phase, Phase::Waiting);
@@ -194,6 +197,7 @@ async fn send_and_receive(dir: &Path, paths: &[PathBuf]) -> TempDir {
     let last = *status.borrow();
     assert_eq!(last.sent, last.total);
     assert_eq!(last.receivers, 1);
+    assert_eq!(hook.agreed(), Some(pq::HYBRID_NAME));
     serving.close().await;
     endpoint.close().await;
     out

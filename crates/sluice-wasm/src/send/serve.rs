@@ -9,7 +9,10 @@
 
 use std::{
     collections::{BTreeMap, BTreeSet, HashMap},
-    sync::{Arc, Mutex, MutexGuard},
+    sync::{
+        Arc, Mutex, MutexGuard,
+        atomic::{AtomicBool, Ordering},
+    },
     time::Duration,
 };
 
@@ -85,15 +88,31 @@ impl Serving {
 
 /// The hook that refuses a connection a tab accepts unless its key exchange was `X25519MLKEM768`,
 /// read from the tab's probe, which records the group of every handshake the tab completes, on
-/// either side (ADR 0040 point 1). The tab offers no other group, so a
-/// handshake on another one cannot complete; the check is there so a change of provider cannot pass
-/// quietly.
-#[derive(Debug)]
-pub(crate) struct PostQuantum;
+/// either side (ADR 0040 point 1). The tab offers no other group, so a handshake on another one
+/// cannot complete; the check is there so a change of provider cannot pass quietly.
+#[derive(Clone, Debug, Default)]
+pub(crate) struct PostQuantum {
+    /// Set once a receiver's handshake has agreed on the hybrid group, so the session can say so
+    /// only once a receiver has connected.
+    agreed: Arc<AtomicBool>,
+}
+
+impl PostQuantum {
+    /// `X25519MLKEM768` once a receiver has connected, and `None` before.
+    pub(crate) fn agreed(&self) -> Option<&'static str> {
+        self.agreed
+            .load(Ordering::SeqCst)
+            .then_some(pq::HYBRID_NAME)
+    }
+}
 
 impl EndpointHooks for PostQuantum {
     async fn after_handshake<'a>(&'a self, conn: &'a Connection) -> AfterHandshakeOutcome {
-        if conn.side() != Side::Server || pq::Probe::tab().agreed() == Some(pq::HYBRID_NAME) {
+        if conn.side() != Side::Server {
+            return AfterHandshakeOutcome::accept();
+        }
+        if pq::Probe::tab().agreed() == Some(pq::HYBRID_NAME) {
+            self.agreed.store(true, Ordering::SeqCst);
             return AfterHandshakeOutcome::accept();
         }
         AfterHandshakeOutcome::Reject {
