@@ -299,7 +299,7 @@ pub async fn invite(engine: &Arc<Engine>, label: Option<String>) -> Result<Invit
     let label = label
         .map(|l| l.trim().to_string())
         .filter(|l| !l.is_empty());
-    let made = listener.pair(Grant::Deliver, None, label.as_deref())?;
+    let made = listener.pair(Grant::Deliver, None, label.as_deref(), None)?;
     Ok(Invitation {
         ticket: made.text,
         expires_ms: made.expires_ms,
