@@ -40,6 +40,8 @@ jobs:
       # Not in rust-toolchain.toml: the rest of the workspace never builds for wasm32.
       - run: rustup target add wasm32-unknown-unknown
       - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       # Keep in step with wasm-bindgen in the root Cargo.toml. `cargo xtask wasm-hash` fails with
       # the install command if the two differ, so a stale version here cannot pass quietly.
       - run: cargo install wasm-bindgen-cli --version 0.2.129 --locked
