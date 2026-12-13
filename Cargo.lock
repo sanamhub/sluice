@@ -4931,7 +4931,7 @@ dependencies = [
  "ml-dsa",
  "proptest",
  "serde_json",
- "sha2 0.11.1",
+ "sha2 0.11.3",
  "thiserror 2.0.21",
  "zeroize",
 ]
@@ -4957,7 +4957,7 @@ dependencies = [
  "cloud-filter",
  "fuser",
  "libc",
- "nix",
+ "nix 0.32.0",
  "sluice-core",
  "sluice-embed",
  "tempfile",
