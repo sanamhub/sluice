@@ -209,18 +209,11 @@ stops the receive before its next window. A receive that `onStart` declined or `
 rejects with an `Error` named `AbortError`; every other failure is an `Error` whose message a page
 can show, and none quotes the ticket.
 
-The page builds the module with:
-
-```sh
-cargo build -p sluice-wasm --target wasm32-unknown-unknown --release
-wasm-bindgen --target web --out-dir site/src/lib/wasm \
-  target/wasm32-unknown-unknown/release/sluice_wasm.wasm
-```
-
-and imports `sluice_wasm.js` from there, calling its default export once before anything else. The
-`browsers` workflow builds the same module into `web/` and runs `web/proof/tab.html` in Chromium
-and Firefox: a tab sends a folder that a native `sluice recv` writes byte for byte, and receives a
-folder a native `sluice send` offers.
+The site builds the module from this crate with `wasm-bindgen --target web` and imports
+`sluice_wasm.js`, calling its default export once before anything else. The `browsers` workflow
+builds the same module into `web/` and runs `web/proof/tab.html` in Chromium and Firefox: a tab
+sends a folder that a native `sluice recv` writes byte for byte, and receives a folder a native
+`sluice send` offers.
 
 ## What is not done
 
