@@ -14,6 +14,8 @@ export interface SendProgress {
 /** A send that has a ticket. The tab serves the files until one receiver has all of them. */
 export interface SendSession {
   readonly ticket: string;
+  /** The key exchange the first receiver agreed, `X25519MLKEM768`, once one has connected. */
+  readonly keyExchange: string | undefined;
   done(): Promise<void>;
   close(): Promise<void>;
 }
@@ -64,7 +66,6 @@ interface Module {
     onProgress: (event: ReceiveProgress) => void,
     signal?: AbortSignal,
   ): Promise<Received>;
-  read_ticket(text: string): { relay: string; sender: string; root: string; layout: string };
 }
 
 const MODULE_URL = "/wasm/sluice_wasm.js";
