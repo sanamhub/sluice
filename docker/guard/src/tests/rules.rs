@@ -334,7 +334,11 @@ fn a_misspelled_meet_key_is_refused() {
 #[test]
 fn an_open_relay_needs_the_per_ip_limits_inside_their_bounds() {
     let rate_only = m("access = \"everyone\"\n\n[limits.client.rx]\nbytes_per_second = 2097152\n");
-    refused(&rate_only, Mode::Open, "--open needs a `[visitor]` table");
+    refused(
+        &rate_only,
+        Mode::Open,
+        "--open needs `visitor.connections_per_ip`",
+    );
     for (visitor, message) in [
         (
             "connections_per_ip = 0\nbytes_per_ip = 1048576\nwindow_seconds = 60",
