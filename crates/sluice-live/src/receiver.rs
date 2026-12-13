@@ -270,7 +270,10 @@ impl Receiver {
         }
         let encoded = frame.entry.encode();
         if seq < next {
-            // Below the length of the list, so it fits a usize.
+            // Below the length of the list, so it fits a usize. A repeat is judged by the entry's
+            // bytes alone, in both versions (rule 6): they were accepted once under a signature
+            // that verified, so the repeat adds nothing, and a 76-byte hash is far cheaper than
+            // an ML-DSA-65 verification a provider could make the receiver run on every replay.
             if self.hashes[seq as usize] == *blake3::hash(&encoded).as_bytes() {
                 return Outcome::Repeat { seq };
             }

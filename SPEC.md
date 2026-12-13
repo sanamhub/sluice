@@ -593,7 +593,10 @@ A frame is checked in this order:
 5. a frame whose `seq` is past the next one is refused. Its signature is not checked. A provider
    that sends frames out of order loses nothing but the request
 6. a frame whose `seq` is below the next one, and whose `LogEntry` hashes to the hash kept for that
-   `seq`, is a repeat. The receiver drops it without checking its signature, and nothing changes
+   `seq`, is a repeat. The receiver drops it without checking its signature, and nothing changes.
+   A repeat is judged by its `LogEntry` alone, in both versions: those bytes were accepted once
+   with a signature that verified, so a repeat adds nothing, and a hash of 76 bytes costs a
+   provider that replays frames far less of the receiver's time than an ML-DSA-65 verification
 7. a frame whose `seq` is below the next one, with another `LogEntry`, is checked by rule 3. If it
    verifies, the sender signed two histories, through a leaked key or a bug, and the receiver
    aborts the stream at that `seq`. This is the fork rule: two validly signed frames for one `seq`

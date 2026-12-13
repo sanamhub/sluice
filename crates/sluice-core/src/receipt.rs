@@ -6,9 +6,10 @@
 //! under a context of its own: it names the content to anyone who already knows the root, and
 //! nothing to anyone else.
 //!
-//! A receipt names no stream, so its signed message is the label, a `0x00` byte and the first 80
-//! bytes, where a live record's is the label, the byte, a stream id and the body. The two labels
-//! differ, so neither signature is good for the other.
+//! A receipt names no stream, so its signed message is the label, a `0x00` byte and the bytes
+//! before the signature: the first 80 bytes in version 1, and 2,032 in version 2. A live record's
+//! is the label, the byte, a stream id and the body. The labels differ, so no signature is good
+//! for both.
 //!
 //! A receipt has two versions. Version 1 is signed with Ed25519 alone, under `sluice/receipt/1`.
 //! Version 2 carries the sender's ML-DSA-65 key and the hybrid Ed25519 and ML-DSA-65 signature of

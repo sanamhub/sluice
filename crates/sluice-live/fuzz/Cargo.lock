@@ -393,6 +393,7 @@ dependencies = [
  "ml-dsa",
  "sha2",
  "thiserror",
+ "zeroize",
 ]
 
 [[package]]
