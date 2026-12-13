@@ -21,5 +21,11 @@ tokio.workspace = true
 [build-dependencies]
 napi-build = "2"
 
-[lints]
-workspace = true
+# napi-rs's macros write `unsafe` and mark it `#[allow(unsafe_code)]`, which the workspace's
+# `forbid` refuses (E0453). This crate holds no `unsafe` of its own; `deny` still refuses any.
+[lints.rust]
+unsafe_code = "deny"
+missing_docs = "deny"
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }
