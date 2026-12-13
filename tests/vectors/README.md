@@ -285,7 +285,9 @@ with the manifest encoder and the BLAKE3 of the `manifests/` vectors, and not fr
 These vectors test a receiver of the live log in `SPEC.md` section 6: what it answers to each record
 a provider gives it. A case is the `stream_id` and `sender_key` of a Live ticket, and its
 `key_hash` for a stream of version 2, the records in the order they arrive, and where the stream
-stands at the end:
+stands at the end. The version 2 cases, in `hybrid.json`, are regression vectors this
+implementation generated; the independent check of the hybrid signature is RFC 10073's own vector
+in `crates/sluice-live/src/hybrid/`:
 
 ```json
 {
@@ -449,7 +451,8 @@ added to the mask cannot leave this file behind.
 
 A `receipts/` case is one receipt text and the verdict a verifier must reach. The text is the 144
 bytes of a version 1 receipt of `SPEC.md` section 10 behind `sluicereceipt1`, or the 5405 bytes of a
-version 2 one behind `sluicereceipt2`, in the same lower-case base32 a ticket uses.
+version 2 one behind `sluicereceipt2`, in the same lower-case base32 a ticket uses. The version 2
+cases are regression vectors this implementation generated.
 
 | Field | Type | Meaning |
 |---|---|---|

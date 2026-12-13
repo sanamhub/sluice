@@ -232,6 +232,9 @@ impl Receipts {
         Some(if hybrid {
             Receipt::sign_hybrid(&offer.key, commit, offer.total_len, now)
         } else {
+            // On purpose, while Sluice is 0.x: a receiver from before HYBRID_RECEIPTS still gets
+            // a receipt, signed with Ed25519 alone. The hybrid guarantee holds only when both
+            // greetings carry the bit (ADR 0044, decision 6).
             Receipt::sign(offer.key.ed25519(), commit, offer.total_len, now)
         })
     }

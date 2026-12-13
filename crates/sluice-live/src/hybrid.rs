@@ -20,6 +20,7 @@ use std::fmt;
 use ed25519_dalek::{Signer, VerifyingKey as EdKey};
 use ml_dsa::{EncodedSignature, EncodedVerifyingKey, ExpandedSigningKey, MlDsa65};
 use sha2::{Digest, Sha512};
+use zeroize::Zeroizing;
 
 #[cfg(test)]
 mod tests;
@@ -167,13 +168,16 @@ impl SigningKey {
     ///
     /// See [`SigningKey`].
     pub fn from_seed(seed: &[u8; 32]) -> Self {
-        Self::from_seeds(seed, &blake3::derive_key(SEED_CONTEXT, seed))
+        // Wiped when it drops, like the keys themselves.
+        let pq_seed = Zeroizing::new(blake3::derive_key(SEED_CONTEXT, seed));
+        Self::from_seeds(seed, &pq_seed)
     }
 
-    /// The keys of RFC 10073's private key, an Ed25519 seed and an ML-DSA-65 seed.
+    /// The keys of RFC 10073's private key, an Ed25519 seed and an ML-DSA-65 seed. Both seeds are
+    /// read in place, through references, so no copy of either is left on the stack.
     fn from_seeds(ed_seed: &[u8; 32], pq_seed: &[u8; 32]) -> Self {
         let ed = ed25519_dalek::SigningKey::from_bytes(ed_seed);
-        let pq = ExpandedSigningKey::<MlDsa65>::from_seed(&(*pq_seed).into());
+        let pq = ExpandedSigningKey::<MlDsa65>::from_seed(ml_dsa::Seed::cast_from_core(pq_seed));
         let encoded: [u8; PQ_KEY_LEN] = pq.verifying_key().encode().into();
         Self {
             ed,
@@ -208,8 +212,11 @@ impl SigningKey {
     ///
     /// # Panics
     ///
-    /// Only if ML-DSA's rejection sampling finds no signature, which FIPS 204 bounds far below any
-    /// chance of happening, or the context were over 255 bytes, which the fixed label is not.
+    /// Never for a key this type holds. `ml-dsa` refuses to sign in two cases. One is a context
+    /// over 255 bytes, and the context is the fixed 30-byte label. The other is rejection sampling
+    /// that finds no signature in its 13,107 tries: each try succeeds with a probability of about
+    /// 1 in 5.1 for ML-DSA-65 (FIPS 204, table 1), so all of them fail with a probability below
+    /// 2^-4000. A `SigningKey` is only ever made from a seed, so its expanded key is well formed.
     ///
     /// # Examples
     ///
@@ -219,7 +226,7 @@ impl SigningKey {
         let pq = self
             .pq
             .sign_deterministic(&signed, LABEL)
-            .expect("ML-DSA-65 signs with a 30-byte context");
+            .expect("ML-DSA-65 signs with a 30-byte context, and rejection sampling ends");
         let pq: [u8; PQ_SIG_LEN] = pq.encode().into();
         (PqSignature::new(pq), self.ed.sign(&signed).to_bytes())
     }

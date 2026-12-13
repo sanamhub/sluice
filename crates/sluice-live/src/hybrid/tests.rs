@@ -1,6 +1,9 @@
 //! The composite signature against RFC 10073's own vector, and the rule that both halves verify.
 
-use super::{PQ_KEY_LEN, PQ_SIG_LEN, PqKey, PqSignature, SigningKey, VerifyingKey, key_hash};
+use super::{
+    LABEL, PQ_KEY_LEN, PQ_SIG_LEN, PqKey, PqSignature, SigningKey, VerifyingKey, composite_message,
+    key_hash,
+};
 
 /// RFC 10073's test vector for `id-MLDSA65-Ed25519-SHA512`, from the draft's `testvectors.json`:
 /// the message, the composite public key, the private key (the ML-DSA-65 seed, then the Ed25519
@@ -57,6 +60,41 @@ fn the_rfc_private_key_gives_its_public_key_and_signs_for_it() {
     let (pq_sig, ed_sig) = key.sign(&field("m"));
     let verifier = VerifyingKey::new(&ed, &pq).expect("valid");
     assert!(verifier.verifies(&field("m"), &pq_sig, &ed_sig));
+    // Ed25519 has one signature per key and message, so the Ed25519 half is the RFC's to the
+    // byte: that pins `M'`, the prefix, the label and the SHA-512 of the message. The RFC's
+    // ML-DSA-65 half is hedged, made with fresh randomness, so no signer reproduces its bytes; it
+    // is checked by verifying, above and in `the_rfc_signature_verifies`, and ours by being
+    // deterministic and verifying under the RFC's key.
+    let (rfc_pq, rfc_ed) = split_sig(&field("s"));
+    assert_eq!(ed_sig, rfc_ed, "the Ed25519 half");
+    assert_ne!(pq_sig, rfc_pq, "the RFC's ML-DSA-65 half is hedged");
+    assert!(verifier.verifies(&field("m"), &pq_sig, &rfc_ed));
+    assert!(verifier.verifies(&field("m"), &rfc_pq, &ed_sig));
+}
+
+/// An ML-DSA-65 half that signs `M'` under any context but RFC 10073's label is refused. The
+/// RFC's own signature verifying under [`LABEL`] is what shows the label is the context the RFC
+/// gives; these show no other context passes in its place.
+#[test]
+fn an_ml_dsa_half_under_another_context_is_refused() {
+    let key = SigningKey::from_seed(&[7; 32]);
+    let verifier = VerifyingKey::new(&key.ed25519_key(), key.pq_key()).expect("valid");
+    let (good, ed_sig) = key.sign(b"a");
+    assert!(verifier.verifies(b"a", &good, &ed_sig));
+    let signed = composite_message(b"a");
+    for context in [&b""[..], b"sluice/live/entry/1", b"sluice/receipt/1"] {
+        assert_ne!(context, LABEL);
+        let other = key
+            .pq
+            .sign_deterministic(&signed, context)
+            .expect("a short context");
+        let other: [u8; PQ_SIG_LEN] = other.encode().into();
+        assert!(
+            !verifier.verifies(b"a", &PqSignature::new(other), &ed_sig),
+            "context {:?}",
+            String::from_utf8_lossy(context)
+        );
+    }
 }
 
 #[test]

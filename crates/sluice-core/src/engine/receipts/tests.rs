@@ -152,6 +152,25 @@ fn a_hybrid_asker_gets_version_2() {
     assert!(accept(&record(&receipt), &ROOT, 1024, &sender_key(), NOW).is_some());
 }
 
+/// A sender whose identity signs the hybrid still answers a receiver without HYBRID_RECEIPTS, on
+/// purpose and in version 1: Ed25519 alone, 144 bytes, and no composite key. Such a receipt has
+/// only Ed25519's strength, which is what ADR 0044 says about a peer without the bit.
+#[test]
+fn a_hybrid_identity_answers_version_1_to_a_peer_without_the_bit() {
+    let (receipts, asker) = sender(true);
+    let receipt = receipts.answer(asker.endpoint, ROOT, NOW, false).unwrap();
+    receipt.verify().unwrap();
+    assert_eq!(receipt.key_hash(), None);
+    assert_eq!(record(&receipt).len(), crate::receipt::RECORD_LEN);
+    assert_eq!(receipt.sender_key(), &sender_key());
+    assert_eq!(
+        receipt,
+        signed(ROOT, 1024, NOW),
+        "the identity's Ed25519 key alone"
+    );
+    assert!(accept(&record(&receipt), &ROOT, 1024, &sender_key(), NOW).is_some());
+}
+
 /// Every rule of section 10 that a received record must pass, one at a time.
 #[test]
 fn a_record_is_kept_only_when_every_rule_holds() {
