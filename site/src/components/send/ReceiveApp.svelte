@@ -16,6 +16,7 @@
   let summary = $state<Summary | undefined>();
   let failure = $state("");
   let done = $state(0);
+  let keyExchange = $state("");
   let current = $state("");
   let links = $state<{ path: string; url: string }[]>([]);
   let kind = $state<Target["kind"] | undefined>();
@@ -66,6 +67,7 @@
         return;
       }
       done = result.bytes;
+      keyExchange = result.keyExchange;
       links = target ? await target.saved() : [];
       stage = "done";
     } catch (error) {
@@ -118,6 +120,7 @@
       <button class="button" type="button" onclick={cancel}>Stop</button>
     {:else if stage === "done"}
       <p class="delivered" aria-live="polite">Received {summary?.files ?? 0} {summary?.files === 1 ? "file" : "files"}, every block checked.</p>
+      {#if keyExchange}<p class="note">Key exchange: {keyExchange}, post-quantum hybrid.</p>{/if}
       {#if kind === "folder"}
         <p class="note">They are in the folder you chose.</p>
       {:else}
