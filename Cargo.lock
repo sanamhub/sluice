@@ -5049,7 +5049,6 @@ dependencies = [
  "iroh-blobs",
  "js-sys",
  "n0-future",
- "noq-proto",
  "ring",
  "rustls",
  "sluice-core",
