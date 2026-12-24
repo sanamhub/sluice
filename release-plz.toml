@@ -27,7 +27,7 @@ changelog_update = true
 # The root CHANGELOG.md, not crates/sluice-cli/CHANGELOG.md. release-plz reads this key only per
 # package.
 changelog_path = "./CHANGELOG.md"
-changelog_include = ["sluice-core", "sluice-live", "sluice-delta", "sluice-api", "sluice-wasm"]
+changelog_include = ["sluice-core", "sluice-live", "sluice-delta", "sluice-api", "sluice-wasm", "sluice-manifest"]
 
 [[package]]
 name = "sluice-core"
@@ -52,6 +52,11 @@ version_group = "sluice"
 
 [[package]]
 name = "sluice-wasm"
+version_group = "sluice"
+
+# Added after v0.2.3, so the release that first ships it is cut by hand, as above.
+[[package]]
+name = "sluice-manifest"
 version_group = "sluice"
 
 # `publish = false` in their manifests: tools and benchmarks, never released and never in the
