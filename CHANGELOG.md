@@ -6,6 +6,30 @@ All notable changes to Sluice are in this file. The format follows
 
 ## [Unreleased]
 
+## [0.2.4](https://github.com/sanamhub/sluice/compare/v0.2.3...v0.2.4) - 2026-12-13
+
+### Added
+
+- *(daemon)* serve the control service to paired devices over iroh
+- *(live)* sign live streams and receipts with ed25519 and ml-dsa-65
+- *(mount)* mount a ticket on macOS through macfuse
+- *(app)* the desktop app is a Slint window with no webview
+- *(cli)* add examples, environment, exit codes and --quiet to help
+
+### Fixed
+
+- *(daemon)* least privilege and limits for remote control
+- *(send)* exit 130 when ctrl+c stops a send before its download
+- *(live)* address the review of the hybrid signatures
+- *(live)* split the records and receiver files and update the lockfiles
+- *(send)* a one-time send waits for a receiver with roots left to ask for
+
+### Other
+
+- *(cli)* move the pairing lists to a file of their own
+- *(deps)* move to iroh and noq 1.7 and Rust 1.100.1
+- *(delta)* hold the two builds past any runner's pace
+
 ## [0.2.3](https://github.com/sanamhub/sluice/compare/v0.1.1...v0.2.3) - 2026-12-08
 
 Sluice becomes programmable and gets a desktop app. Upgrade both sides of a transfer. The `v0.2.0`,
